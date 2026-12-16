@@ -1,0 +1,827 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: 'Montserrat', 'Poppins', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Poppins', 'Montserrat', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Poppins', 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  :root {
+    --canvas: #F4F8F5;
+    --surface: #FFFFFF;
+    --surface-subtle: #EDF4EF;
+    --border-hairline: #D8E4DC;
+    --border-strong: #B7CCC0;
+    --ink: #13201B;
+    --ink-secondary: #3E5249;
+    --ink-muted: #62756C;
+    --accent: #1B7A56;
+    --accent-hover: #146345;
+    --accent-fg: #FFFFFF;
+    --accent-soft: #E5F5EC;
+    --accent-border: #AEDBC3;
+    --dock-bg: #153129;
+    --sage: #1B7A56;
+  }
+
+  .dark {
+    --canvas: #0E1412;
+    --surface: #151D1A;
+    --surface-subtle: #1C2723;
+    --border-hairline: #273630;
+    --border-strong: #374D44;
+    --ink: #EEF4F0;
+    --ink-secondary: #BDCCC4;
+    --ink-muted: #84998F;
+    --accent: #279369;
+    --accent-hover: #32A779;
+    --accent-fg: #FFFFFF;
+    --accent-soft: rgba(39, 147, 105, 0.18);
+    --accent-border: rgba(74, 181, 138, 0.36);
+    --dock-bg: #12211D;
+    --sage: #5AC89C;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: var(--canvas);
+    color: var(--ink);
+  }
+
+  body,
+  input,
+  select,
+  textarea,
+  button {
+    font-family: var(--font-sans);
+  }
+
+  body {
+    background-color: var(--canvas);
+    background-image:
+      radial-gradient(circle at 6% 0%, rgba(251, 191, 36, 0.12), transparent 36%),
+      radial-gradient(circle at 92% 6%, rgba(56, 189, 248, 0.12), transparent 38%),
+      radial-gradient(circle at 50% 95%, rgba(27, 122, 86, 0.09), transparent 44%);
+    background-attachment: fixed;
+    color: var(--ink);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(circle at 6% 0%, rgba(39, 147, 105, 0.12), transparent 40%),
+      radial-gradient(circle at 92% 8%, rgba(59, 130, 246, 0.10), transparent 40%),
+      radial-gradient(circle at 50% 95%, rgba(245, 158, 11, 0.06), transparent 45%);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #2563EB;
+    outline-offset: 2px;
+  }
+}
+
+/* Harmonious Morning Botanical Card & Surface System */
+.paper-card {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F9FCFA 100%);
+  border: 1px solid var(--border-hairline);
+  border-radius: 20px;
+  box-shadow: 0 8px 24px -14px rgba(19, 64, 48, 0.11), 0 1px 2px rgba(19, 32, 27, 0.03);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease, box-shadow 180ms ease;
+}
+
+@media (min-width: 640px) {
+  .paper-card {
+    border-radius: 24px;
+  }
+}
+
+.dark .paper-card {
+  background: linear-gradient(180deg, #17211D 0%, #131B18 100%);
+  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.55);
+}
+
+.paper-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: 0 14px 30px -14px rgba(27, 122, 86, 0.18), 0 2px 6px rgba(19, 32, 27, 0.05);
+}
+
+.paper-card-hover:active {
+  transform: translateY(0) scale(0.992);
+}
+
+.paper-well {
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+}
+
+.paper-rule-box {
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 9999px;
+}
+
+/* Vibrant Yet Balanced 30% Chromatic Pastel Bento Tiles */
+.pastel-amber {
+  background: linear-gradient(135deg, #FFF8E3 0%, #FCEBC0 100%);
+  border: 1px solid #EED083;
+  border-radius: 18px;
+  box-shadow: 0 6px 16px -12px rgba(180, 114, 18, 0.28);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, border-color 160ms ease;
+}
+.dark .pastel-amber {
+  background: linear-gradient(135deg, #2B2313 0%, #342914 100%);
+  border-color: #5C4820;
+  box-shadow: 0 8px 18px -12px rgba(0, 0, 0, 0.5);
+}
+
+.pastel-sky {
+  background: linear-gradient(135deg, #EDF6FF 0%, #DAECFF 100%);
+  border: 1px solid #B0D3F7;
+  border-radius: 18px;
+  box-shadow: 0 6px 16px -12px rgba(37, 99, 235, 0.24);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, border-color 160ms ease;
+}
+.dark .pastel-sky {
+  background: linear-gradient(135deg, #132233 0%, #182C42 100%);
+  border-color: #294A6D;
+  box-shadow: 0 8px 18px -12px rgba(0, 0, 0, 0.5);
+}
+
+.pastel-rose {
+  background: linear-gradient(135deg, #FFF1F3 0%, #FDE1E6 100%);
+  border: 1px solid #F0BAC3;
+  border-radius: 18px;
+  box-shadow: 0 6px 16px -12px rgba(201, 59, 75, 0.24);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, border-color 160ms ease;
+}
+.dark .pastel-rose {
+  background: linear-gradient(135deg, #2E171C 0%, #391C22 100%);
+  border-color: #5E2D37;
+  box-shadow: 0 8px 18px -12px rgba(0, 0, 0, 0.5);
+}
+
+.pastel-sage {
+  background: linear-gradient(135deg, #EBFAF2 0%, #D6F3E4 100%);
+  border: 1px solid #A8DEC1;
+  border-radius: 18px;
+  box-shadow: 0 6px 16px -12px rgba(27, 122, 86, 0.26);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, border-color 160ms ease;
+}
+.dark .pastel-sage {
+  background: linear-gradient(135deg, #13281F 0%, #183327 100%);
+  border-color: #285742;
+  box-shadow: 0 8px 18px -12px rgba(0, 0, 0, 0.5);
+}
+
+@media (min-width: 640px) {
+  .pastel-amber,
+  .pastel-sky,
+  .pastel-rose,
+  .pastel-sage {
+    border-radius: 20px;
+  }
+}
+
+button.pastel-amber:hover,
+button.pastel-sky:hover,
+button.pastel-rose:hover,
+button.pastel-sage:hover,
+.interactive-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px -12px rgba(19, 55, 42, 0.22);
+}
+
+button.pastel-amber:active,
+button.pastel-sky:active,
+button.pastel-rose:active,
+button.pastel-sage:active,
+.interactive-tile:active {
+  transform: translateY(0) scale(0.975);
+}
+
+/* Harmonious Vibrant Dashboard Signature Cards */
+.card-profile-vibrant {
+  background: linear-gradient(135deg, #165B44 0%, #10464B 100%);
+  border: 1px solid #23795F;
+  border-radius: 20px;
+  color: #FFFFFF;
+  box-shadow: 0 14px 32px -16px rgba(16, 70, 75, 0.55);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease;
+}
+.dark .card-profile-vibrant {
+  background: linear-gradient(135deg, #174B39 0%, #11393E 100%);
+  border-color: #2B785F;
+  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.65);
+}
+
+.card-summary-vibrant {
+  background: linear-gradient(155deg, #FFFFFF 0%, #EFF8F3 100%);
+  border: 1px solid #C8E2D4;
+  border-radius: 20px;
+  box-shadow: 0 10px 26px -16px rgba(27, 122, 86, 0.16);
+}
+.dark .card-summary-vibrant {
+  background: linear-gradient(155deg, #17231F 0%, #121B18 100%);
+  border-color: #283F36;
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.55);
+}
+
+.card-tasks-vibrant {
+  background: linear-gradient(155deg, #FFFDF5 0%, #FFF3D4 100%);
+  border: 1px solid #EDD087;
+  border-radius: 20px;
+  box-shadow: 0 10px 26px -16px rgba(180, 114, 18, 0.22);
+}
+.dark .card-tasks-vibrant {
+  background: linear-gradient(155deg, #272011 0%, #2D2412 100%);
+  border-color: #5A461E;
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.55);
+}
+
+.card-calendar-vibrant {
+  background: linear-gradient(155deg, #F5FAFF 0%, #E6F2FF 100%);
+  border: 1px solid #B8D6F8;
+  border-radius: 20px;
+  box-shadow: 0 10px 26px -16px rgba(37, 99, 235, 0.20);
+}
+.dark .card-calendar-vibrant {
+  background: linear-gradient(155deg, #13202F 0%, #162639 100%);
+  border-color: #274463;
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.55);
+}
+
+.card-notes-vibrant {
+  background: linear-gradient(155deg, #FAF8FF 0%, #EFE9FF 100%);
+  border: 1px solid #D1C4FA;
+  border-radius: 20px;
+  box-shadow: 0 10px 26px -16px rgba(109, 40, 217, 0.18);
+}
+.dark .card-notes-vibrant {
+  background: linear-gradient(155deg, #1D192E 0%, #231E38 100%);
+  border-color: #3C3363;
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.55);
+}
+
+.card-habits-vibrant {
+  background: linear-gradient(155deg, #F2FCF7 0%, #DFF7EB 100%);
+  border: 1px solid #ADE0C6;
+  border-radius: 20px;
+  box-shadow: 0 10px 26px -16px rgba(27, 122, 86, 0.20);
+}
+.dark .card-habits-vibrant {
+  background: linear-gradient(155deg, #13271E 0%, #163024 100%);
+  border-color: #27533E;
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.55);
+}
+
+@media (min-width: 640px) {
+  .card-profile-vibrant,
+  .card-summary-vibrant,
+  .card-tasks-vibrant,
+  .card-calendar-vibrant,
+  .card-notes-vibrant,
+  .card-habits-vibrant {
+    border-radius: 24px;
+  }
+}
+
+/* Inverted Botanical Teal Spotlight Row */
+.obs-row {
+  background: linear-gradient(135deg, #16483A 0%, #1B545A 100%);
+  color: #F4FBF7;
+  border: 1px solid #226455;
+  border-radius: 16px;
+  box-shadow: 0 10px 22px -12px rgba(22, 72, 58, 0.48);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms ease;
+}
+.dark .obs-row {
+  background: linear-gradient(135deg, #E2F4EA 0%, #D9EEF6 100%);
+  color: #13241D;
+  border-color: #AED7C4;
+}
+
+button.obs-row:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 26px -12px rgba(22, 72, 58, 0.56);
+}
+
+button.obs-row:active {
+  transform: scale(0.985);
+}
+
+/* Crisp Lively Emerald-Teal Anchor for Active Navigation/Filter Tabs */
+.tab-pill-active {
+  background: linear-gradient(135deg, #1B7A56 0%, #146B66 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px -4px rgba(27, 122, 86, 0.45);
+}
+.dark .tab-pill-active {
+  background: linear-gradient(135deg, #2EA476 0%, #248F88 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.45);
+}
+
+.interactive-row {
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.interactive-row:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 8px 18px -12px rgba(19, 64, 48, 0.16);
+}
+
+.interactive-row:active {
+  transform: scale(0.992);
+}
+
+/* ================================================================
+   SEMANTIC / FUNCTIONAL BUTTON COLOR SYSTEM (10% Crisp Accents)
+   Same function = identical signature across all menus.
+   Different function = distinct, clear, harmonious signature.
+   ================================================================ */
+
+.editorial-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background 160ms ease, background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.editorial-btn:hover {
+  transform: translateY(-1px);
+}
+
+.editorial-btn:active {
+  transform: translateY(0) scale(0.96);
+}
+
+/* 1. CREATE / SAVE / SUBMIT (Vibrant Botanical Jade) */
+.editorial-primary,
+.btn-save {
+  background: linear-gradient(180deg, #1E855E 0%, #166B4B 100%);
+  border: 1px solid #135D41;
+  color: #FFFFFF;
+  box-shadow: 0 5px 14px -4px rgba(22, 107, 75, 0.42);
+}
+.editorial-primary:hover,
+.btn-save:hover {
+  background: linear-gradient(180deg, #197451 0%, #125B3F 100%);
+  box-shadow: 0 8px 18px -4px rgba(22, 107, 75, 0.5);
+}
+.dark .editorial-primary,
+.dark .btn-save {
+  background: linear-gradient(180deg, #289A6F 0%, #1E7B57 100%);
+  border-color: #35B082;
+  color: #FFFFFF;
+}
+.dark .editorial-primary:hover,
+.dark .btn-save:hover {
+  background: linear-gradient(180deg, #31AC7D 0%, #248B63 100%);
+}
+
+/* 2. NEUTRAL SECONDARY / CANCEL / CLOSE / DATE NAV (Crisp Mist White) */
+.editorial-secondary {
+  background-color: var(--surface);
+  border: 1px solid var(--border-hairline);
+  color: var(--ink);
+}
+.editorial-secondary:hover {
+  background-color: var(--surface-subtle);
+  border-color: var(--border-strong);
+}
+
+/* 3. FOCUS / TIMER / PLAY / PAUSE (Lively Cerulean Blue) */
+.btn-focus {
+  background: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%);
+  border: 1px solid #1E40AF;
+  color: #FFFFFF;
+  box-shadow: 0 5px 14px -4px rgba(37, 99, 235, 0.38);
+}
+.btn-focus:hover {
+  background: linear-gradient(180deg, #1D55D6 0%, #1944BE 100%);
+}
+.dark .btn-focus {
+  background: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
+  border-color: #60A5FA;
+  color: #FFFFFF;
+}
+.dark .btn-focus:hover {
+  background: linear-gradient(180deg, #4E91FA 0%, #2E6FE8 100%);
+}
+
+.btn-focus-soft {
+  background-color: #E8F2FF;
+  border: 1px solid #B7D4FB;
+  color: #1D4ED8;
+}
+.btn-focus-soft:hover {
+  background-color: #D7E7FD;
+  border-color: #93BDF7;
+  color: #1E3A8A;
+}
+.dark .btn-focus-soft {
+  background-color: #16263C;
+  border-color: #29466E;
+  color: #82B6FA;
+}
+.dark .btn-focus-soft:hover {
+  background-color: #1E3452;
+  border-color: #395E91;
+}
+
+/* 4. HYDRATION / WATER INTAKE (Bright Aqua-Sky) */
+.btn-water {
+  background-color: #E3F6FC;
+  border: 1px solid #A9DFF0;
+  color: #0E627C;
+}
+.btn-water:hover {
+  background-color: #D1EFFA;
+  border-color: #84CBE3;
+}
+.dark .btn-water {
+  background-color: #122B35;
+  border-color: #224F61;
+  color: #6AD2EE;
+}
+.dark .btn-water:hover {
+  background-color: #183845;
+  border-color: #2E6B82;
+}
+
+/* 5. NOTE / JOURNAL QUICK WRITE (Warm Marigold Honey) */
+.btn-note {
+  background-color: #FFF4D6;
+  border: 1px solid #EBD088;
+  color: #824D07;
+}
+.btn-note:hover {
+  background-color: #FCE9BA;
+  border-color: #DFBC65;
+}
+.dark .btn-note {
+  background-color: #2E2311;
+  border-color: #54401C;
+  color: #F2C46D;
+}
+.dark .btn-note:hover {
+  background-color: #3A2C16;
+  border-color: #6B5224;
+}
+
+/* 6. FINANCE INFLOW / INCOME / SETTLE / TOP-UP (Fresh Emerald-Teal) */
+.btn-income {
+  background: linear-gradient(180deg, #0F8A72 0%, #0C6F5C 100%);
+  border: 1px solid #0A5E4E;
+  color: #FFFFFF;
+  box-shadow: 0 5px 14px -4px rgba(15, 138, 114, 0.38);
+}
+.btn-income:hover {
+  background: linear-gradient(180deg, #0C7762 0%, #095D4D 100%);
+}
+.dark .btn-income {
+  background: linear-gradient(180deg, #16A085 0%, #10826C 100%);
+  border-color: #26B89B;
+  color: #FFFFFF;
+}
+
+.btn-income-soft {
+  background-color: #E4F7F0;
+  border: 1px solid #ACE0CC;
+  color: #0E694D;
+}
+.btn-income-soft:hover {
+  background-color: #D2EFE4;
+  border-color: #8FD1B8;
+}
+.dark .btn-income-soft {
+  background-color: #122E25;
+  border-color: #235443;
+  color: #6BD8B2;
+}
+.dark .btn-income-soft:hover {
+  background-color: #183C30;
+  border-color: #2E6D57;
+}
+
+/* 7. FINANCE OUTFLOW / EXPENSE / IMPORTANT MOMENT (Crisp Coral-Rose) */
+.btn-expense {
+  background: linear-gradient(180deg, #C93B4B 0%, #A82B3A 100%);
+  border: 1px solid #912330;
+  color: #FFFFFF;
+  box-shadow: 0 5px 14px -4px rgba(201, 59, 75, 0.36);
+}
+.btn-expense:hover {
+  background: linear-gradient(180deg, #B53241 0%, #962432 100%);
+}
+.dark .btn-expense {
+  background: linear-gradient(180deg, #DB4C5C 0%, #BC3847 100%);
+  border-color: #EA6D7B;
+  color: #FFFFFF;
+}
+
+.btn-expense-soft {
+  background-color: #FDECEF;
+  border: 1px solid #F0BDC4;
+  color: #9E2735;
+}
+.btn-expense-soft:hover {
+  background-color: #FADCE1;
+  border-color: #E49EA8;
+}
+.dark .btn-expense-soft {
+  background-color: #32181D;
+  border-color: #5C2B34;
+  color: #F39AA4;
+}
+.dark .btn-expense-soft:hover {
+  background-color: #401E25;
+  border-color: #753742;
+}
+
+/* 8. RESTORE / RESET TIMER / APPLY PRESET (Ocean Teal) */
+.btn-restore {
+  background: linear-gradient(180deg, #0D9488 0%, #0F766E 100%);
+  border: 1px solid #115E59;
+  color: #FFFFFF;
+  box-shadow: 0 5px 14px -4px rgba(13, 148, 136, 0.36);
+}
+.btn-restore:hover {
+  background: linear-gradient(180deg, #0B8177 0%, #0D655E 100%);
+}
+.dark .btn-restore {
+  background: linear-gradient(180deg, #14B8A6 0%, #0D9488 100%);
+  border-color: #2DD4BF;
+  color: #FFFFFF;
+}
+
+.btn-restore-soft {
+  background-color: #E4F6F4;
+  border: 1px solid #A8DED9;
+  color: #0D6B63;
+}
+.btn-restore-soft:hover {
+  background-color: #D1EFEA;
+  border-color: #88CDC6;
+}
+.dark .btn-restore-soft {
+  background-color: #132D2B;
+  border-color: #235350;
+  color: #6CD8CE;
+}
+.dark .btn-restore-soft:hover {
+  background-color: #193B38;
+  border-color: #2E6B67;
+}
+
+/* 9. EDIT / ADJUST / MANAGE (Periwinkle Indigo) */
+.btn-edit {
+  background-color: #EEF2FF;
+  border: 1px solid #C7D2FE;
+  color: #374799;
+}
+.btn-edit:hover {
+  background-color: #E0E7FF;
+  border-color: #A5B4FC;
+}
+.dark .btn-edit {
+  background-color: #1E243B;
+  border-color: #333E66;
+  color: #A5B8F5;
+}
+.dark .btn-edit:hover {
+  background-color: #272F4D;
+  border-color: #445387;
+}
+
+.btn-edit-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: var(--ink-muted);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, color 150ms ease;
+}
+.btn-edit-icon:hover {
+  background-color: #EEF2FF;
+  color: #374799;
+}
+.btn-edit-icon:active {
+  transform: scale(0.9);
+}
+.dark .btn-edit-icon:hover {
+  background-color: #1E243B;
+  color: #A5B8F5;
+}
+
+/* 10. EXPORT / IMPORT / BACKUP (Warm Amber-Copper) */
+.btn-export {
+  background: linear-gradient(180deg, #C06E16 0%, #9E570E 100%);
+  border: 1px solid #85480B;
+  color: #FFFFFF;
+  box-shadow: 0 5px 14px -4px rgba(158, 87, 14, 0.36);
+}
+.btn-export:hover {
+  background: linear-gradient(180deg, #AC6011 0%, #8A4A0B 100%);
+}
+.dark .btn-export {
+  background: linear-gradient(180deg, #D98222 0%, #B46816 100%);
+  border-color: #EB9B40;
+  color: #FFFFFF;
+}
+
+.btn-export-soft {
+  background-color: #FEF3DF;
+  border: 1px solid #ECCB8E;
+  color: #8A4E0B;
+}
+.btn-export-soft:hover {
+  background-color: #FCE6C2;
+  border-color: #DFB56D;
+}
+.dark .btn-export-soft {
+  background-color: #2E2212;
+  border-color: #543D1D;
+  color: #F0BE73;
+}
+.dark .btn-export-soft:hover {
+  background-color: #3A2B16;
+  border-color: #6B4F26;
+}
+
+/* 11. DELETE / DESTRUCTIVE / RESET APP (Vivid Ruby Crimson) */
+.btn-danger {
+  background: linear-gradient(180deg, #DC2626 0%, #B91C1C 100%);
+  border: 1px solid #991B1B;
+  color: #FFFFFF;
+  box-shadow: 0 5px 14px -4px rgba(220, 38, 38, 0.38);
+}
+.btn-danger:hover {
+  background: linear-gradient(180deg, #C51F1F 0%, #A31717 100%);
+}
+.dark .btn-danger {
+  background: linear-gradient(180deg, #EF4444 0%, #DC2626 100%);
+  border-color: #F87171;
+  color: #FFFFFF;
+}
+
+.btn-danger-soft {
+  background-color: #FEECEC;
+  border: 1px solid #F4B9B9;
+  color: #B42323;
+}
+.btn-danger-soft:hover {
+  background-color: #FDD8D8;
+  border-color: #EC9B9B;
+}
+.dark .btn-danger-soft {
+  background-color: #331717;
+  border-color: #5C2727;
+  color: #F69696;
+}
+.dark .btn-danger-soft:hover {
+  background-color: #421E1E;
+  border-color: #783333;
+}
+
+.btn-danger-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: var(--ink-muted);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, color 150ms ease;
+}
+.btn-danger-ghost:hover {
+  background-color: #FEECEC;
+  color: #DC2626;
+}
+.btn-danger-ghost:active {
+  transform: scale(0.9);
+}
+.dark .btn-danger-ghost:hover {
+  background-color: #331717;
+  color: #F69696;
+}
+
+.editorial-input {
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  color: var(--ink);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.editorial-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background-color: var(--surface);
+  box-shadow: 0 0 0 3px rgba(27, 122, 86, 0.16);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes moduleEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes popDone {
+  0% {
+    transform: scale(0.85);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.module-enter {
+  animation: moduleEnter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pop-done {
+  animation: popDone 190ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .module-enter,
+  .pop-done,
+  .paper-card,
+  .editorial-btn,
+  .pastel-amber,
+  .pastel-sky,
+  .pastel-rose,
+  .pastel-sage,
+  .interactive-row {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* Thin clean scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(98, 117, 108, 0.28);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(98, 117, 108, 0.45);
+}
+
+::selection,
+*::selection {
+  background-color: #7DD3FC;
+  color: #0E1F18;
+}
+
+::-moz-selection,
+*::-moz-selection {
+  background-color: #7DD3FC;
+  color: #0E1F18;
+}

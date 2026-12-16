@@ -1,0 +1,6 @@
+{
+  "name": "LifeSync",
+  "description": "All-in-One Personal Life Management System untuk mengelola tugas, jadwal, kebiasaan, tujuan, keuangan, kesehatan, pembelajaran, dan refleksi pribadi secara lokal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

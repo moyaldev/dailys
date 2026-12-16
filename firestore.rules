@@ -1,0 +1,495 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUid(uid) {
+      return uid is string && uid.size() >= 6 && uid.size() <= 128 && uid.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRegId(regId) {
+      return regId is string &&
+        regId.size() >= 4 &&
+        regId.size() <= 64 &&
+        regId.matches('^[A-Z0-9][A-Z0-9\\-]{2,62}[A-Z0-9]$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/lifesync_admin/$(request.auth.uid));
+    }
+
+    // Strict Zero-Trust workspace isolation: even Admin cannot read another user's private workspace
+    function hasActiveWorkspaceAccess(workspaceId) {
+      return isSignedIn() && (
+        (isAdmin() && request.auth.uid == workspaceId) ||
+        (
+          exists(/databases/$(database)/documents/lifesync_grants/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/lifesync_grants/$(request.auth.uid)).data.status == 'active' &&
+          get(/databases/$(database)/documents/lifesync_grants/$(request.auth.uid)).data.workspaceId == workspaceId
+        )
+      );
+    }
+
+    function isValidAdminConfig(data) {
+      return data.keys().hasAll([
+          'app',
+          'schemaVersion',
+          'adminUid',
+          'adminRegistrationId',
+          'passcodeHash',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'app',
+          'schemaVersion',
+          'adminUid',
+          'adminRegistrationId',
+          'passcodeHash',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.app == 'LifeSync' &&
+        data.schemaVersion is int && data.schemaVersion == 2 &&
+        isValidUid(data.adminUid) &&
+        isValidRegId(data.adminRegistrationId) &&
+        data.passcodeHash is string && data.passcodeHash.size() >= 16 && data.passcodeHash.size() <= 256 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMember(data, userId) {
+      return data.keys().hasAll(['uid', 'role', 'registrationId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'registrationId', 'createdAt', 'updatedAt']) &&
+        isValidUid(data.uid) &&
+        data.uid == userId &&
+        data.role == 'admin' &&
+        isValidRegId(data.registrationId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLicense(data, regId) {
+      return data.keys().hasAll([
+          'registrationId',
+          'plan',
+          'status',
+          'buyerLabel',
+          'claimedByUid',
+          'passwordSet',
+          'workspaceId',
+          'resetVersion',
+          'createdAt',
+          'claimedAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'registrationId',
+          'plan',
+          'status',
+          'buyerLabel',
+          'claimedByUid',
+          'passwordSet',
+          'workspaceId',
+          'resetVersion',
+          'createdAt',
+          'claimedAt',
+          'updatedAt'
+        ]) &&
+        isValidRegId(data.registrationId) &&
+        data.registrationId == regId &&
+        data.plan in ['personal', 'pro'] &&
+        data.status in ['pending', 'active', 'revoked'] &&
+        data.buyerLabel is string && data.buyerLabel.size() <= 80 &&
+        data.claimedByUid is string && data.claimedByUid.size() <= 128 &&
+        (data.claimedByUid == '' || isValidUid(data.claimedByUid)) &&
+        data.passwordSet is bool &&
+        data.workspaceId is string && data.workspaceId.size() <= 128 &&
+        (data.workspaceId == '' || isValidUid(data.workspaceId)) &&
+        data.resetVersion is int && data.resetVersion >= 0 && data.resetVersion <= 1000 &&
+        data.createdAt is timestamp &&
+        (data.claimedAt == null || data.claimedAt is timestamp) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGrant(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'registrationId',
+          'role',
+          'plan',
+          'status',
+          'workspaceId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'registrationId',
+          'role',
+          'plan',
+          'status',
+          'workspaceId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidUid(data.ownerId) &&
+        data.ownerId == userId &&
+        isValidRegId(data.registrationId) &&
+        data.role in ['member', 'admin'] &&
+        data.plan in ['personal', 'pro'] &&
+        data.status in ['active', 'revoked'] &&
+        isValidUid(data.workspaceId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProfile(data, workspaceId) {
+      return data.keys().hasAll(['ownerId', 'version', 'settings', 'healthTargets', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'version', 'settings', 'healthTargets', 'createdAt', 'updatedAt']) &&
+        isValidUid(data.ownerId) &&
+        data.ownerId == workspaceId &&
+        data.version is int && data.version >= 1 && data.version <= 100 &&
+        data.settings is map &&
+        data.settings.keys().hasOnly([
+          'userName',
+          'birthday',
+          'avatarType',
+          'avatarPreset',
+          'avatarPhoto',
+          'theme',
+          'language',
+          'dateFormat',
+          'monthlyNetIncome',
+          'focusPresets'
+        ]) &&
+        (!('userName' in data.settings) || (data.settings.userName is string && data.settings.userName.size() <= 80)) &&
+        (!('birthday' in data.settings) || (data.settings.birthday is string && data.settings.birthday.size() <= 20)) &&
+        (!('avatarType' in data.settings) || (data.settings.avatarType in ['preset', 'upload'])) &&
+        (!('avatarPreset' in data.settings) || (data.settings.avatarPreset is string && data.settings.avatarPreset.size() <= 32)) &&
+        (!('avatarPhoto' in data.settings) || (data.settings.avatarPhoto is string && data.settings.avatarPhoto.size() <= 250000)) &&
+        (!('theme' in data.settings) || (data.settings.theme in ['light', 'dark'])) &&
+        (!('language' in data.settings) || (data.settings.language in ['id', 'en'])) &&
+        (!('dateFormat' in data.settings) || (data.settings.dateFormat in ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'D MMM YYYY'])) &&
+        (!('monthlyNetIncome' in data.settings) || (data.settings.monthlyNetIncome is number && data.settings.monthlyNetIncome >= 0 && data.settings.monthlyNetIncome <= 1000000000000)) &&
+        (!('focusPresets' in data.settings) || (data.settings.focusPresets is list && data.settings.focusPresets.size() <= 10 && (data.settings.focusPresets.size() == 0 || data.settings.focusPresets[0] is map))) &&
+        data.healthTargets is map &&
+        data.healthTargets.keys().hasOnly(['waterMl', 'sleepHours', 'exerciseMinutes']) &&
+        (!('waterMl' in data.healthTargets) || (data.healthTargets.waterMl is number && data.healthTargets.waterMl >= 100 && data.healthTargets.waterMl <= 20000)) &&
+        (!('sleepHours' in data.healthTargets) || (data.healthTargets.sleepHours is number && data.healthTargets.sleepHours >= 1 && data.healthTargets.sleepHours <= 24)) &&
+        (!('exerciseMinutes' in data.healthTargets) || (data.healthTargets.exerciseMinutes is number && data.healthTargets.exerciseMinutes >= 1 && data.healthTargets.exerciseMinutes <= 1440)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDomainCollection(col) {
+      return col in [
+        'tasks',
+        'focus_sessions',
+        'calendar_events',
+        'habits',
+        'goals',
+        'notes_wellness',
+        'finance_items',
+        'health_personal',
+        'system_logs'
+      ];
+    }
+
+    function isValidDomainKind(kind) {
+      return kind in [
+        'task',
+        'focus',
+        'event',
+        'habit',
+        'goal',
+        'note',
+        'wellness',
+        'weeklyReview',
+        'wallet',
+        'transaction',
+        'budget',
+        'saving',
+        'debt',
+        'subscription',
+        'water',
+        'sleep',
+        'exercise',
+        'shopping',
+        'chore',
+        'importantDate',
+        'bookmark',
+        'activity',
+        'trash'
+      ];
+    }
+
+    function isValidDomainItem(data, workspaceId, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'kind', 'title', 'data', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'kind', 'title', 'data', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == docId &&
+        isValidUid(data.ownerId) &&
+        data.ownerId == workspaceId &&
+        data.kind is string && data.kind.size() >= 1 && data.kind.size() <= 32 &&
+        isValidDomainKind(data.kind) &&
+        data.title is string && data.title.size() <= 160 &&
+        data.data is map && data.data.keys().size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Strict Admin-only config access
+    match /adminConfig/{docId} {
+      allow get, list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        docId == 'lifesync_config' &&
+        !exists(/databases/$(database)/documents/adminConfig/lifesync_config) &&
+        isValidAdminConfig(incoming()) &&
+        incoming().adminUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/lifesync_admin/$(request.auth.uid));
+
+      allow update: if false;
+      allow delete: if isAdmin() && docId != 'lifesync_config';
+    }
+
+    // Admin membership records (never listable)
+    match /lifesync_admin/{userId} {
+      allow get: if isSignedIn() && isValidUid(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        isValidUid(userId) &&
+        isValidAdminMember(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            !exists(/databases/$(database)/documents/adminConfig/lifesync_config) &&
+            existsAfter(/databases/$(database)/documents/adminConfig/lifesync_config) &&
+            getAfter(/databases/$(database)/documents/adminConfig/lifesync_config).data.adminUid == request.auth.uid
+          )
+        );
+
+      allow update: if isSignedIn() &&
+        isValidUid(userId) &&
+        isValidAdminMember(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isSignedIn() && isValidUid(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // Admin-issued exclusive LifeSync registration licenses
+    match /lifesync_licenses/{regId} {
+      allow get: if isSignedIn() && isValidRegId(regId) && (
+        isAdmin() ||
+        existing().claimedByUid == request.auth.uid ||
+        existing().status == 'pending'
+      );
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidRegId(regId) &&
+        isValidLicense(incoming(), regId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidRegId(regId) &&
+        isValidLicense(incoming(), regId) &&
+        incoming().registrationId == existing().registrationId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().status == 'pending' &&
+            incoming().status == 'active' &&
+            incoming().claimedByUid == request.auth.uid &&
+            incoming().passwordSet == true &&
+            incoming().plan == existing().plan &&
+            incoming().buyerLabel == existing().buyerLabel &&
+            incoming().resetVersion == existing().resetVersion &&
+            incoming().claimedAt == request.time &&
+            incoming().workspaceId == (existing().workspaceId == '' ? request.auth.uid : existing().workspaceId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'claimedByUid',
+              'passwordSet',
+              'workspaceId',
+              'claimedAt',
+              'updatedAt'
+            ]) &&
+            existsAfter(/databases/$(database)/documents/lifesync_grants/$(request.auth.uid)) &&
+            getAfter(/databases/$(database)/documents/lifesync_grants/$(request.auth.uid)).data.registrationId == regId &&
+            getAfter(/databases/$(database)/documents/lifesync_grants/$(request.auth.uid)).data.status == 'active' &&
+            getAfter(/databases/$(database)/documents/lifesync_grants/$(request.auth.uid)).data.workspaceId == incoming().workspaceId
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidRegId(regId) && isAdmin();
+    }
+
+    // Real-time access authorization grants
+    match /lifesync_grants/{userId} {
+      allow get: if isSignedIn() && isValidUid(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidUid(userId) &&
+        isValidGrant(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().role == 'admin' &&
+            incoming().status == 'active' &&
+            !exists(/databases/$(database)/documents/adminConfig/lifesync_config) &&
+            existsAfter(/databases/$(database)/documents/adminConfig/lifesync_config) &&
+            getAfter(/databases/$(database)/documents/adminConfig/lifesync_config).data.adminUid == request.auth.uid
+          ) ||
+          (
+            request.auth.uid == userId &&
+            incoming().role == 'member' &&
+            incoming().status == 'active' &&
+            exists(/databases/$(database)/documents/lifesync_licenses/$(incoming().registrationId)) &&
+            get(/databases/$(database)/documents/lifesync_licenses/$(incoming().registrationId)).data.status == 'pending' &&
+            getAfter(/databases/$(database)/documents/lifesync_licenses/$(incoming().registrationId)).data.status == 'active' &&
+            getAfter(/databases/$(database)/documents/lifesync_licenses/$(incoming().registrationId)).data.claimedByUid == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/lifesync_licenses/$(incoming().registrationId)).data.workspaceId == incoming().workspaceId &&
+            incoming().plan == get(/databases/$(database)/documents/lifesync_licenses/$(incoming().registrationId)).data.plan
+          )
+        );
+
+      allow update: if isSignedIn() &&
+        isValidUid(userId) &&
+        isValidGrant(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().registrationId == existing().registrationId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isSignedIn() && isValidUid(userId) && isAdmin();
+    }
+
+    // Isolated LifeSync Workspaces organized by LifeSync module tables
+    match /lifesync_workspaces/{workspaceId} {
+      allow read, write: if false;
+
+      match /profile/{docId} {
+        allow get: if isValidUid(workspaceId) && docId == 'settings' && hasActiveWorkspaceAccess(workspaceId);
+        allow list: if false;
+
+        allow create: if isValidUid(workspaceId) &&
+          docId == 'settings' &&
+          isValidProfile(incoming(), workspaceId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasActiveWorkspaceAccess(workspaceId);
+
+        allow update: if isValidUid(workspaceId) &&
+          docId == 'settings' &&
+          isValidProfile(incoming(), workspaceId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['version', 'settings', 'healthTargets', 'updatedAt']) &&
+          hasActiveWorkspaceAccess(workspaceId);
+
+        allow delete: if isValidUid(workspaceId) && docId == 'settings' && hasActiveWorkspaceAccess(workspaceId);
+      }
+
+      match /{moduleCol}/{docId} {
+        allow get: if isValidUid(workspaceId) &&
+          isValidDomainCollection(moduleCol) &&
+          isValidId(docId) &&
+          hasActiveWorkspaceAccess(workspaceId);
+
+        allow list: if isValidUid(workspaceId) &&
+          isValidDomainCollection(moduleCol) &&
+          hasActiveWorkspaceAccess(workspaceId) &&
+          resource.data.ownerId == workspaceId;
+
+        allow create: if isValidUid(workspaceId) &&
+          isValidDomainCollection(moduleCol) &&
+          isValidId(docId) &&
+          isValidDomainItem(incoming(), workspaceId, docId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasActiveWorkspaceAccess(workspaceId);
+
+        allow update: if isValidUid(workspaceId) &&
+          isValidDomainCollection(moduleCol) &&
+          isValidId(docId) &&
+          isValidDomainItem(incoming(), workspaceId, docId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().kind == existing().kind &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'data', 'updatedAt']) &&
+          hasActiveWorkspaceAccess(workspaceId);
+
+        allow delete: if isValidUid(workspaceId) &&
+          isValidDomainCollection(moduleCol) &&
+          isValidId(docId) &&
+          hasActiveWorkspaceAccess(workspaceId);
+      }
+    }
+
+    // Legacy collection cleanup-only paths (Admin read/delete only; writes permanently disabled)
+    match /lifesync_system/{docId} {
+      allow get, list, delete: if isAdmin();
+      allow create, update: if false;
+    }
+    match /registrations/{docId} {
+      allow get, list, delete: if isAdmin();
+      allow create, update: if false;
+    }
+    match /accessGrants/{docId} {
+      allow get, list, delete: if isAdmin();
+      allow create, update: if false;
+    }
+    match /admins/{docId} {
+      allow get, list, delete: if isAdmin();
+      allow create, update: if false;
+    }
+    match /users/{uid}/{subCol}/{docId} {
+      allow get, list, delete: if isAdmin();
+      allow create, update: if false;
+    }
+    match /users/{uid} {
+      allow get, list, delete: if isAdmin();
+      allow create, update: if false;
+    }
+  }
+}

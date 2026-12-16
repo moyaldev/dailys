@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "AdminConfig": {
+      "title": "AdminConfig",
+      "description": "Fresh LifeSync admin configuration and immutable one-time bootstrap lock.",
+      "type": "object",
+      "properties": {
+        "app": { "type": "string", "enum": ["LifeSync"] },
+        "schemaVersion": { "type": "integer" },
+        "adminUid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "adminRegistrationId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[A-Z0-9][A-Z0-9\\-]{2,62}[A-Z0-9]$"
+        },
+        "passcodeHash": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["app", "schemaVersion", "adminUid", "adminRegistrationId", "passcodeHash", "createdAt", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Verified administrator role record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": { "type": "string", "enum": ["admin"] },
+        "registrationId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[A-Z0-9][A-Z0-9\\-]{2,62}[A-Z0-9]$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "registrationId", "createdAt", "updatedAt"]
+    },
+    "LifeSyncLicense": {
+      "title": "LifeSyncLicense",
+      "description": "Exclusive invite-only Registration ID issued by Admin for LifeSync.",
+      "type": "object",
+      "properties": {
+        "registrationId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[A-Z0-9][A-Z0-9\\-]{2,62}[A-Z0-9]$"
+        },
+        "plan": { "type": "string", "enum": ["personal", "pro"] },
+        "status": { "type": "string", "enum": ["pending", "active", "revoked"] },
+        "buyerLabel": { "type": "string", "maxLength": 80 },
+        "claimedByUid": { "type": "string", "maxLength": 128 },
+        "passwordSet": { "type": "boolean" },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "resetVersion": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "claimedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "registrationId",
+        "plan",
+        "status",
+        "buyerLabel",
+        "claimedByUid",
+        "passwordSet",
+        "workspaceId",
+        "resetVersion",
+        "createdAt",
+        "claimedAt",
+        "updatedAt"
+      ]
+    },
+    "LifeSyncGrant": {
+      "title": "LifeSyncGrant",
+      "description": "Per-UID active/revoked authorization binding an authenticated user to a LifeSync workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "registrationId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[A-Z0-9][A-Z0-9\\-]{2,62}[A-Z0-9]$"
+        },
+        "role": { "type": "string", "enum": ["member", "admin"] },
+        "plan": { "type": "string", "enum": ["personal", "pro"] },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "registrationId", "role", "plan", "status", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "LifeSyncProfile": {
+      "title": "LifeSyncProfile",
+      "description": "Personal settings (name, theme, language id/en, date format, focus presets), avatar, and health targets inside an isolated LifeSync workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "version": { "type": "integer" },
+        "settings": { "type": "object" },
+        "healthTargets": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "version", "settings", "healthTargets", "createdAt", "updatedAt"]
+    },
+    "LifeSyncDomainItem": {
+      "title": "LifeSyncDomainItem",
+      "description": "Typed domain document inside one of the LifeSync module subcollections.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "kind": { "type": "string", "maxLength": 32 },
+        "title": { "type": "string", "maxLength": 160 },
+        "data": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "kind", "title", "data", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/adminConfig/{docId}": {
+      "schema": { "$ref": "#/entities/AdminConfig" },
+      "description": "Fresh LifeSync admin configuration and immutable bootstrap lock (adminConfig/lifesync_config)."
+    },
+    "/lifesync_admin/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Verified administrator access records."
+    },
+    "/lifesync_licenses/{regId}": {
+      "schema": { "$ref": "#/entities/LifeSyncLicense" },
+      "description": "Admin-managed invite registration IDs for LifeSync buyers."
+    },
+    "/lifesync_grants/{userId}": {
+      "schema": { "$ref": "#/entities/LifeSyncGrant" },
+      "description": "Real-time access grants mapping user UIDs to workspaces."
+    },
+    "/lifesync_workspaces/{workspaceId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/LifeSyncProfile" },
+      "description": "User profile, appearance, and health targets."
+    },
+    "/lifesync_workspaces/{workspaceId}/tasks/{docId}": {
+      "schema": { "$ref": "#/entities/LifeSyncDomainItem" },
+      "description": "LifeSync tasks and Eisenhower priorities."
+    },
+    "/lifesync_workspaces/{workspaceId}/focus_sessions/{docId}": {
+      "schema": { "$ref": "#/entities/LifeSyncDomainItem" },
+      "description": "Pomodoro and deep focus sessions."
+    },
+    "/lifesync_workspaces/{workspaceId}/calendar_events/{docId}": {
+      "schema": { "$ref": "#/entities/LifeSyncDomainItem" },
+      "description": "Calendar schedule events."
+    },
+    "/lifesync_workspaces/{workspaceId}/habits/{docId}": {
+      "schema": { "$ref": "#/entities/LifeSyncDomainItem" },
+      "description": "Daily and weekly habits."
+    },
+    "/lifesync_workspaces/{workspaceId}/goals/{docId}": {
+      "schema": { "$ref": "#/entities/LifeSyncDomainItem" },
+      "description": "Personal short and long-term goals."
+    },
+    "/lifesync_workspaces/{workspaceId}/notes_wellness/{docId}": {
+      "schema": { "$ref": "#/entities/LifeSyncDomainItem" },
+      "description": "Notes, journals, mood wellness entries, and weekly reviews."
+    },
+    "/lifesync_workspaces/{workspaceId}/finance_items/{docId}": {
+      "schema": { "$ref": "#/entities/LifeSyncDomainItem" },
+      "description": "Personal wallets, transactions, budgets, savings goals, debts, and subscriptions."
+    },
+    "/lifesync_workspaces/{workspaceId}/health_personal/{docId}": {
+      "schema": { "$ref": "#/entities/LifeSyncDomainItem" },
+      "description": "Water/sleep/exercise logs, shopping lists, chores, important dates, and bookmarks."
+    },
+    "/lifesync_workspaces/{workspaceId}/system_logs/{docId}": {
+      "schema": { "$ref": "#/entities/LifeSyncDomainItem" },
+      "description": "Recent activity feed and recoverable trash items."
+    }
+  }
+}

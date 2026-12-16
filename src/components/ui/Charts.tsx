@@ -1,0 +1,395 @@
+import React, { useId, useState } from 'react';
+import { AppLanguage, getStoredUiLanguage } from '../../utils/i18n';
+
+export interface BarSeries {
+  label: string;
+  fullLabel?: string;
+  values: { name: string; value: number; color: string }[];
+}
+
+function getGradientEnds(color: string): [string, string] {
+  const c = color.toLowerCase();
+  if (c === '#141413' || c === '#276749' || c === '#1b7a56') return ['#229167', '#166849'];
+  if (c === '#5b9df9' || c === '#326094' || c === '#2563eb') return ['#3B82F6', '#1D4ED8'];
+  if (c === '#246348' || c === '#4c9173' || c === '#0f8a72') return ['#14A387', '#0D7863'];
+  if (c === '#e11d48' || c === '#b53742' || c === '#c93b4b') return ['#DB4B5B', '#B52F3E'];
+  if (c === '#f2b42d' || c === '#c9933b' || c === '#d97706') return ['#F59E0B', '#D97706'];
+  return [color, color];
+}
+
+export const SimpleBarChart: React.FC<{
+  data: BarSeries[];
+  height?: number;
+  valueFormatter?: (v: number) => string;
+  emptyText?: string;
+  selectedIndex?: number | null;
+  defaultIndex?: number | null;
+  onBarClick?: (group: BarSeries, index: number) => void;
+  lang?: AppLanguage;
+}> = ({
+  data,
+  height = 220,
+  valueFormatter = (v) => String(v),
+  emptyText,
+  selectedIndex = null,
+  defaultIndex = null,
+  onBarClick,
+  lang,
+}) => {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const uid = useId().replace(/:/g, '');
+  const isEn = (lang ?? getStoredUiLanguage()) === 'en';
+  const resolvedEmptyText = emptyText ?? (isEn ? 'No data to display yet' : 'Belum ada data untuk ditampilkan');
+
+  const maxVal = Math.max(
+    1,
+    ...data.flatMap((d) => d.values.map((v) => v.value))
+  );
+  const hasAnyValue = data.some((d) => d.values.some((v) => v.value > 0));
+
+  if (!hasAnyValue) {
+    return (
+      <div
+        style={{ height }}
+        className="flex items-center justify-center text-xs sm:text-sm text-[#707872] dark:text-[#8B958F] paper-well"
+      >
+        {resolvedEmptyText}
+      </div>
+    );
+  }
+
+  const paddingTop = 18;
+  const paddingBottom = 26;
+  const chartHeight = height - paddingTop - paddingBottom;
+  const svgWidth = 600;
+  const paddingX = 20;
+  const usableWidth = svgWidth - paddingX * 2;
+  const groupWidth = usableWidth / Math.max(1, data.length);
+  const fallbackIdx =
+    data.length > 0
+      ? Math.max(0, Math.min(data.length - 1, defaultIndex ?? data.length - 1))
+      : null;
+  const isExplicitFocus = hoveredIdx !== null || selectedIndex !== null;
+  const activeIdx =
+    hoveredIdx !== null ? hoveredIdx : selectedIndex !== null ? selectedIndex : fallbackIdx;
+
+  const uniqueColors = Array.from(
+    new Set(data.flatMap((d) => d.values.map((v) => v.color.toLowerCase())))
+  );
+
+  return (
+    <div className="relative w-full">
+      <svg
+        viewBox={`0 0 ${svgWidth} ${height}`}
+        className="w-full h-auto overflow-visible select-none"
+        role="img"
+        aria-label={isEn ? 'Bar chart' : 'Grafik batang'}
+        onMouseLeave={() => setHoveredIdx(null)}
+      >
+        <defs>
+          {uniqueColors.map((col, i) => {
+            const [top, bottom] = getGradientEnds(col);
+            return (
+              <linearGradient
+                key={col}
+                id={`bar-grad-${uid}-${i}`}
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+              >
+                <stop offset="0%" stopColor={top} />
+                <stop offset="100%" stopColor={bottom} />
+              </linearGradient>
+            );
+          })}
+        </defs>
+
+        {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+          const y = paddingTop + chartHeight * (1 - t);
+          return (
+            <line
+              key={t}
+              x1={paddingX}
+              x2={svgWidth - paddingX}
+              y1={y}
+              y2={y}
+              className="stroke-[#DDE2DC] dark:stroke-[#29312D]"
+              strokeWidth={1}
+              strokeDasharray={t === 0 ? undefined : '3 3'}
+            />
+          );
+        })}
+
+        {data.map((group, idx) => {
+          const gx = paddingX + idx * groupWidth;
+          const innerCount = group.values.length;
+          const barGap = 4;
+          const maxBarGroupW = Math.min(groupWidth * 0.68, innerCount * 26);
+          const barW = Math.max(6, (maxBarGroupW - barGap * (innerCount - 1)) / innerCount);
+          const startX = gx + (groupWidth - (barW * innerCount + barGap * (innerCount - 1))) / 2;
+          const isHovered = hoveredIdx === idx;
+          const isSelected = selectedIndex === idx;
+          const isDefaultShown = !isExplicitFocus && activeIdx === idx;
+
+          return (
+            <g
+              key={group.label + idx}
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onClick={onBarClick ? () => onBarClick(group, idx) : undefined}
+              onKeyDown={
+                onBarClick
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onBarClick(group, idx);
+                      }
+                    }
+                  : undefined
+              }
+              role={onBarClick ? 'button' : undefined}
+              tabIndex={onBarClick ? 0 : undefined}
+              aria-label={
+                onBarClick
+                  ? isEn
+                    ? `View details for ${group.fullLabel || group.label}`
+                    : `Lihat detail ${group.fullLabel || group.label}`
+                  : undefined
+              }
+              className={`${onBarClick ? 'cursor-pointer focus:outline-none' : 'cursor-default'}`}
+            >
+              {/* Full-width column hitbox prevents hover flicker between adjacent bars */}
+              <rect
+                x={gx}
+                y={0}
+                width={groupWidth}
+                height={height}
+                fill="transparent"
+              />
+              <rect
+                x={gx + 2}
+                y={paddingTop - 4}
+                width={Math.max(8, groupWidth - 4)}
+                height={chartHeight + 8}
+                rx={10}
+                className={`transition-colors duration-150 ${
+                  isSelected
+                    ? 'fill-[#1B7A56]/12 dark:fill-[#5AC89C]/16 stroke-[#1B7A56]/50 dark:stroke-[#5AC89C]/55'
+                    : isHovered
+                    ? 'fill-[#1B7A56]/8 dark:fill-white/8'
+                    : isDefaultShown
+                    ? 'fill-[#1B7A56]/5 dark:fill-white/5'
+                    : 'fill-transparent'
+                }`}
+                strokeWidth={isSelected ? 1.4 : 0}
+              />
+              {group.values.map((v, vIdx) => {
+                const bh = Math.max(v.value > 0 ? 5 : 0, (v.value / maxVal) * chartHeight);
+                const bx = startX + vIdx * (barW + barGap);
+                const by = paddingTop + chartHeight - bh;
+                const colorIdx = uniqueColors.indexOf(v.color.toLowerCase());
+                const dimmed = isExplicitFocus && activeIdx !== idx;
+                return (
+                  <rect
+                    key={v.name}
+                    x={bx}
+                    y={by}
+                    width={barW}
+                    height={bh}
+                    rx={Math.min(5, barW / 2)}
+                    fill={`url(#bar-grad-${uid}-${colorIdx})`}
+                    style={{
+                      transformBox: 'fill-box',
+                      transformOrigin: 'bottom',
+                      transform: isHovered || isSelected ? 'scaleY(1.03)' : 'scaleY(1)',
+                      transition: 'transform 160ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease',
+                    }}
+                    opacity={dimmed ? 0.45 : 1}
+                  />
+                );
+              })}
+              <text
+                x={gx + groupWidth / 2}
+                y={height - 7}
+                textAnchor="middle"
+                className={`text-[11px] transition-colors ${
+                  isSelected || isHovered || isDefaultShown
+                    ? 'fill-[#161A18] dark:fill-[#EEF1EF] font-bold'
+                    : 'fill-[#707872] dark:fill-[#8B958F]'
+                }`}
+              >
+                {group.label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+
+      {activeIdx !== null && data[activeIdx] && (
+        <div className="mt-2.5 min-h-[34px] px-3.5 py-1.5 rounded-2xl bg-[#EFF2EF] dark:bg-[#1E2421] border border-[#DDE2DC] dark:border-[#29312D] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] sm:text-xs text-[#4B534E] dark:text-[#BFC7C2]">
+          <span className="font-bold text-[#161A18] dark:text-[#EEF1EF]">
+            {data[activeIdx].fullLabel || data[activeIdx].label}:
+          </span>
+          {data[activeIdx].values.map((v) => {
+            const [top] = getGradientEnds(v.color);
+            return (
+              <span key={v.name} className="inline-flex items-center gap-1.5 tabular-nums">
+                <span
+                  className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+                  style={{ backgroundColor: top }}
+                />
+                <span>{v.name}:</span>
+                <span className="font-mono font-bold text-[#161A18] dark:text-[#EEF1EF]">
+                  {valueFormatter(v.value)}
+                </span>
+              </span>
+            );
+          })}
+          {onBarClick && (
+            <span className="text-[10px] sm:text-[11px] text-[#707872] dark:text-[#8B958F]">
+              {isEn ? '· Click bar for details' : '· Klik batang untuk detail'}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export interface DonutSlice {
+  label: string;
+  value: number;
+  color: string;
+}
+
+export const SimpleDonutChart: React.FC<{
+  slices: DonutSlice[];
+  size?: number;
+  valueFormatter?: (v: number) => string;
+  emptyText?: string;
+  selectedIndex?: number | null;
+  onSliceClick?: (slice: DonutSlice, index: number) => void;
+  lang?: AppLanguage;
+}> = ({
+  slices,
+  size = 152,
+  valueFormatter = (v) => String(v),
+  emptyText,
+  selectedIndex = null,
+  onSliceClick,
+  lang,
+}) => {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const isEn = (lang ?? getStoredUiLanguage()) === 'en';
+  const resolvedEmptyText = emptyText ?? (isEn ? 'No data yet' : 'Belum ada data');
+  const total = slices.reduce((acc, s) => acc + Math.max(0, s.value), 0);
+
+  if (total <= 0) {
+    return (
+      <div className="py-8 text-center text-xs sm:text-sm text-[#6C7872] dark:text-[#8E9C94] paper-well">
+        {resolvedEmptyText}
+      </div>
+    );
+  }
+
+  const radius = 52;
+  const circumference = 2 * Math.PI * radius;
+  let accumulated = 0;
+  const activeIdx = hoveredIdx !== null ? hoveredIdx : selectedIndex;
+  const activeSlice = activeIdx !== null ? slices[activeIdx] : null;
+  const centerPct = activeSlice ? Math.round((Math.max(0, activeSlice.value) / total) * 100) : null;
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
+        <div className="relative shrink-0 flex items-center justify-center" style={{ width: size, height: size }}>
+          <svg width={size} height={size} viewBox="0 0 140 140" className="w-full h-full -rotate-90 overflow-visible">
+            {slices.map((slice, idx) => {
+              if (slice.value <= 0) return null;
+              const pct = slice.value / total;
+              const dash = pct * circumference;
+              const offset = -accumulated * circumference;
+              accumulated += pct;
+              const [strokeCol] = getGradientEnds(slice.color);
+              const isHighlighted = activeIdx === idx;
+              return (
+                <circle
+                  key={slice.label}
+                  cx="70"
+                  cy="70"
+                  r={radius}
+                  fill="none"
+                  stroke={strokeCol}
+                  className={onSliceClick ? 'cursor-pointer transition-all duration-150' : 'transition-all duration-150'}
+                  opacity={activeIdx !== null && !isHighlighted ? 0.42 : 1}
+                  strokeWidth={isHighlighted ? '22' : '18'}
+                  strokeDasharray={`${dash} ${circumference - dash}`}
+                  strokeDashoffset={offset}
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                  onClick={onSliceClick ? () => onSliceClick(slice, idx) : undefined}
+                />
+              );
+            })}
+          </svg>
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+            <span className="font-mono text-base sm:text-lg font-bold text-[#13201B] dark:text-[#EEF4F0] tabular-nums leading-none">
+              {centerPct !== null ? `${centerPct}%` : total}
+            </span>
+            <span className="text-[10px] font-semibold text-[#62756C] dark:text-[#84998F] truncate max-w-[84px] mt-1">
+              {activeSlice ? activeSlice.label : 'Total'}
+            </span>
+          </div>
+        </div>
+        <div className="flex-1 w-full space-y-1">
+          {slices.map((slice, idx) => {
+            if (slice.value <= 0) return null;
+            const pct = Math.round((slice.value / total) * 100);
+            const [dotCol] = getGradientEnds(slice.color);
+            const isHighlighted = activeIdx === idx;
+            const rowContent = (
+              <>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: dotCol }}
+                  />
+                  <span className="text-[#131917] dark:text-[#F1F6F3] truncate font-medium">{slice.label}</span>
+                </div>
+                <div className="flex items-center gap-2 tabular-nums font-mono text-[#6C7872] dark:text-[#8E9C94] shrink-0">
+                  <span>{valueFormatter(slice.value)}</span>
+                  <span>({pct}%)</span>
+                </div>
+              </>
+            );
+            return onSliceClick ? (
+              <button
+                key={slice.label}
+                type="button"
+                onMouseEnter={() => setHoveredIdx(idx)}
+                onMouseLeave={() => setHoveredIdx(null)}
+                onClick={() => onSliceClick(slice, idx)}
+                className={`w-full flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-xl transition-all cursor-pointer active:scale-[0.98] ${
+                  isHighlighted
+                    ? 'bg-gradient-to-r from-[#E3F4EB] to-[#E3F3FE] dark:from-[#182B22] dark:to-[#132330] font-semibold'
+                    : 'hover:bg-[#F4F8F5] dark:hover:bg-[#1C2521]'
+                }`}
+              >
+                {rowContent}
+              </button>
+            ) : (
+              <div key={slice.label} className="flex items-center justify-between gap-3 text-xs py-1">
+                {rowContent}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {onSliceClick && (
+        <p className="text-center text-[11px] text-[#6C7872] dark:text-[#8E9C94]">
+          {isEn ? 'Click a chart slice to view details' : 'Klik bagian grafik untuk melihat daftar rincian'}
+        </p>
+      )}
+    </div>
+  );
+};
