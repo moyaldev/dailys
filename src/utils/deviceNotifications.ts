@@ -16,13 +16,22 @@ export function getDeviceNotificationPermission(): NotificationPermission | 'uns
   return Notification.permission;
 }
 
+function resolveAppUrl(relativePath: string): string {
+  if (typeof window === 'undefined') return relativePath;
+  try {
+    return new URL(relativePath, document.baseURI).href;
+  } catch {
+    return relativePath;
+  }
+}
+
 export function registerNotificationServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
     return Promise.resolve(null);
   }
   if (!swRegisterPromise) {
     swRegisterPromise = navigator.serviceWorker
-      .register('/sw.js', { scope: '/' })
+      .register(resolveAppUrl('sw.js'))
       .then(async () => {
         try {
           return await navigator.serviceWorker.ready;
@@ -132,12 +141,13 @@ async function dispatchDeviceNotification(
   if (!isDeviceNotificationSupported() || Notification.permission !== 'granted') {
     return false;
   }
+  const iconUrl = resolveAppUrl('favicon.svg');
   try {
     const reg = await registerNotificationServiceWorker();
     if (reg && typeof reg.showNotification === 'function') {
       await reg.showNotification(title, {
-        icon: '/favicon.svg',
-        badge: '/favicon.svg',
+        icon: iconUrl,
+        badge: iconUrl,
         ...options,
       });
       return true;
@@ -148,7 +158,7 @@ async function dispatchDeviceNotification(
 
   try {
     const n = new Notification(title, {
-      icon: '/favicon.svg',
+      icon: iconUrl,
       ...options,
     });
     if (isLiveTimer) {
@@ -220,7 +230,7 @@ export async function clearLiveTimerDeviceNotification(): Promise<void> {
   }
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   try {
-    const reg = await navigator.serviceWorker.getRegistration('/');
+    const reg = await navigator.serviceWorker.getRegistration();
     if (!reg || typeof reg.getNotifications !== 'function') return;
     const list = await reg.getNotifications({ tag: TIMER_NOTIF_TAG });
     for (const item of list) {

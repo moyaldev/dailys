@@ -16,7 +16,7 @@ self.addEventListener('notificationclick', (event) => {
         }
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow('/');
+        return self.clients.openWindow(self.registration.scope || './');
       }
       return undefined;
     })
