@@ -138,10 +138,10 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div
-      className="relative min-h-screen flex flex-col items-center justify-center px-5 py-10 sm:p-8 bg-[#F4F8F5] dark:bg-[#0E1412]"
+      className="relative min-h-screen flex flex-col items-center justify-center px-5 py-10 sm:p-8 bg-[#EDF0FF] dark:bg-[#0D0F1D]"
       style={{
         backgroundImage:
-          'radial-gradient(circle at 14% 12%, rgba(251, 191, 36, 0.14), transparent 38%), radial-gradient(circle at 86% 14%, rgba(56, 189, 248, 0.14), transparent 40%), radial-gradient(circle at 50% 90%, rgba(27, 122, 86, 0.10), transparent 44%)',
+          'radial-gradient(circle at 12% 10%, rgba(167, 158, 255, 0.28), transparent 40%), radial-gradient(circle at 88% 12%, rgba(110, 203, 238, 0.26), transparent 42%), radial-gradient(circle at 50% 92%, rgba(196, 181, 253, 0.22), transparent 44%)',
       }}
     >
       {/* Top-right compact language dropdown */}
@@ -151,7 +151,7 @@ export const LoginPage: React.FC = () => {
           onChange={(val) => handleToggleLanguage(val as AppLanguage)}
           ariaLabel={isEn ? 'Language' : 'Bahasa'}
           align="right"
-          leadingIcon={<Globe className="w-3.5 h-3.5 text-[#62756C] dark:text-[#84998F]" />}
+          leadingIcon={<Globe className="w-3.5 h-3.5 text-[#7C82A6] dark:text-[#858CB2]" />}
           className="px-3 py-1.5 text-xs font-semibold rounded-full shadow-xs"
           options={[
             { value: 'id', label: 'Bahasa Indonesia' },
@@ -164,14 +164,14 @@ export const LoginPage: React.FC = () => {
       <div className="w-full max-w-[440px] space-y-6">
         <div className="flex flex-col items-center text-center gap-2.5">
           <LifeSyncLogo markClassName="w-11 h-11" textClassName="text-xl" tone="badge" />
-          <p className="text-xs sm:text-sm text-[#586B62] dark:text-[#98ABA2]">
+          <p className="text-xs sm:text-sm text-[#4B5174] dark:text-[#BFC4E2]">
             {isEn
-              ? 'Private workspace for your daily clarity.'
-              : 'Ruang pribadi yang tenang untuk hari Anda.'}
+              ? 'Manage tasks, habits, and finances with calm.'
+              : 'Atur tugas, kebiasaan, dan keuangan dengan tenang.'}
           </p>
         </div>
 
-        <div className="paper-card p-6 sm:p-8 space-y-6 shadow-[0_20px_50px_-24px_rgba(19,64,48,0.18)]">
+        <div className="paper-card p-6 sm:p-8 space-y-6 shadow-[0_20px_50px_-24px_rgba(82,92,168,0.24)]">
           {/* Strictly 2 Mode Tabs: Masuk & Buat Password */}
           <div className="paper-rule-box grid grid-cols-2 p-1 gap-1">
             <button
@@ -180,7 +180,7 @@ export const LoginPage: React.FC = () => {
               className={`py-2 px-3 rounded-full text-xs font-semibold cursor-pointer transition-all active:scale-95 ${
                 tab === 'signin'
                   ? 'tab-pill-active'
-                  : 'text-[#707872] dark:text-[#8B958F] hover:text-[#161A18] dark:hover:text-[#EEF1EF]'
+                  : 'text-[#7C82A6] dark:text-[#858CB2] hover:text-[#14162D] dark:hover:text-[#F0F2FF]'
               }`}
             >
               {isEn ? 'Sign In' : 'Masuk'}
@@ -191,7 +191,7 @@ export const LoginPage: React.FC = () => {
               className={`py-2 px-3 rounded-full text-xs font-semibold cursor-pointer transition-all active:scale-95 ${
                 tab === 'activate'
                   ? 'tab-pill-active'
-                  : 'text-[#707872] dark:text-[#8B958F] hover:text-[#161A18] dark:hover:text-[#EEF1EF]'
+                  : 'text-[#7C82A6] dark:text-[#858CB2] hover:text-[#14162D] dark:hover:text-[#F0F2FF]'
               }`}
             >
               {isEn ? 'Create Password' : 'Buat Password'}
@@ -209,7 +209,7 @@ export const LoginPage: React.FC = () => {
             <form onSubmit={handleSignIn} className="space-y-5">
               {history.length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#707872] dark:text-[#8B958F]">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#7C82A6] dark:text-[#858CB2]">
                     <History className="w-3.5 h-3.5" />
                     <span>{isEn ? 'Recent on this device' : 'Terakhir di perangkat ini'}</span>
                   </div>
@@ -226,15 +226,15 @@ export const LoginPage: React.FC = () => {
                             handleSelectHistory(item);
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full border border-[#DDE2DC] dark:border-[#29312D] bg-[#F5F7F5] dark:bg-[#1C211F] hover:border-[#276749] dark:hover:border-[#6EC29B] text-[11px] cursor-pointer transition-colors"
+                        className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF] dark:bg-[#1D223B] hover:border-[#746DF0] dark:hover:border-[#827BF5] text-[11px] cursor-pointer transition-colors"
                       >
-                        <span className="font-mono font-semibold text-[#161A18] dark:text-[#EEF1EF]">
+                        <span className="font-mono font-semibold text-[#14162D] dark:text-[#F0F2FF]">
                           {item.registrationId}
                         </span>
                         <button
                           type="button"
                           onClick={(e) => handleRemoveHistory(e, item.registrationId)}
-                          className="p-0.5 rounded-full text-[#707872] hover:text-[#B53742] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                          className="p-0.5 rounded-full text-[#7C82A6] hover:text-[#E24A72] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
                           aria-label={isEn ? `Remove ${item.registrationId}` : `Hapus ${item.registrationId}`}
                         >
                           <X className="w-3 h-3" />
@@ -246,7 +246,7 @@ export const LoginPage: React.FC = () => {
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2] mb-1.5">
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                   {isEn ? 'Registration ID' : 'ID Registrasi'}
                 </label>
                 <input
@@ -265,13 +265,13 @@ export const LoginPage: React.FC = () => {
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2]">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2]">
                     Password
                   </label>
                   <button
                     type="button"
                     onClick={() => setForgotOpen((v) => !v)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] dark:text-[#7FB0E3] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#625BE2] dark:text-[#9C96FB] hover:underline cursor-pointer"
                   >
                     <HelpCircle className="w-3 h-3" />
                     <span>{isEn ? 'Forgot password?' : 'Lupa password?'}</span>
@@ -292,7 +292,7 @@ export const LoginPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#707872] hover:text-[#161A18] dark:hover:text-[#EEF1EF] cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#7C82A6] hover:text-[#14162D] dark:text-[#858CB2] dark:hover:text-[#F0F2FF] cursor-pointer"
                     aria-label={
                       showPassword
                         ? isEn
@@ -309,7 +309,7 @@ export const LoginPage: React.FC = () => {
               </div>
 
               {forgotOpen && (
-                <div className="rounded-2xl border border-[#C6D9ED] dark:border-[#2C4563] bg-[#F2F7FC] dark:bg-[#16212E] p-3.5 text-xs text-[#2B4E77] dark:text-[#BBD5F2] space-y-2">
+                <div className="rounded-2xl border border-[#B8D7F7] dark:border-[#243E5C] bg-[#EDF5FF] dark:bg-[#17263A] p-3.5 text-xs text-[#285B8E] dark:text-[#87BAFA] space-y-2">
                   <p className="leading-relaxed">
                     {isEn
                       ? 'Contact Customer Service with your Registration ID to request a password reset. All your saved data remains safe.'
@@ -319,7 +319,7 @@ export const LoginPage: React.FC = () => {
                     href={CS_WHATSAPP_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-semibold text-[#1B7A56] dark:text-[#6EC29B] hover:underline"
+                    className="inline-flex items-center gap-1.5 font-semibold text-[#625BE2] dark:text-[#9C96FB] hover:underline"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
                     <span>WhatsApp CS ({CS_WHATSAPP_NUMBER})</span>
@@ -327,12 +327,12 @@ export const LoginPage: React.FC = () => {
                 </div>
               )}
 
-              <label className="inline-flex items-center gap-2 text-xs text-[#4B534E] dark:text-[#BFC7C2] cursor-pointer select-none">
+              <label className="inline-flex items-center gap-2 text-xs text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded accent-[#276749]"
+                  className="w-4 h-4 rounded accent-[#746DF0]"
                 />
                 <span>{isEn ? 'Remember me on this device' : 'Ingat saya di perangkat ini'}</span>
               </label>
@@ -359,14 +359,14 @@ export const LoginPage: React.FC = () => {
 
           {tab === 'activate' && (
             <form onSubmit={handleActivate} className="space-y-5">
-              <p className="text-xs text-[#62756C] dark:text-[#84998F] leading-relaxed">
+              <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] leading-relaxed">
                 {isEn
                   ? 'Enter your Registration ID to set a new password (for first-time activation or after a reset).'
                   : 'Masukkan ID Registrasi Anda untuk membuat password pribadi (aktivasi awal maupun setelah reset).'}
               </p>
 
               <div>
-                <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2] mb-1.5">
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                   {isEn ? 'Registration ID' : 'ID Registrasi'}
                 </label>
                 <input
@@ -385,7 +385,7 @@ export const LoginPage: React.FC = () => {
 
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2] mb-1.5">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                     {isEn ? 'New Password' : 'Password Baru'}
                   </label>
                   <div className="relative">
@@ -403,7 +403,7 @@ export const LoginPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#707872] hover:text-[#161A18] dark:hover:text-[#EEF1EF] cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#7C82A6] hover:text-[#14162D] dark:text-[#858CB2] dark:hover:text-[#F0F2FF] cursor-pointer"
                       aria-label={
                         showPassword
                           ? isEn
@@ -420,7 +420,7 @@ export const LoginPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2] mb-1.5">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                     {isEn ? 'Confirm Password' : 'Ulangi Password'}
                   </label>
                   <input
@@ -437,12 +437,12 @@ export const LoginPage: React.FC = () => {
                 </div>
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs text-[#4B534E] dark:text-[#BFC7C2] cursor-pointer select-none">
+              <label className="inline-flex items-center gap-2 text-xs text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded accent-[#276749]"
+                  className="w-4 h-4 rounded accent-[#746DF0]"
                 />
                 <span>{isEn ? 'Remember me on this device' : 'Ingat saya di perangkat ini'}</span>
               </label>
@@ -467,7 +467,7 @@ export const LoginPage: React.FC = () => {
           )}
         </div>
 
-        <p className="text-center text-[11px] text-[#707872] dark:text-[#8B958F]">
+        <p className="text-center text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
           {isEn
             ? 'LifeSync Pro · Private & Isolated Access'
             : 'LifeSync Pro · Akses Privat & Terlindungi'}
@@ -479,17 +479,17 @@ export const LoginPage: React.FC = () => {
         href={CS_WHATSAPP_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 inline-flex items-center gap-2.5 pl-3.5 pr-4 py-2.5 rounded-full bg-[#15342B] hover:bg-[#1B4A3C] text-white border border-[#28594D] shadow-[0_12px_28px_-8px_rgba(14,42,35,0.45)] transition-all duration-150 hover:scale-[1.03] active:scale-95"
+        className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 inline-flex items-center gap-2.5 pl-3.5 pr-4 py-2.5 rounded-full bg-gradient-to-r from-[#746DF0] to-[#4FB4D6] hover:brightness-105 text-white border border-white/35 shadow-[0_14px_30px_-8px_rgba(102,96,224,0.52)] transition-all duration-150 hover:scale-[1.03] active:scale-95"
         aria-label={isEn ? 'Contact WhatsApp Customer Service' : 'Hubungi Customer Service WhatsApp'}
       >
-        <span className="w-7 h-7 rounded-full bg-[#239468] flex items-center justify-center shrink-0">
+        <span className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center shrink-0">
           <MessageCircle className="w-4 h-4 text-white" />
         </span>
         <span className="text-left leading-tight">
           <span className="block text-[11px] font-bold">
             {isEn ? 'Customer Service' : 'Layanan CS'}
           </span>
-          <span className="block text-[10px] font-mono text-[#A8D8BE]">{CS_WHATSAPP_NUMBER}</span>
+          <span className="block text-[10px] font-mono text-white/90">{CS_WHATSAPP_NUMBER}</span>
         </span>
       </a>
     </div>

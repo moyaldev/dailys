@@ -25,11 +25,15 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { FocusTimerWidget } from '../components/ui/FocusTimerWidget';
 import { Modal } from '../components/ui/Modal';
 import { DropdownSelect } from '../components/ui/DropdownSelect';
+import { ReminderFields } from '../components/ui/ReminderFields';
+import { AttachmentListPreview, AttachmentManager } from '../components/ui/AttachmentManager';
 import {
+  AttachmentItem,
   CalendarEvent,
   ChoreItem,
   EisenhowerQuadrant,
   FocusSession,
+  ReminderConfig,
   ShoppingItem,
   SubTask,
   Task,
@@ -52,6 +56,7 @@ import {
   syncActivityTitles,
 } from '../utils/storage';
 import { translateStoredCategory } from '../utils/activitySync';
+import { createDefaultReminder, normalizeReminderForSave } from '../utils/reminders';
 
 const MONTH_NAMES_ID = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -103,10 +108,10 @@ export const TasksModule: React.FC = () => {
     accent: string;
     tint: string;
   }[] = [
-    { id: 'q1', title: isEn ? '1. Do Now' : '1. Kerjakan Sekarang', subtitle: isEn ? 'Important & Urgent' : 'Penting & Mendesak', accent: 'text-[#8E2D3A] dark:text-[#E899A3]', tint: 'pastel-rose' },
-    { id: 'q2', title: isEn ? '2. Schedule' : '2. Jadwalkan', subtitle: isEn ? 'Important, Can Schedule' : 'Penting, Bisa Dijadwalkan', accent: 'text-[#274D7A] dark:text-[#8BB5E6]', tint: 'pastel-sky' },
-    { id: 'q3', title: isEn ? '3. Delegate / Simplify' : '3. Alihkan / Ringkas', subtitle: isEn ? 'Urgent, Can Be Assisted' : 'Mendesak, Bisa Dibantu Orang Lain', accent: 'text-[#7A5114] dark:text-[#DFBD7D]', tint: 'pastel-amber' },
-    { id: 'q4', title: isEn ? '4. Relax / Later' : '4. Santai / Nanti', subtitle: isEn ? 'Not Urgent' : 'Tidak Mendesak', accent: 'text-[#707872] dark:text-[#8B958F]', tint: 'bg-[#EFF2EF] dark:bg-[#1E2421]' },
+    { id: 'q1', title: isEn ? '1. Do Now' : '1. Kerjakan Sekarang', subtitle: isEn ? 'Important & Urgent' : 'Penting & Mendesak', accent: 'text-[#B83259] dark:text-[#F69AB6]', tint: 'pastel-rose' },
+    { id: 'q2', title: isEn ? '2. Schedule' : '2. Jadwalkan', subtitle: isEn ? 'Important, Can Schedule' : 'Penting, Bisa Dijadwalkan', accent: 'text-[#285B8E] dark:text-[#87BAFA]', tint: 'pastel-sky' },
+    { id: 'q3', title: isEn ? '3. Delegate / Simplify' : '3. Alihkan / Ringkas', subtitle: isEn ? 'Urgent, Can Be Assisted' : 'Mendesak, Bisa Dibantu Orang Lain', accent: 'text-[#7D4B16] dark:text-[#F2C179]', tint: 'pastel-amber' },
+    { id: 'q4', title: isEn ? '4. Relax / Later' : '4. Santai / Nanti', subtitle: isEn ? 'Not Urgent' : 'Tidak Mendesak', accent: 'text-[#7C82A6] dark:text-[#858CB2]', tint: 'bg-[#F3F5FF] dark:bg-[#1D223B]' },
   ];
 
   const MONTH_NAMES = isEn ? MONTH_NAMES_EN : MONTH_NAMES_ID;
@@ -141,6 +146,10 @@ export const TasksModule: React.FC = () => {
     status: 'belum_dimulai' as TaskStatus,
     estimatedMinutes: '30',
   });
+  const [taskReminder, setTaskReminder] = useState<ReminderConfig>(() =>
+    createDefaultReminder(today, '09:00', 'once', false)
+  );
+  const [taskAttachments, setTaskAttachments] = useState<AttachmentItem[]>([]);
   const [formError, setFormError] = useState('');
 
   const [shopModal, setShopModal] = useState(false);
@@ -187,6 +196,8 @@ export const TasksModule: React.FC = () => {
       status: 'belum_dimulai',
       estimatedMinutes: '30',
     });
+    setTaskReminder(createDefaultReminder(chosenDate, '09:00', 'once', false));
+    setTaskAttachments([]);
     setFormError('');
     setModalOpen(true);
   };
@@ -209,6 +220,12 @@ export const TasksModule: React.FC = () => {
       status: task.status,
       estimatedMinutes: String(task.estimatedMinutes || ''),
     });
+    setTaskReminder(
+      task.reminder
+        ? { ...task.reminder }
+        : createDefaultReminder(task.deadlineDate || today, task.deadlineTime || '09:00', 'once', false)
+    );
+    setTaskAttachments(task.attachments ? [...task.attachments] : []);
     setFormError('');
     setModalOpen(true);
   };
@@ -261,6 +278,11 @@ export const TasksModule: React.FC = () => {
     }
     const mins = Number(form.estimatedMinutes) || 0;
     const now = new Date().toISOString();
+    const normalizedReminder = normalizeReminderForSave(
+      taskReminder,
+      form.deadlineDate || today,
+      form.deadlineTime || '09:00'
+    );
 
     if (editingTask) {
       const nextCompletedAt = form.status === 'selesai' ? editingTask.completedAt || now : null;
@@ -285,6 +307,8 @@ export const TasksModule: React.FC = () => {
                   status: form.status,
                   estimatedMinutes: mins,
                   subtasks: subtaskDrafts,
+                  attachments: taskAttachments,
+                  reminder: normalizedReminder,
                   completedAt: nextCompletedAt,
                   updatedAt: now,
                 }
@@ -351,6 +375,8 @@ export const TasksModule: React.FC = () => {
         status: form.status,
         estimatedMinutes: mins,
         subtasks: subtaskDrafts,
+        attachments: taskAttachments,
+        reminder: normalizedReminder,
         completedAt: form.status === 'selesai' ? now : null,
         createdAt: now,
         updatedAt: now,
@@ -369,6 +395,7 @@ export const TasksModule: React.FC = () => {
           description: newTask.description,
           category: newTask.category || 'Tugas',
           sourceTaskId: newTask.id,
+          reminder: normalizedReminder,
           createdAt: now,
           updatedAt: now,
         };
@@ -680,13 +707,13 @@ export const TasksModule: React.FC = () => {
     .reduce((a, f) => a + f.durationMinutes, 0);
 
   return (
-    <div className="space-y-5 sm:space-y-7">
+    <div className="space-y-6 sm:space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
         <div>
-          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#141413] dark:text-[#F3F5F2] tracking-tight">
+          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF] tracking-tight">
             {isEn ? 'Tasks' : 'Tugas'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#72776F] dark:text-[#939A90] mt-0.5 sm:mt-1 tabular-nums">
+          <p className="text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] mt-0.5 sm:mt-1 tabular-nums">
             {data.tasks.filter((t) => t.status !== 'selesai').length} {isEn ? 'active' : 'aktif'} · {todayFocusTotalMin} {isEn ? 'min focus today' : 'mnt fokus hari ini'}
           </p>
         </div>
@@ -698,9 +725,9 @@ export const TasksModule: React.FC = () => {
               ariaLabel={isEn ? 'Task view mode' : 'Mode tampilan tugas'}
               className="min-h-[38px] sm:min-h-[40px] px-3 py-1.5 text-xs font-semibold"
               options={[
-                { value: 'list', label: isEn ? 'List View' : 'Tampilan Daftar' },
-                { value: 'matrix', label: isEn ? 'Priority Matrix' : 'Matriks Prioritas' },
-                { value: 'kanban', label: isEn ? 'Status Board' : 'Papan Status' },
+                { value: 'list', label: isEn ? 'List' : 'Daftar' },
+                { value: 'matrix', label: isEn ? 'Priority' : 'Prioritas' },
+                { value: 'kanban', label: isEn ? 'Status' : 'Status' },
               ]}
             />
           )}
@@ -719,7 +746,7 @@ export const TasksModule: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         <div className="lg:col-span-8 min-w-0 space-y-4 sm:space-y-5">
           <div className="flex items-center gap-2">
-            <label htmlFor="tasks-scope-select" className="text-xs font-semibold text-[#72776F] dark:text-[#939A90] shrink-0">
+            <label htmlFor="tasks-scope-select" className="text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2] shrink-0">
               {isEn ? 'View' : 'Tampilkan'}
             </label>
             <DropdownSelect
@@ -739,12 +766,12 @@ export const TasksModule: React.FC = () => {
           </div>
 
           {scope === 'belanja_rumah' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch">
               {/* Daftar Belanja */}
-              <div className="paper-card p-4 sm:p-6 space-y-4 h-full">
+              <div className="card-summary-vibrant p-5 sm:p-6 space-y-4 h-full">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-sm font-bold text-[#141413] dark:text-[#F3F5F2] flex items-center gap-2">
-                    <ShoppingCart className="w-4 h-4 text-[#2563EB] dark:text-[#78B5FC]" />
+                  <h3 className="font-display text-sm font-bold text-[#14162D] dark:text-[#F0F2FF] flex items-center gap-2">
+                    <ShoppingCart className="w-4 h-4 text-[#3B9EE8] dark:text-[#74D2F5]" />
                     {isEn ? 'Shopping List' : 'Daftar Belanja'}
                   </h3>
                   <button
@@ -756,9 +783,9 @@ export const TasksModule: React.FC = () => {
                     <span>{isEn ? 'Add' : 'Tambah'}</span>
                   </button>
                 </div>
-                <div className="divide-y divide-[#E4EAE2] dark:divide-[#292D28]">
+                <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052]">
                   {data.personal.shopping.length === 0 ? (
-                    <p className="text-xs text-[#72776F] dark:text-[#939A90] py-6 text-center">
+                    <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] py-6 text-center">
                       {isEn ? 'Shopping list is empty.' : 'Daftar belanja masih kosong.'}
                     </p>
                   ) : (
@@ -779,14 +806,14 @@ export const TasksModule: React.FC = () => {
                                 },
                               }))
                             }
-                            className="accent-[#141413] dark:accent-[#F3F5F2]"
+                            className="accent-[#746DF0] dark:accent-[#9C96FB]"
                           />
                           <div className="min-w-0">
-                            <span className={`block truncate ${item.purchased ? 'line-through text-[#72776F] dark:text-[#939A90]' : 'text-[#141413] dark:text-[#F3F5F2] font-semibold'}`}>
+                            <span className={`block truncate ${item.purchased ? 'line-through text-[#7C82A6] dark:text-[#858CB2]' : 'text-[#14162D] dark:text-[#F0F2FF] font-semibold'}`}>
                               {item.name} ({item.quantity})
                             </span>
                             {item.category && (
-                              <span className="text-[11px] text-[#72776F] dark:text-[#939A90]">
+                              <span className="text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
                                 {translateStoredCategory(item.category, resolvedLanguage)}
                               </span>
                             )}
@@ -794,7 +821,7 @@ export const TasksModule: React.FC = () => {
                         </label>
                         <div className="flex items-center gap-1 shrink-0">
                           {item.estimatedPrice > 0 && (
-                            <span className="font-mono text-[#72776F] dark:text-[#939A90] mr-1">{formatCurrency(item.estimatedPrice)}</span>
+                            <span className="font-mono text-[#7C82A6] dark:text-[#858CB2] mr-1">{formatCurrency(item.estimatedPrice)}</span>
                           )}
                           <button
                             type="button"
@@ -845,10 +872,10 @@ export const TasksModule: React.FC = () => {
               </div>
 
               {/* Rutinitas Rumah */}
-              <div className="paper-card p-4 sm:p-6 space-y-4 h-full">
+              <div className="card-habits-vibrant p-5 sm:p-6 space-y-4 h-full">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-sm font-bold text-[#141413] dark:text-[#F3F5F2] flex items-center gap-2">
-                    <Home className="w-4 h-4 text-[#246348] dark:text-[#67C599]" />
+                  <h3 className="font-display text-sm font-bold text-[#14162D] dark:text-[#F0F2FF] flex items-center gap-2">
+                    <Home className="w-4 h-4 text-[#0D9D8E] dark:text-[#6DE2D5]" />
                     {isEn ? 'Home Chores' : 'Rutinitas Rumah'}
                   </h3>
                   <button
@@ -860,9 +887,9 @@ export const TasksModule: React.FC = () => {
                     <span>{isEn ? 'Add' : 'Tambah'}</span>
                   </button>
                 </div>
-                <div className="divide-y divide-[#E4EAE2] dark:divide-[#292D28]">
+                <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052]">
                   {data.personal.chores.length === 0 ? (
-                    <p className="text-xs text-[#72776F] dark:text-[#939A90] py-6 text-center">
+                    <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] py-6 text-center">
                       {isEn ? 'No home chores yet.' : 'Belum ada rutinitas rumah.'}
                     </p>
                   ) : (
@@ -883,13 +910,13 @@ export const TasksModule: React.FC = () => {
                                 },
                               }))
                             }
-                            className="accent-[#141413] dark:accent-[#F3F5F2]"
+                            className="accent-[#746DF0] dark:accent-[#9C96FB]"
                           />
                           <div className="min-w-0">
-                            <span className={`block truncate ${ch.done ? 'line-through text-[#72776F] dark:text-[#939A90]' : 'text-[#141413] dark:text-[#F3F5F2] font-semibold'}`}>
+                            <span className={`block truncate ${ch.done ? 'line-through text-[#7C82A6] dark:text-[#858CB2]' : 'text-[#14162D] dark:text-[#F0F2FF] font-semibold'}`}>
                               {ch.title}
                             </span>
-                            <span className="text-[11px] text-[#72776F] dark:text-[#939A90]">
+                            <span className="text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
                               {translateStoredCategory(ch.room || 'Rumah', resolvedLanguage)} · {CHORE_FREQ_LABEL[ch.frequency] || ch.frequency}
                             </span>
                           </div>
@@ -950,8 +977,8 @@ export const TasksModule: React.FC = () => {
                 <div className="paper-card p-4 sm:p-6 space-y-4 sm:space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <CalendarDays className="w-4 h-4 text-[#276749] dark:text-[#67B892]" />
-                      <h3 className="font-display text-sm font-bold text-[#141413] dark:text-[#F3F5F2] tabular-nums">
+                      <CalendarDays className="w-4 h-4 text-[#746DF0] dark:text-[#9C96FB]" />
+                      <h3 className="font-display text-sm font-bold text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
                         {Number(selectedCalDate.slice(8))} {MONTH_NAMES[calMonth - 1]} {calYear}
                       </h3>
                     </div>
@@ -1005,7 +1032,7 @@ export const TasksModule: React.FC = () => {
 
                   <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center">
                     {dayHeaders.map((dh) => (
-                      <div key={dh} className="py-1 text-[10px] sm:text-[11px] font-semibold text-[#72776F] dark:text-[#939A90]">
+                      <div key={dh} className="py-1 text-[10px] sm:text-[11px] font-semibold text-[#7C82A6] dark:text-[#858CB2]">
                         {dh}
                       </div>
                     ))}
@@ -1024,21 +1051,21 @@ export const TasksModule: React.FC = () => {
                           }}
                           className={`interactive-tile py-1.5 sm:py-2 px-1 rounded-xl text-xs flex flex-col items-center gap-0.5 cursor-pointer ${
                             isSelected
-                              ? 'bg-[#2E6F54] text-white font-bold shadow-xs'
+                              ? 'bg-gradient-to-br from-[#746DF0] to-[#4FB4D6] text-white font-bold shadow-xs'
                               : isToday
-                              ? 'bg-[#A33E48] text-white font-bold shadow-xs'
+                              ? 'bg-[#E24A72] text-white font-bold shadow-xs'
                               : taskCount > 0
-                              ? 'bg-[#E3ECF6] dark:bg-[#1A2736] text-[#161A18] dark:text-[#EEF1EF] font-semibold hover:bg-[#D5E3F2] dark:hover:bg-[#223347]'
-                              : 'hover:bg-[#E9F2EC] dark:hover:bg-[#1C2822] text-[#161A18] dark:text-[#EEF1EF]'
+                              ? 'bg-[#DFECFE] dark:bg-[#192842] text-[#14162D] dark:text-[#F0F2FF] font-semibold hover:bg-[#CFE3FD] dark:hover:bg-[#223557]'
+                              : 'hover:bg-[#ECEAFF] dark:hover:bg-[#22244A] text-[#14162D] dark:text-[#F0F2FF]'
                           } ${!cell.inMonth ? 'opacity-35' : ''}`}
                         >
                           <span className="font-mono tabular-nums">{cell.dayNum}</span>
                           <div className="flex items-center gap-0.5 h-1.5">
                             {taskCount > 0 && (
-                              <span className={`w-1.5 h-1.5 rounded-full ${isSelected || isToday ? 'bg-white' : 'bg-[#326094] dark:bg-[#8BB5E6]'}`} />
+                              <span className={`w-1.5 h-1.5 rounded-full ${isSelected || isToday ? 'bg-white' : 'bg-[#746DF0] dark:bg-[#9C96FB]'}`} />
                             )}
                             {evCount > 0 && (
-                              <span className={`w-1.5 h-1.5 rounded-full ${isSelected || isToday ? 'bg-amber-200' : 'bg-[#B27B2B]'}`} />
+                              <span className={`w-1.5 h-1.5 rounded-full ${isSelected || isToday ? 'bg-amber-200' : 'bg-[#E08724]'}`} />
                             )}
                           </div>
                         </button>
@@ -1046,14 +1073,14 @@ export const TasksModule: React.FC = () => {
                     })}
                   </div>
 
-                  <div className="pt-3 border-t border-[#E4EAE2] dark:border-[#292D28] flex flex-wrap items-center justify-between gap-2">
+                  <div className="pt-3 border-t border-[#DCE1F7] dark:border-[#293052] flex flex-wrap items-center justify-between gap-2">
                     <div className="text-xs">
-                      <span className="text-[#72776F] dark:text-[#939A90]">{isEn ? 'Selected date: ' : 'Tanggal dipilih: '}</span>
-                      <span className="font-semibold text-[#141413] dark:text-[#F3F5F2] tabular-nums">
+                      <span className="text-[#7C82A6] dark:text-[#858CB2]">{isEn ? 'Selected date: ' : 'Tanggal dipilih: '}</span>
+                      <span className="font-semibold text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
                         {formatDate(selectedCalDate, data.settings.dateFormat, resolvedLanguage)}
                       </span>
                       {calEventsSelected.length > 0 && (
-                        <span className="ml-2 text-[#246348] dark:text-[#67C599]">
+                        <span className="ml-2 text-[#746DF0] dark:text-[#9C96FB]">
                           · {calEventsSelected.length} {isEn ? 'calendar events' : 'acara kalender'}
                         </span>
                       )}
@@ -1070,14 +1097,14 @@ export const TasksModule: React.FC = () => {
 
                   {calEventsSelected.length > 0 && (
                     <div className="space-y-1.5 pt-1">
-                      <p className="text-[11px] font-medium text-[#72776F] dark:text-[#939A90]">
+                      <p className="text-[11px] font-medium text-[#7C82A6] dark:text-[#858CB2]">
                         {isEn ? 'Calendar events on this date:' : 'Acara dari Kalender di tanggal ini:'}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {calEventsSelected.map((ev) => (
                           <span
                             key={ev.id}
-                            className="text-[11px] px-3 py-1 rounded-full pastel-sage text-[#141413] dark:text-[#F3F5F2] font-semibold"
+                            className="text-[11px] px-3 py-1 rounded-full pastel-sage text-[#14162D] dark:text-[#F0F2FF] font-semibold"
                           >
                             {ev.startTime ? `${ev.startTime} · ` : ''}{ev.title}
                           </span>
@@ -1091,7 +1118,7 @@ export const TasksModule: React.FC = () => {
               {/* Filters */}
               <div className="paper-card p-3.5 sm:p-4 flex flex-col sm:flex-row gap-3">
                 <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-[#72776F] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-[#7C82A6] dark:text-[#858CB2] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={search}
@@ -1138,10 +1165,10 @@ export const TasksModule: React.FC = () => {
                         <div className={`${qMeta.tint} rounded-2xl p-3 sm:p-3.5 flex items-start justify-between gap-2.5`}>
                           <div>
                             <h3 className={`font-display text-sm font-bold ${qMeta.accent}`}>{qMeta.title}</h3>
-                            <p className="text-[11px] text-[#4B4F49] dark:text-[#C7CDC4]">{qMeta.subtitle}</p>
+                            <p className="text-[11px] text-[#4B5174] dark:text-[#BFC4E2]">{qMeta.subtitle}</p>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className="font-mono text-xs font-bold text-[#141413] dark:text-[#F3F5F2] tabular-nums">
+                            <span className="font-mono text-xs font-bold text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
                               {qTasks.length}
                             </span>
                             <button
@@ -1155,9 +1182,9 @@ export const TasksModule: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="divide-y divide-[#E4EAE2] dark:divide-[#292D28]">
+                        <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052]">
                           {qTasks.length === 0 ? (
-                            <p className="text-xs text-[#72776F] dark:text-[#939A90] py-4 text-center">{isEn ? 'Empty' : 'Kosong'}</p>
+                            <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] py-4 text-center">{isEn ? 'Empty' : 'Kosong'}</p>
                           ) : (
                             qTasks.map((tk) => (
                               <div key={tk.id} className="py-2 flex items-center justify-between gap-2 interactive-row px-1.5 -mx-1.5 rounded-xl">
@@ -1167,16 +1194,16 @@ export const TasksModule: React.FC = () => {
                                     onClick={() => toggleComplete(tk)}
                                     className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all active:scale-90 ${
                                       tk.status === 'selesai'
-                                        ? 'bg-[#276749] border-[#276749] text-white'
-                                        : 'border-[#C5CDC4] dark:border-[#39443F] hover:border-[#276749]'
+                                        ? 'bg-gradient-to-br from-[#746DF0] to-[#4FB4D6] border-transparent text-white'
+                                        : 'border-[#BFC7EC] dark:border-[#3B4470] hover:border-[#746DF0]'
                                     }`}
                                   >
-                                    {tk.status === 'selesai' ? <Check className="w-2.5 h-2.5" /> : <span className="w-1.5 h-1.5 rounded-full bg-[#161A18]/40 dark:bg-[#EEF1EF]/40" />}
+                                    {tk.status === 'selesai' ? <Check className="w-2.5 h-2.5" /> : <span className="w-1.5 h-1.5 rounded-full bg-[#14162D]/35 dark:bg-[#F0F2FF]/35" />}
                                   </button>
                                   <span
                                     onClick={() => openEditModal(tk)}
-                                    className={`text-xs font-semibold truncate cursor-pointer hover:text-[#2563EB] dark:hover:text-[#78B5FC] ${
-                                      tk.status === 'selesai' ? 'line-through text-[#72776F]' : 'text-[#141413] dark:text-[#F3F5F2]'
+                                    className={`text-xs font-semibold truncate cursor-pointer hover:text-[#746DF0] dark:hover:text-[#9C96FB] ${
+                                      tk.status === 'selesai' ? 'line-through text-[#7C82A6]' : 'text-[#14162D] dark:text-[#F0F2FF]'
                                     }`}
                                   >
                                     {tk.title}
@@ -1212,19 +1239,19 @@ export const TasksModule: React.FC = () => {
                   onAction={() => openCreateModal()}
                 />
               ) : filteredTasks.length === 0 ? (
-                <div className="paper-card p-10 text-center text-xs text-[#72776F] dark:text-[#939A90]">
+                <div className="paper-card p-10 text-center text-xs text-[#7C82A6] dark:text-[#858CB2]">
                   {isEn ? 'No tasks match this date or filter.' : 'Tidak ada tugas pada tanggal atau filter ini.'}
                 </div>
               ) : viewMode === 'list' ? (
-                <div className="paper-card divide-y divide-[#E4EAE2] dark:divide-[#292D28]">
+                <div className="paper-card divide-y divide-[#DCE1F7] dark:divide-[#293052]">
                   {filteredTasks.map((task) => {
                     const overdue = isTaskOverdue(task, today);
                     const dotColor =
                       task.priority === 'tinggi'
-                        ? 'bg-[#E11D48]'
+                        ? 'bg-[#E24A72]'
                         : task.priority === 'sedang'
-                        ? 'bg-[#2563EB]'
-                        : 'bg-[#939A90]';
+                        ? 'bg-[#4FB4D6]'
+                        : 'bg-[#858CB2]';
                     const subDone = (task.subtasks || []).filter((s) => s.done).length;
                     const subTotal = (task.subtasks || []).length;
                     const isEditingInline = inlineEditId === task.id;
@@ -1237,14 +1264,14 @@ export const TasksModule: React.FC = () => {
                             onClick={() => toggleComplete(task)}
                             className={`mt-0.5 w-5 h-5 rounded-full border-[1.5px] flex items-center justify-center shrink-0 cursor-pointer transition-all active:scale-90 ${
                               task.status === 'selesai'
-                                ? 'bg-[#276749] border-[#276749] text-white'
-                                : 'border-[#C5CDC4] dark:border-[#39443F] hover:border-[#276749] dark:hover:border-[#67B892]'
+                                ? 'bg-gradient-to-br from-[#746DF0] to-[#4FB4D6] border-transparent text-white'
+                                : 'border-[#BFC7EC] dark:border-[#3B4470] hover:border-[#746DF0] dark:hover:border-[#9C96FB]'
                             }`}
                           >
                             {task.status === 'selesai' ? (
                               <Check className="w-3 h-3" />
                             ) : (
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#141413]/40 dark:bg-[#F3F5F2]/40" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#14162D]/35 dark:bg-[#F0F2FF]/35" />
                             )}
                           </button>
 
@@ -1270,8 +1297,8 @@ export const TasksModule: React.FC = () => {
                                     setInlineEditText(task.title);
                                   }}
                                   title={isEn ? 'Click to edit title inline' : 'Klik untuk ubah judul langsung'}
-                                  className={`text-sm font-bold cursor-text hover:text-[#2563EB] dark:hover:text-[#78B5FC] ${
-                                    task.status === 'selesai' ? 'line-through text-[#72776F] dark:text-[#939A90]' : 'text-[#141413] dark:text-[#F3F5F2]'
+                                  className={`text-sm font-bold cursor-text hover:text-[#746DF0] dark:hover:text-[#9C96FB] ${
+                                    task.status === 'selesai' ? 'line-through text-[#7C82A6] dark:text-[#858CB2]' : 'text-[#14162D] dark:text-[#F0F2FF]'
                                   }`}
                                 >
                                   {task.title}
@@ -1286,8 +1313,10 @@ export const TasksModule: React.FC = () => {
                             </div>
 
                             {task.description && (
-                              <p className="text-xs text-[#72776F] dark:text-[#939A90] mt-1">{task.description}</p>
+                              <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] mt-1">{task.description}</p>
                             )}
+
+                            <AttachmentListPreview attachments={task.attachments} compact />
 
                             {subTotal > 0 && (
                               <div className="mt-2 space-y-1 pl-1">
@@ -1296,18 +1325,18 @@ export const TasksModule: React.FC = () => {
                                     key={st.id}
                                     type="button"
                                     onClick={() => toggleSubtaskInline(task, st.id)}
-                                    className="flex items-center gap-2 text-xs text-left cursor-pointer hover:text-[#141413] dark:hover:text-[#F3F5F2]"
+                                    className="flex items-center gap-2 text-xs text-left cursor-pointer hover:text-[#14162D] dark:hover:text-[#F0F2FF]"
                                   >
                                     <span
                                       className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
                                         st.done
-                                          ? 'bg-[#141413] border-[#141413] dark:bg-[#F3F5F2] dark:border-[#F3F5F2] text-white dark:text-[#141413]'
-                                          : 'border-[#CFD7CE] dark:border-[#3A4038]'
+                                          ? 'bg-[#746DF0] border-[#746DF0] dark:bg-[#9C96FB] dark:border-[#9C96FB] text-white dark:text-[#0E1124]'
+                                          : 'border-[#BFC7EC] dark:border-[#3B4470]'
                                       }`}
                                     >
                                       {st.done && <Check className="w-2.5 h-2.5" />}
                                     </span>
-                                    <span className={st.done ? 'line-through text-[#72776F]' : 'text-[#4B4F49] dark:text-[#C7CDC4]'}>
+                                    <span className={st.done ? 'line-through text-[#7C82A6]' : 'text-[#4B5174] dark:text-[#BFC4E2]'}>
                                       {st.title}
                                     </span>
                                   </button>
@@ -1315,7 +1344,7 @@ export const TasksModule: React.FC = () => {
                               </div>
                             )}
 
-                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-2 text-[11px] text-[#72776F] dark:text-[#939A90]">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-2 text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
                               <span className="inline-flex items-center gap-1.5 font-medium">
                                 <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
                                 {PRIORITY_LABEL[task.priority]}
@@ -1323,7 +1352,7 @@ export const TasksModule: React.FC = () => {
                               {task.recurrence && task.recurrence !== 'sekali' && (
                                 <>
                                   <span>·</span>
-                                  <span className="inline-flex items-center gap-1 text-[#246348] dark:text-[#67C599]">
+                                  <span className="inline-flex items-center gap-1 text-[#746DF0] dark:text-[#9C96FB]">
                                     <Repeat className="w-3 h-3" />
                                     {RECURRENCE_LABEL[task.recurrence]}
                                   </span>
@@ -1445,15 +1474,15 @@ export const TasksModule: React.FC = () => {
                     const colTasks = filteredTasks.filter((t) => t.status === col);
                     return (
                       <div key={col} className="paper-card p-4 sm:p-5 space-y-3.5 h-full">
-                        <div className="flex items-center justify-between text-xs font-bold text-[#141413] dark:text-[#F3F5F2] px-1">
+                        <div className="flex items-center justify-between text-xs font-bold text-[#14162D] dark:text-[#F0F2FF] px-1">
                           <span>{STATUS_LABEL[col]}</span>
-                          <span className="font-mono text-[#72776F]">{colTasks.length}</span>
+                          <span className="font-mono text-[#7C82A6] dark:text-[#858CB2]">{colTasks.length}</span>
                         </div>
                         <div className="space-y-3">
                           {colTasks.map((tk) => (
                             <div key={tk.id} className="paper-well p-3.5 space-y-2.5 interactive-row rounded-2xl">
                               <div className="flex items-start justify-between gap-2">
-                                <p className="text-xs font-bold text-[#141413] dark:text-[#F3F5F2]">{tk.title}</p>
+                                <p className="text-xs font-bold text-[#14162D] dark:text-[#F0F2FF]">{tk.title}</p>
                                 <button
                                   type="button"
                                   onClick={() => openEditModal(tk)}
@@ -1463,7 +1492,7 @@ export const TasksModule: React.FC = () => {
                                   <Edit2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
-                              <p className="text-[11px] text-[#72776F] dark:text-[#939A90]">{PRIORITY_LABEL[tk.priority]}{tk.project ? ` · ${tk.project}` : ''}</p>
+                              <p className="text-[11px] text-[#7C82A6] dark:text-[#858CB2]">{PRIORITY_LABEL[tk.priority]}{tk.project ? ` · ${tk.project}` : ''}</p>
                               <DropdownSelect
                                 value={tk.status}
                                 onChange={(val) => {
@@ -1511,25 +1540,25 @@ export const TasksModule: React.FC = () => {
         </div>
 
         {/* Right Side: Focus Timer + Focus Log */}
-        <div className="lg:col-span-4 min-w-0 space-y-4 sm:space-y-5">
+        <div className="lg:col-span-4 min-w-0 space-y-5 sm:space-y-6">
           <FocusTimerWidget />
-          <div className="paper-card p-4 sm:p-6 space-y-3.5">
+          <div className="card-tasks-vibrant p-5 sm:p-6 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-sm font-bold text-[#141413] dark:text-[#F3F5F2]">
+              <h3 className="font-display text-sm font-bold text-[#14162D] dark:text-[#F0F2FF]">
                 {isEn ? 'Focus History' : 'Riwayat Fokus'}
               </h3>
             </div>
             {data.focusSessions.length === 0 ? (
-              <p className="text-xs text-[#72776F] dark:text-[#939A90] py-4 text-center">
+              <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] py-4 text-center">
                 {isEn ? 'No focus sessions yet.' : 'Belum ada sesi fokus.'}
               </p>
             ) : (
-              <div className="divide-y divide-[#E4EAE2] dark:divide-[#292D28] max-h-64 overflow-y-auto">
+              <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052] max-h-64 overflow-y-auto">
                 {data.focusSessions.slice(0, 10).map((fs) => (
                   <div key={fs.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
                     <div className="min-w-0">
-                      <p className="text-[#141413] dark:text-[#F3F5F2] font-semibold truncate">{fs.label}</p>
-                      <p className="font-mono text-[#2563EB] dark:text-[#78B5FC] tabular-nums text-[11px]">
+                      <p className="text-[#14162D] dark:text-[#F0F2FF] font-semibold truncate">{fs.label}</p>
+                      <p className="font-mono text-[#4FB4D6] dark:text-[#74D2F5] tabular-nums text-[11px]">
                         {fs.durationMinutes}m · {formatDate(fs.date, data.settings.dateFormat, resolvedLanguage)}
                       </p>
                     </div>
@@ -1593,7 +1622,7 @@ export const TasksModule: React.FC = () => {
             </p>
           )}
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Task Name *' : 'Nama Tugas *'}
             </label>
             <input
@@ -1606,7 +1635,7 @@ export const TasksModule: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Notes' : 'Catatan'}
             </label>
             <textarea
@@ -1618,19 +1647,41 @@ export const TasksModule: React.FC = () => {
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Date' : 'Tanggal'}
               </label>
-              <input type="date" value={form.deadlineDate} onChange={(e) => setForm({ ...form, deadlineDate: e.target.value })} className="editorial-input w-full px-3 py-2 text-sm" />
+              <input
+                type="date"
+                value={form.deadlineDate}
+                onChange={(e) => {
+                  const nextDate = e.target.value;
+                  setForm({ ...form, deadlineDate: nextDate });
+                  if (!taskReminder.date || taskReminder.date === form.deadlineDate) {
+                    setTaskReminder((r) => ({ ...r, date: nextDate }));
+                  }
+                }}
+                className="editorial-input w-full px-3 py-2 text-sm"
+              />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Time' : 'Jam'}
               </label>
-              <input type="time" value={form.deadlineTime} onChange={(e) => setForm({ ...form, deadlineTime: e.target.value })} className="editorial-input w-full px-3 py-2 text-sm" />
+              <input
+                type="time"
+                value={form.deadlineTime}
+                onChange={(e) => {
+                  const nextTime = e.target.value;
+                  setForm({ ...form, deadlineTime: nextTime });
+                  if (!taskReminder.time || taskReminder.time === form.deadlineTime) {
+                    setTaskReminder((r) => ({ ...r, time: nextTime || '09:00' }));
+                  }
+                }}
+                className="editorial-input w-full px-3 py-2 text-sm"
+              />
             </div>
             <div className="col-span-2 sm:col-span-1">
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Priority' : 'Prioritas'}
               </label>
               <DropdownSelect
@@ -1647,14 +1698,24 @@ export const TasksModule: React.FC = () => {
             </div>
           </div>
 
-          <details className="rounded-2xl border border-[#E4EAE2] dark:border-[#292D28] bg-[#F6F9F5]/60 dark:bg-[#212420]/60 p-3.5 space-y-3">
-            <summary className="text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] cursor-pointer select-none">
+          <AttachmentManager attachments={taskAttachments} onChange={setTaskAttachments} />
+
+          <ReminderFields
+            value={taskReminder}
+            onChange={setTaskReminder}
+            lang={resolvedLanguage}
+            fallbackDate={form.deadlineDate || today}
+            fallbackTime={form.deadlineTime || '09:00'}
+          />
+
+          <details className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF]/70 dark:bg-[#1D223B]/70 p-3.5 space-y-3">
+            <summary className="text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer select-none">
               {isEn ? 'More options (category, repeat, subtasks)' : 'Opsi tambahan (kategori, ulangi, langkah kecil)'}
             </summary>
             <div className="pt-3 space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Priority Box' : 'Kotak Prioritas'}
                   </label>
                   <DropdownSelect
@@ -1671,7 +1732,7 @@ export const TasksModule: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Repeat' : 'Ulangi'}
                   </label>
                   <DropdownSelect
@@ -1690,19 +1751,19 @@ export const TasksModule: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Category' : 'Kategori'}
                   </label>
                   <input type="text" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="editorial-input w-full px-3 py-2 text-sm" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Project' : 'Proyek'}
                   </label>
                   <input type="text" value={form.project} onChange={(e) => setForm({ ...form, project: e.target.value })} placeholder={isEn ? 'Optional' : 'Opsional'} className="editorial-input w-full px-3 py-2 text-sm" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Estimate (min)' : 'Perkiraan (mnt)'}
                   </label>
                   <input type="number" min="0" value={form.estimatedMinutes} onChange={(e) => setForm({ ...form, estimatedMinutes: e.target.value })} className="editorial-input w-full px-3 py-2 text-sm font-mono" />
@@ -1710,19 +1771,19 @@ export const TasksModule: React.FC = () => {
               </div>
 
               {!editingTask && form.deadlineDate && (
-                <label className="inline-flex items-center gap-2 text-xs text-[#4B4F49] dark:text-[#C7CDC4] cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={syncToCalendarEvent}
                     onChange={(e) => setSyncToCalendarEvent(e.target.checked)}
-                    className="accent-[#141413] dark:accent-[#F3F5F2]"
+                    className="accent-[#746DF0] dark:accent-[#9C96FB]"
                   />
                   <span>{isEn ? 'Also show on Calendar' : 'Tampilkan juga di Kalender'}</span>
                 </label>
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                   {isEn ? 'Subtasks' : 'Langkah Kecil'}
                 </label>
                 <div className="flex gap-2">
@@ -1744,14 +1805,14 @@ export const TasksModule: React.FC = () => {
                   </button>
                 </div>
                 {subtaskDrafts.length > 0 && (
-                  <div className="mt-2 rounded-2xl border border-[#E4EAE2] dark:border-[#292D28] divide-y divide-[#E4EAE2] dark:divide-[#292D28] overflow-hidden">
+                  <div className="mt-2 rounded-2xl border border-[#DCE1F7] dark:border-[#293052] divide-y divide-[#DCE1F7] dark:divide-[#293052] overflow-hidden">
                     {subtaskDrafts.map((st) => (
-                      <div key={st.id} className="flex items-center justify-between text-xs px-3.5 py-2 bg-white dark:bg-[#191B18]">
+                      <div key={st.id} className="flex items-center justify-between text-xs px-3.5 py-2 bg-white dark:bg-[#161A2E]">
                         <span>{st.title}</span>
                         <button
                           type="button"
                           onClick={() => setSubtaskDrafts((prev) => prev.filter((x) => x.id !== st.id))}
-                          className="text-[#992A34] dark:text-[#EA99A0] hover:underline font-medium cursor-pointer"
+                          className="text-[#E24A72] dark:text-[#F69AB6] hover:underline font-medium cursor-pointer"
                         >
                           {isEn ? 'Delete' : 'Hapus'}
                         </button>
@@ -1778,7 +1839,7 @@ export const TasksModule: React.FC = () => {
       <Modal open={shopModal} onClose={() => setShopModal(false)} title={editingShop ? (isEn ? 'Edit Shopping Item' : 'Ubah Barang Belanja') : (isEn ? 'Add Shopping Item' : 'Tambah Barang Belanja')}>
         <form onSubmit={saveShopItem} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Item Name *' : 'Nama Barang *'}
             </label>
             <input
@@ -1792,7 +1853,7 @@ export const TasksModule: React.FC = () => {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Quantity / Unit' : 'Jumlah / Satuan'}
               </label>
               <input
@@ -1804,7 +1865,7 @@ export const TasksModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Estimated Price (Rp)' : 'Perkiraan Harga (Rp)'}
               </label>
               <input
@@ -1818,7 +1879,7 @@ export const TasksModule: React.FC = () => {
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Category' : 'Kategori'}
             </label>
             <input
@@ -1843,7 +1904,7 @@ export const TasksModule: React.FC = () => {
       <Modal open={choreModal} onClose={() => setChoreModal(false)} title={editingChore ? (isEn ? 'Edit Home Routine' : 'Ubah Rutinitas Rumah') : (isEn ? 'Add Home Routine' : 'Tambah Rutinitas Rumah')}>
         <form onSubmit={saveChoreItem} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Chore Name *' : 'Nama Pekerjaan Rumah *'}
             </label>
             <input
@@ -1857,7 +1918,7 @@ export const TasksModule: React.FC = () => {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Room / Area' : 'Ruangan / Area'}
               </label>
               <input
@@ -1869,7 +1930,7 @@ export const TasksModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Repeat Schedule' : 'Jadwal Ulang'}
               </label>
               <DropdownSelect
@@ -1901,7 +1962,7 @@ export const TasksModule: React.FC = () => {
       <Modal open={focusLogModal} onClose={() => setFocusLogModal(false)} title={isEn ? 'Edit Focus Log' : 'Ubah Catatan Fokus'}>
         <form onSubmit={saveFocusLog} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Focus Activity *' : 'Kegiatan Fokus *'}
             </label>
             <input
@@ -1915,7 +1976,7 @@ export const TasksModule: React.FC = () => {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Duration (minutes) *' : 'Durasi (menit) *'}
               </label>
               <input
@@ -1929,7 +1990,7 @@ export const TasksModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Date' : 'Tanggal'}
               </label>
               <input

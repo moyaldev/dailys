@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  DocumentReference,
   getDoc,
   getDocs,
   limit,
@@ -54,7 +55,7 @@ export type LifeSyncDomainCollection =
   | 'health_personal'
   | 'system_logs';
 
-const ALL_DOMAIN_COLLECTIONS: LifeSyncDomainCollection[] = [
+export const ALL_DOMAIN_COLLECTIONS: LifeSyncDomainCollection[] = [
   'tasks',
   'focus_sessions',
   'calendar_events',
@@ -271,6 +272,19 @@ function buildProfileDocument(workspaceId: string, data: LifeSyncData, includeCr
     avatarPhoto: (data.settings.avatarPhoto || '').slice(0, 240000),
     theme: data.settings.theme === 'dark' ? 'dark' : 'light',
     language: data.settings.language === 'en' ? 'en' : 'id',
+    deviceNotifications: data.settings.deviceNotifications !== false,
+    timerSound: data.settings.timerSound !== false,
+    universalReminderEnabled: data.settings.universalReminderEnabled !== false,
+    universalReminderIntervalDays: Math.max(
+      1,
+      Math.min(30, Math.round(Number(data.settings.universalReminderIntervalDays || 1)))
+    ),
+    universalReminderTime:
+      typeof data.settings.universalReminderTime === 'string' &&
+      /^\d{2}:\d{2}$/.test(data.settings.universalReminderTime)
+        ? data.settings.universalReminderTime
+        : '09:00',
+    universalReminderAnchorDate: (data.settings.universalReminderAnchorDate || '').slice(0, 20),
     dateFormat: data.settings.dateFormat || 'D MMM YYYY',
     monthlyNetIncome: Number(data.settings.monthlyNetIncome || 0),
     focusPresets: Array.isArray(data.settings.focusPresets)
@@ -316,9 +330,21 @@ function hasMeaningfulLocalData(d: LifeSyncData): boolean {
   );
 }
 
+function isNotFoundFirestoreError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = 'code' in err ? String((err as { code?: unknown }).code || '') : '';
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    code === 'not-found' ||
+    msg.includes('No document to update') ||
+    msg.includes('NOT_FOUND')
+  );
+}
+
 async function commitOperationsInBatches(
   ops: Array<(batch: ReturnType<typeof writeBatch>) => void>,
-  errorPath: string
+  errorPath: string,
+  options?: { rethrowNotFound?: boolean }
 ): Promise<void> {
   if (ops.length === 0) return;
   for (let i = 0; i < ops.length; i += MAX_BATCH_OPS) {
@@ -328,6 +354,9 @@ async function commitOperationsInBatches(
     try {
       await batch.commit();
     } catch (err) {
+      if (options?.rethrowNotFound && isNotFoundFirestoreError(err)) {
+        throw err;
+      }
       handleFirestoreError(err, OperationType.WRITE, errorPath);
     }
   }
@@ -498,6 +527,105 @@ export async function loadOrBootstrapWorkspace(
   return mergeWithDefaults(reconstructed);
 }
 
+export async function reconcileWorkspaceWithFirestore(
+  workspaceId: string,
+  targetData: LifeSyncData
+): Promise<void> {
+  const basePath = `lifesync_workspaces/${workspaceId}`;
+  const profileRef = doc(db, 'lifesync_workspaces', workspaceId, 'profile', 'settings');
+  try {
+    const existingProfile = await getDoc(profileRef);
+    if (existingProfile.exists()) {
+      await updateDoc(profileRef, buildProfileDocument(workspaceId, targetData, false));
+    } else {
+      await setDoc(profileRef, buildProfileDocument(workspaceId, targetData, true));
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `${basePath}/profile/settings`);
+  }
+
+  const remoteMap = new Map<
+    string,
+    { ref: DocumentReference; title: string; data: unknown }
+  >();
+
+  try {
+    const snaps = await Promise.all(
+      ALL_DOMAIN_COLLECTIONS.map((colName) =>
+        getDocs(
+          query(
+            collection(db, 'lifesync_workspaces', workspaceId, colName),
+            where('ownerId', '==', workspaceId),
+            limit(500)
+          )
+        ).then((snap) => ({ colName, snap }))
+      )
+    );
+
+    snaps.forEach(({ colName, snap }) => {
+      snap.docs.forEach((d) => {
+        const body = d.data() as { title?: unknown; data?: unknown };
+        remoteMap.set(`${colName}:${d.id}`, {
+          ref: d.ref,
+          title: typeof body.title === 'string' ? body.title : '',
+          data: body.data ?? null,
+        });
+      });
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, basePath);
+  }
+
+  const targetRecords = extractRecordsFromData(targetData);
+  const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+
+  remoteMap.forEach((remote, mapKey) => {
+    if (!targetRecords.has(mapKey)) {
+      ops.push((batch) => batch.delete(remote.ref));
+    }
+  });
+
+  targetRecords.forEach((rec, mapKey) => {
+    const remote = remoteMap.get(mapKey);
+    const ref = doc(db, 'lifesync_workspaces', workspaceId, rec.collectionName, rec.docId);
+    if (!remote) {
+      ops.push((batch) =>
+        batch.set(ref, {
+          id: rec.docId,
+          ownerId: workspaceId,
+          kind: rec.kind,
+          title: rec.title,
+          data: rec.data,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    } else if (
+      remote.title !== rec.title ||
+      JSON.stringify(remote.data) !== JSON.stringify(rec.data)
+    ) {
+      ops.push((batch) =>
+        batch.update(ref, {
+          title: rec.title,
+          data: rec.data,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    }
+  });
+
+  await commitOperationsInBatches(ops, basePath);
+}
+
+export function hasRecordDeletionsBetween(prevData: LifeSyncData, nextData: LifeSyncData): boolean {
+  const prevRecords = extractRecordsFromData(prevData);
+  const nextRecords = extractRecordsFromData(nextData);
+  for (const key of prevRecords.keys()) {
+    if (!nextRecords.has(key)) return true;
+  }
+  return false;
+}
+
 export async function syncWorkspaceDiff(
   workspaceId: string,
   prevData: LifeSyncData,
@@ -563,7 +691,17 @@ export async function syncWorkspaceDiff(
     }
   });
 
-  await commitOperationsInBatches(ops, `lifesync_workspaces/${workspaceId}`);
+  try {
+    await commitOperationsInBatches(ops, `lifesync_workspaces/${workspaceId}`, {
+      rethrowNotFound: true,
+    });
+  } catch (err) {
+    if (isNotFoundFirestoreError(err)) {
+      await reconcileWorkspaceWithFirestore(workspaceId, nextData);
+      return;
+    }
+    throw err;
+  }
 }
 
 export async function replaceWorkspaceData(

@@ -3,46 +3,46 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: 'Montserrat', 'Poppins', system-ui, -apple-system, sans-serif;
-  --font-sans: 'Poppins', 'Montserrat', system-ui, -apple-system, sans-serif;
-  --font-mono: 'Poppins', 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: 'DM Sans', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Plus Jakarta Sans', 'DM Sans', ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
   :root {
-    --canvas: #F4F8F5;
+    --canvas: #E9EEFF;
     --surface: #FFFFFF;
-    --surface-subtle: #EDF4EF;
-    --border-hairline: #D8E4DC;
-    --border-strong: #B7CCC0;
-    --ink: #13201B;
-    --ink-secondary: #3E5249;
-    --ink-muted: #62756C;
-    --accent: #1B7A56;
-    --accent-hover: #146345;
+    --surface-subtle: #F3F5FF;
+    --border-hairline: #DCE1F7;
+    --border-strong: #BFC7EC;
+    --ink: #14162D;
+    --ink-secondary: #4B5174;
+    --ink-muted: #7C82A6;
+    --accent: #665DF0;
+    --accent-hover: #544BE0;
     --accent-fg: #FFFFFF;
-    --accent-soft: #E5F5EC;
-    --accent-border: #AEDBC3;
-    --dock-bg: #153129;
-    --sage: #1B7A56;
+    --accent-soft: #ECEAFF;
+    --accent-border: #CAC5FB;
+    --dock-bg: #FFFFFF;
+    --sage: #14B8A6;
   }
 
   .dark {
-    --canvas: #0E1412;
-    --surface: #151D1A;
-    --surface-subtle: #1C2723;
-    --border-hairline: #273630;
-    --border-strong: #374D44;
-    --ink: #EEF4F0;
-    --ink-secondary: #BDCCC4;
-    --ink-muted: #84998F;
-    --accent: #279369;
-    --accent-hover: #32A779;
+    --canvas: #0B0E1D;
+    --surface: #151A2E;
+    --surface-subtle: #1D223B;
+    --border-hairline: #293052;
+    --border-strong: #3B4470;
+    --ink: #F0F2FF;
+    --ink-secondary: #BFC4E2;
+    --ink-muted: #858CB2;
+    --accent: #7D75F7;
+    --accent-hover: #8F88FA;
     --accent-fg: #FFFFFF;
-    --accent-soft: rgba(39, 147, 105, 0.18);
-    --accent-border: rgba(74, 181, 138, 0.36);
-    --dock-bg: #12211D;
-    --sage: #5AC89C;
+    --accent-soft: rgba(125, 117, 247, 0.22);
+    --accent-border: rgba(154, 148, 252, 0.36);
+    --dock-bg: #151A2E;
+    --sage: #2DD4BF;
   }
 
   html {
@@ -63,26 +63,30 @@
   body {
     background-color: var(--canvas);
     background-image:
-      radial-gradient(circle at 6% 0%, rgba(251, 191, 36, 0.12), transparent 36%),
-      radial-gradient(circle at 92% 6%, rgba(56, 189, 248, 0.12), transparent 38%),
-      radial-gradient(circle at 50% 95%, rgba(27, 122, 86, 0.09), transparent 44%);
+      radial-gradient(circle at 8% 6%, rgba(125, 211, 252, 0.34), transparent 38%),
+      radial-gradient(circle at 92% 10%, rgba(253, 186, 116, 0.26), transparent 38%),
+      radial-gradient(circle at 78% 62%, rgba(196, 181, 253, 0.32), transparent 42%),
+      radial-gradient(circle at 18% 88%, rgba(153, 246, 228, 0.28), transparent 40%),
+      linear-gradient(150deg, #EAF0FF 0%, #F4F5FF 45%, #E7F6FD 100%);
     background-attachment: fixed;
     color: var(--ink);
-    line-height: 1.5;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
   }
 
   .dark body {
     background-image:
-      radial-gradient(circle at 6% 0%, rgba(39, 147, 105, 0.12), transparent 40%),
-      radial-gradient(circle at 92% 8%, rgba(59, 130, 246, 0.10), transparent 40%),
-      radial-gradient(circle at 50% 95%, rgba(245, 158, 11, 0.06), transparent 45%);
+      radial-gradient(circle at 8% 6%, rgba(56, 189, 248, 0.16), transparent 40%),
+      radial-gradient(circle at 92% 10%, rgba(251, 146, 60, 0.10), transparent 38%),
+      radial-gradient(circle at 78% 62%, rgba(139, 92, 246, 0.18), transparent 44%),
+      radial-gradient(circle at 18% 88%, rgba(45, 212, 191, 0.13), transparent 40%),
+      linear-gradient(155deg, #0B0E1D 0%, #10142A 50%, #0D1829 100%);
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
 
@@ -91,35 +95,57 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #2563EB;
+    outline: 2px solid #665DF0;
     outline-offset: 2px;
   }
 }
 
-/* Harmonious Morning Botanical Card & Surface System */
-.paper-card {
-  background: linear-gradient(180deg, #FFFFFF 0%, #F9FCFA 100%);
-  border: 1px solid var(--border-hairline);
-  border-radius: 20px;
-  box-shadow: 0 8px 24px -14px rgba(19, 64, 48, 0.11), 0 1px 2px rgba(19, 32, 27, 0.03);
+/* ================================================================
+   VARIED GLASSMORPHIC & EDITORIAL SURFACE PALETTE
+   ================================================================ */
+
+/* Primary Frosted Cloud Glass Card */
+.paper-card,
+.glass-card {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.74) 0%, rgba(246, 248, 255, 0.56) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  border-radius: 24px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 14px 34px -14px rgba(74, 84, 160, 0.16),
+    0 2px 6px rgba(20, 22, 45, 0.03);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease, box-shadow 180ms ease;
 }
 
 @media (min-width: 640px) {
-  .paper-card {
-    border-radius: 24px;
+  .paper-card,
+  .glass-card {
+    border-radius: 26px;
   }
 }
 
-.dark .paper-card {
-  background: linear-gradient(180deg, #17211D 0%, #131B18 100%);
-  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.55);
+.dark .paper-card,
+.dark .glass-card {
+  background: linear-gradient(155deg, rgba(24, 29, 54, 0.72) 0%, rgba(18, 22, 42, 0.62) 100%);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 16px 36px -14px rgba(0, 0, 0, 0.62);
 }
 
 .paper-card-hover:hover {
   transform: translateY(-2px);
-  border-color: var(--border-strong);
-  box-shadow: 0 14px 30px -14px rgba(27, 122, 86, 0.18), 0 2px 6px rgba(19, 32, 27, 0.05);
+  border-color: rgba(132, 125, 245, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 18px 38px -14px rgba(102, 93, 240, 0.22),
+    0 2px 8px rgba(20, 22, 45, 0.05);
+}
+
+.dark .paper-card-hover:hover {
+  border-color: rgba(145, 138, 250, 0.36);
 }
 
 .paper-card-hover:active {
@@ -127,68 +153,78 @@
 }
 
 .paper-well {
-  background-color: var(--surface-subtle);
-  border: 1px solid var(--border-hairline);
-  border-radius: 16px;
+  background-color: rgba(244, 246, 255, 0.74);
+  border: 1px solid rgba(212, 220, 247, 0.85);
+  border-radius: 18px;
+  backdrop-filter: blur(10px);
+}
+
+.dark .paper-well {
+  background-color: rgba(26, 31, 56, 0.68);
+  border-color: rgba(56, 65, 108, 0.75);
 }
 
 .paper-rule-box {
-  background-color: var(--surface-subtle);
+  background-color: rgba(238, 241, 255, 0.86);
   border: 1px solid var(--border-hairline);
   border-radius: 9999px;
 }
 
-/* Vibrant Yet Balanced 30% Chromatic Pastel Bento Tiles */
+.dark .paper-rule-box {
+  background-color: rgba(29, 34, 59, 0.86);
+}
+
+/* Soft Varied Pastel Summary Tiles (Warm Apricot, Ice Aqua, Coral Rose, Fresh Mint) */
 .pastel-amber {
-  background: linear-gradient(135deg, #FFF8E3 0%, #FCEBC0 100%);
-  border: 1px solid #EED083;
-  border-radius: 18px;
-  box-shadow: 0 6px 16px -12px rgba(180, 114, 18, 0.28);
+  background: linear-gradient(135deg, rgba(255, 246, 232, 0.92) 0%, rgba(255, 232, 206, 0.86) 100%);
+  border: 1px solid rgba(245, 206, 162, 0.85);
+  border-radius: 20px;
+  box-shadow: 0 8px 20px -12px rgba(201, 125, 50, 0.22);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, border-color 160ms ease;
 }
 .dark .pastel-amber {
-  background: linear-gradient(135deg, #2B2313 0%, #342914 100%);
-  border-color: #5C4820;
-  box-shadow: 0 8px 18px -12px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(135deg, rgba(46, 36, 25, 0.88) 0%, rgba(56, 43, 29, 0.85) 100%);
+  border-color: rgba(105, 81, 52, 0.7);
+  box-shadow: 0 8px 20px -12px rgba(0, 0, 0, 0.5);
 }
 
 .pastel-sky {
-  background: linear-gradient(135deg, #EDF6FF 0%, #DAECFF 100%);
-  border: 1px solid #B0D3F7;
-  border-radius: 18px;
-  box-shadow: 0 6px 16px -12px rgba(37, 99, 235, 0.24);
+  background: linear-gradient(135deg, rgba(234, 247, 255, 0.92) 0%, rgba(212, 238, 255, 0.86) 100%);
+  border: 1px solid rgba(168, 214, 248, 0.85);
+  border-radius: 20px;
+  box-shadow: 0 8px 20px -12px rgba(59, 145, 224, 0.22);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, border-color 160ms ease;
 }
 .dark .pastel-sky {
-  background: linear-gradient(135deg, #132233 0%, #182C42 100%);
-  border-color: #294A6D;
-  box-shadow: 0 8px 18px -12px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(135deg, rgba(20, 34, 56, 0.88) 0%, rgba(26, 44, 72, 0.85) 100%);
+  border-color: rgba(48, 79, 122, 0.75);
+  box-shadow: 0 8px 20px -12px rgba(0, 0, 0, 0.5);
 }
 
 .pastel-rose {
-  background: linear-gradient(135deg, #FFF1F3 0%, #FDE1E6 100%);
-  border: 1px solid #F0BAC3;
-  border-radius: 18px;
-  box-shadow: 0 6px 16px -12px rgba(201, 59, 75, 0.24);
+  background: linear-gradient(135deg, rgba(255, 240, 246, 0.92) 0%, rgba(255, 222, 234, 0.86) 100%);
+  border: 1px solid rgba(244, 186, 208, 0.85);
+  border-radius: 20px;
+  box-shadow: 0 8px 20px -12px rgba(219, 68, 114, 0.20);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, border-color 160ms ease;
 }
 .dark .pastel-rose {
-  background: linear-gradient(135deg, #2E171C 0%, #391C22 100%);
-  border-color: #5E2D37;
-  box-shadow: 0 8px 18px -12px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(135deg, rgba(48, 24, 36, 0.88) 0%, rgba(60, 30, 45, 0.85) 100%);
+  border-color: rgba(102, 52, 77, 0.75);
+  box-shadow: 0 8px 20px -12px rgba(0, 0, 0, 0.5);
 }
 
 .pastel-sage {
-  background: linear-gradient(135deg, #EBFAF2 0%, #D6F3E4 100%);
-  border: 1px solid #A8DEC1;
-  border-radius: 18px;
-  box-shadow: 0 6px 16px -12px rgba(27, 122, 86, 0.26);
+  background: linear-gradient(135deg, rgba(232, 252, 246, 0.92) 0%, rgba(210, 246, 236, 0.86) 100%);
+  border: 1px solid rgba(154, 224, 205, 0.85);
+  border-radius: 20px;
+  box-shadow: 0 8px 20px -12px rgba(13, 157, 142, 0.20);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, border-color 160ms ease;
 }
 .dark .pastel-sage {
-  background: linear-gradient(135deg, #13281F 0%, #183327 100%);
-  border-color: #285742;
-  box-shadow: 0 8px 18px -12px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(135deg, rgba(19, 44, 41, 0.88) 0%, rgba(24, 56, 52, 0.85) 100%);
+  border-color: rgba(41, 92, 86, 0.75);
+  box-shadow: 0 8px 20px -12px rgba(0, 0, 0, 0.5);
 }
 
 @media (min-width: 640px) {
@@ -196,7 +232,7 @@
   .pastel-sky,
   .pastel-rose,
   .pastel-sage {
-    border-radius: 20px;
+    border-radius: 22px;
   }
 }
 
@@ -206,7 +242,7 @@ button.pastel-rose:hover,
 button.pastel-sage:hover,
 .interactive-tile:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 24px -12px rgba(19, 55, 42, 0.22);
+  box-shadow: 0 14px 28px -12px rgba(82, 92, 168, 0.24);
 }
 
 button.pastel-amber:active,
@@ -217,79 +253,92 @@ button.pastel-sage:active,
   transform: translateY(0) scale(0.975);
 }
 
-/* Harmonious Vibrant Dashboard Signature Cards */
+/* Signature Multi-Tone Glass & Solid Bento Surfaces (No Monotony) */
 .card-profile-vibrant {
-  background: linear-gradient(135deg, #165B44 0%, #10464B 100%);
-  border: 1px solid #23795F;
-  border-radius: 20px;
+  background: linear-gradient(145deg, #5F56EB 0%, #249BC4 100%);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  border-radius: 24px;
   color: #FFFFFF;
-  box-shadow: 0 14px 32px -16px rgba(16, 70, 75, 0.55);
+  box-shadow: 0 16px 38px -14px rgba(85, 80, 224, 0.45);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease;
 }
 .dark .card-profile-vibrant {
-  background: linear-gradient(135deg, #174B39 0%, #11393E 100%);
-  border-color: #2B785F;
-  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.65);
+  background: linear-gradient(145deg, #4B43B8 0%, #1C7A9C 100%);
+  border-color: rgba(154, 148, 252, 0.32);
+  box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.65);
 }
 
+/* Aqua-Cyan Frosted Glass Card */
 .card-summary-vibrant {
-  background: linear-gradient(155deg, #FFFFFF 0%, #EFF8F3 100%);
-  border: 1px solid #C8E2D4;
-  border-radius: 20px;
-  box-shadow: 0 10px 26px -16px rgba(27, 122, 86, 0.16);
+  background: linear-gradient(150deg, rgba(226, 246, 255, 0.72) 0%, rgba(242, 251, 255, 0.56) 100%);
+  border: 1px solid rgba(164, 218, 248, 0.72);
+  border-radius: 24px;
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86), 0 14px 34px -14px rgba(45, 138, 198, 0.16);
 }
 .dark .card-summary-vibrant {
-  background: linear-gradient(155deg, #17231F 0%, #121B18 100%);
-  border-color: #283F36;
-  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(150deg, rgba(20, 35, 58, 0.74) 0%, rgba(16, 27, 46, 0.64) 100%);
+  border-color: rgba(74, 136, 196, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 32px -14px rgba(0, 0, 0, 0.6);
 }
 
+/* Crisp Solid Cloud-White Anchor Card (contrasts against frosted glass cards) */
 .card-tasks-vibrant {
-  background: linear-gradient(155deg, #FFFDF5 0%, #FFF3D4 100%);
-  border: 1px solid #EDD087;
-  border-radius: 20px;
-  box-shadow: 0 10px 26px -16px rgba(180, 114, 18, 0.22);
+  background: #FFFFFF;
+  border: 1px solid #DCE2F7;
+  border-radius: 24px;
+  box-shadow: 0 12px 30px -14px rgba(72, 84, 160, 0.13);
 }
 .dark .card-tasks-vibrant {
-  background: linear-gradient(155deg, #272011 0%, #2D2412 100%);
-  border-color: #5A461E;
-  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.55);
+  background: #161B31;
+  border-color: #2B3359;
+  box-shadow: 0 14px 32px -14px rgba(0, 0, 0, 0.6);
 }
 
+/* Warm Apricot-Cream Frosted Glass Card */
 .card-calendar-vibrant {
-  background: linear-gradient(155deg, #F5FAFF 0%, #E6F2FF 100%);
-  border: 1px solid #B8D6F8;
-  border-radius: 20px;
-  box-shadow: 0 10px 26px -16px rgba(37, 99, 235, 0.20);
+  background: linear-gradient(155deg, rgba(255, 245, 234, 0.74) 0%, rgba(255, 251, 246, 0.58) 100%);
+  border: 1px solid rgba(244, 206, 168, 0.72);
+  border-radius: 24px;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 14px 34px -14px rgba(212, 130, 56, 0.14);
 }
 .dark .card-calendar-vibrant {
-  background: linear-gradient(155deg, #13202F 0%, #162639 100%);
-  border-color: #274463;
-  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(155deg, rgba(38, 29, 26, 0.76) 0%, rgba(28, 22, 24, 0.66) 100%);
+  border-color: rgba(164, 114, 72, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 14px 32px -14px rgba(0, 0, 0, 0.6);
 }
 
+/* Soft Lavender-Mist Frosted Glass Card */
 .card-notes-vibrant {
-  background: linear-gradient(155deg, #FAF8FF 0%, #EFE9FF 100%);
-  border: 1px solid #D1C4FA;
-  border-radius: 20px;
-  box-shadow: 0 10px 26px -16px rgba(109, 40, 217, 0.18);
+  background: linear-gradient(155deg, rgba(238, 233, 255, 0.72) 0%, rgba(248, 246, 255, 0.56) 100%);
+  border: 1px solid rgba(202, 194, 248, 0.74);
+  border-radius: 24px;
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86), 0 14px 34px -14px rgba(102, 93, 240, 0.16);
 }
 .dark .card-notes-vibrant {
-  background: linear-gradient(155deg, #1D192E 0%, #231E38 100%);
-  border-color: #3C3363;
-  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(155deg, rgba(30, 26, 56, 0.76) 0%, rgba(23, 21, 46, 0.66) 100%);
+  border-color: rgba(132, 120, 230, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 32px -14px rgba(0, 0, 0, 0.6);
 }
 
+/* Fresh Mint-Teal Frosted Glass Card */
 .card-habits-vibrant {
-  background: linear-gradient(155deg, #F2FCF7 0%, #DFF7EB 100%);
-  border: 1px solid #ADE0C6;
-  border-radius: 20px;
-  box-shadow: 0 10px 26px -16px rgba(27, 122, 86, 0.20);
+  background: linear-gradient(155deg, rgba(224, 250, 242, 0.74) 0%, rgba(242, 253, 250, 0.56) 100%);
+  border: 1px solid rgba(155, 224, 207, 0.72);
+  border-radius: 24px;
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86), 0 14px 34px -14px rgba(13, 157, 142, 0.14);
 }
 .dark .card-habits-vibrant {
-  background: linear-gradient(155deg, #13271E 0%, #163024 100%);
-  border-color: #27533E;
-  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(155deg, rgba(19, 41, 38, 0.76) 0%, rgba(16, 32, 32, 0.66) 100%);
+  border-color: rgba(56, 158, 142, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 32px -14px rgba(0, 0, 0, 0.6);
 }
 
 @media (min-width: 640px) {
@@ -299,44 +348,44 @@ button.pastel-sage:active,
   .card-calendar-vibrant,
   .card-notes-vibrant,
   .card-habits-vibrant {
-    border-radius: 24px;
+    border-radius: 26px;
   }
 }
 
-/* Inverted Botanical Teal Spotlight Row */
+/* Signature Lavender-to-Aqua Spotlight Row */
 .obs-row {
-  background: linear-gradient(135deg, #16483A 0%, #1B545A 100%);
-  color: #F4FBF7;
-  border: 1px solid #226455;
-  border-radius: 16px;
-  box-shadow: 0 10px 22px -12px rgba(22, 72, 58, 0.48);
+  background: linear-gradient(135deg, #665DF0 0%, #3EAAD0 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 18px;
+  box-shadow: 0 10px 24px -10px rgba(95, 88, 224, 0.44);
   transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms ease;
 }
 .dark .obs-row {
-  background: linear-gradient(135deg, #E2F4EA 0%, #D9EEF6 100%);
-  color: #13241D;
-  border-color: #AED7C4;
+  background: linear-gradient(135deg, #837CF6 0%, #58BEDF 100%);
+  color: #0E1124;
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 button.obs-row:hover {
   transform: translateY(-1px);
-  box-shadow: 0 14px 26px -12px rgba(22, 72, 58, 0.56);
+  box-shadow: 0 14px 28px -10px rgba(95, 88, 224, 0.54);
 }
 
 button.obs-row:active {
   transform: scale(0.985);
 }
 
-/* Crisp Lively Emerald-Teal Anchor for Active Navigation/Filter Tabs */
+/* Active Navigation / Filter Pill */
 .tab-pill-active {
-  background: linear-gradient(135deg, #1B7A56 0%, #146B66 100%);
+  background: linear-gradient(135deg, #665DF0 0%, #3BA8CC 100%);
   color: #FFFFFF;
-  box-shadow: 0 4px 12px -4px rgba(27, 122, 86, 0.45);
+  box-shadow: 0 6px 16px -4px rgba(102, 93, 240, 0.44);
 }
 .dark .tab-pill-active {
-  background: linear-gradient(135deg, #2EA476 0%, #248F88 100%);
+  background: linear-gradient(135deg, #7E77F7 0%, #4FB9DA 100%);
   color: #FFFFFF;
-  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.5);
 }
 
 .interactive-row {
@@ -345,7 +394,7 @@ button.obs-row:active {
 
 .interactive-row:hover {
   border-color: var(--border-strong);
-  box-shadow: 0 8px 18px -12px rgba(19, 64, 48, 0.16);
+  box-shadow: 0 10px 22px -12px rgba(82, 92, 168, 0.18);
 }
 
 .interactive-row:active {
@@ -353,9 +402,7 @@ button.obs-row:active {
 }
 
 /* ================================================================
-   SEMANTIC / FUNCTIONAL BUTTON COLOR SYSTEM (10% Crisp Accents)
-   Same function = identical signature across all menus.
-   Different function = distinct, clear, harmonious signature.
+   SEMANTIC / FUNCTIONAL BUTTON COLOR SYSTEM
    ================================================================ */
 
 .editorial-btn {
@@ -375,243 +422,246 @@ button.obs-row:active {
   transform: translateY(0) scale(0.96);
 }
 
-/* 1. CREATE / SAVE / SUBMIT (Vibrant Botanical Jade) */
+/* 1. CREATE / SAVE / SUBMIT */
 .editorial-primary,
 .btn-save {
-  background: linear-gradient(180deg, #1E855E 0%, #166B4B 100%);
-  border: 1px solid #135D41;
+  background: linear-gradient(135deg, #665DF0 0%, #3EAAD0 100%);
+  border: 1px solid rgba(102, 93, 240, 0.35);
   color: #FFFFFF;
-  box-shadow: 0 5px 14px -4px rgba(22, 107, 75, 0.42);
+  box-shadow: 0 8px 20px -6px rgba(95, 88, 224, 0.46);
 }
 .editorial-primary:hover,
 .btn-save:hover {
-  background: linear-gradient(180deg, #197451 0%, #125B3F 100%);
-  box-shadow: 0 8px 18px -4px rgba(22, 107, 75, 0.5);
+  background: linear-gradient(135deg, #564DE2 0%, #3298BE 100%);
+  box-shadow: 0 10px 24px -6px rgba(95, 88, 224, 0.56);
 }
 .dark .editorial-primary,
 .dark .btn-save {
-  background: linear-gradient(180deg, #289A6F 0%, #1E7B57 100%);
-  border-color: #35B082;
+  background: linear-gradient(135deg, #7E77F7 0%, #4FB9DA 100%);
+  border-color: rgba(164, 158, 255, 0.4);
   color: #FFFFFF;
 }
 .dark .editorial-primary:hover,
 .dark .btn-save:hover {
-  background: linear-gradient(180deg, #31AC7D 0%, #248B63 100%);
+  background: linear-gradient(135deg, #8F88FA 0%, #61C6E4 100%);
 }
 
-/* 2. NEUTRAL SECONDARY / CANCEL / CLOSE / DATE NAV (Crisp Mist White) */
+/* 2. NEUTRAL SECONDARY */
 .editorial-secondary {
-  background-color: var(--surface);
-  border: 1px solid var(--border-hairline);
+  background-color: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(212, 220, 247, 0.9);
   color: var(--ink);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 12px -6px rgba(72, 84, 160, 0.14);
 }
 .editorial-secondary:hover {
-  background-color: var(--surface-subtle);
+  background-color: #FFFFFF;
   border-color: var(--border-strong);
 }
+.dark .editorial-secondary {
+  background-color: rgba(29, 34, 59, 0.84);
+  border-color: rgba(56, 65, 108, 0.8);
+}
 
-/* 3. FOCUS / TIMER / PLAY / PAUSE (Lively Cerulean Blue) */
+/* 3. FOCUS / TIMER */
 .btn-focus {
-  background: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%);
-  border: 1px solid #1E40AF;
+  background: linear-gradient(135deg, #5F6AF2 0%, #3B82F6 100%);
+  border: 1px solid rgba(79, 92, 224, 0.45);
   color: #FFFFFF;
-  box-shadow: 0 5px 14px -4px rgba(37, 99, 235, 0.38);
+  box-shadow: 0 6px 16px -4px rgba(59, 130, 246, 0.40);
 }
 .btn-focus:hover {
-  background: linear-gradient(180deg, #1D55D6 0%, #1944BE 100%);
+  background: linear-gradient(135deg, #4F5BE6 0%, #2563EB 100%);
 }
 .dark .btn-focus {
-  background: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
-  border-color: #60A5FA;
+  background: linear-gradient(135deg, #747DF7 0%, #4C94FA 100%);
+  border-color: #82A8FD;
   color: #FFFFFF;
-}
-.dark .btn-focus:hover {
-  background: linear-gradient(180deg, #4E91FA 0%, #2E6FE8 100%);
 }
 
 .btn-focus-soft {
-  background-color: #E8F2FF;
-  border: 1px solid #B7D4FB;
-  color: #1D4ED8;
+  background-color: #ECEBFF;
+  border: 1px solid #C8C4FA;
+  color: #4D45C7;
 }
 .btn-focus-soft:hover {
-  background-color: #D7E7FD;
-  border-color: #93BDF7;
-  color: #1E3A8A;
+  background-color: #E0DEFD;
+  border-color: #AEA8F7;
+  color: #3D35B5;
 }
 .dark .btn-focus-soft {
-  background-color: #16263C;
-  border-color: #29466E;
-  color: #82B6FA;
+  background-color: #202247;
+  border-color: #383B73;
+  color: #A5A1FA;
 }
 .dark .btn-focus-soft:hover {
-  background-color: #1E3452;
-  border-color: #395E91;
+  background-color: #292C59;
+  border-color: #494D94;
 }
 
-/* 4. HYDRATION / WATER INTAKE (Bright Aqua-Sky) */
+/* 4. HYDRATION / WATER */
 .btn-water {
-  background-color: #E3F6FC;
-  border: 1px solid #A9DFF0;
-  color: #0E627C;
+  background-color: #E4F5FD;
+  border: 1px solid #AEDEF5;
+  color: #0E698C;
 }
 .btn-water:hover {
-  background-color: #D1EFFA;
-  border-color: #84CBE3;
+  background-color: #D2EEFA;
+  border-color: #8ECEEE;
 }
 .dark .btn-water {
-  background-color: #122B35;
-  border-color: #224F61;
-  color: #6AD2EE;
+  background-color: #142B3D;
+  border-color: #244F6E;
+  color: #74D2F5;
 }
 .dark .btn-water:hover {
-  background-color: #183845;
-  border-color: #2E6B82;
+  background-color: #1A374E;
+  border-color: #306891;
 }
 
-/* 5. NOTE / JOURNAL QUICK WRITE (Warm Marigold Honey) */
+/* 5. NOTE / JOURNAL */
 .btn-note {
-  background-color: #FFF4D6;
-  border: 1px solid #EBD088;
-  color: #824D07;
+  background-color: #FFF2E0;
+  border: 1px solid #F2CFA2;
+  color: #8E4F10;
 }
 .btn-note:hover {
-  background-color: #FCE9BA;
-  border-color: #DFBC65;
+  background-color: #FCE6C7;
+  border-color: #E8BA7E;
 }
 .dark .btn-note {
-  background-color: #2E2311;
-  border-color: #54401C;
-  color: #F2C46D;
+  background-color: #2E2216;
+  border-color: #543E24;
+  color: #F4C482;
 }
 .dark .btn-note:hover {
-  background-color: #3A2C16;
-  border-color: #6B5224;
+  background-color: #3A2B1B;
+  border-color: #6B4F2E;
 }
 
-/* 6. FINANCE INFLOW / INCOME / SETTLE / TOP-UP (Fresh Emerald-Teal) */
+/* 6. FINANCE INFLOW / INCOME */
 .btn-income {
-  background: linear-gradient(180deg, #0F8A72 0%, #0C6F5C 100%);
-  border: 1px solid #0A5E4E;
+  background: linear-gradient(135deg, #0D9D8E 0%, #2CB5B0 100%);
+  border: 1px solid #0B8578;
   color: #FFFFFF;
-  box-shadow: 0 5px 14px -4px rgba(15, 138, 114, 0.38);
+  box-shadow: 0 6px 16px -4px rgba(13, 157, 142, 0.36);
 }
 .btn-income:hover {
-  background: linear-gradient(180deg, #0C7762 0%, #095D4D 100%);
+  background: linear-gradient(135deg, #0A877A 0%, #219C97 100%);
 }
 .dark .btn-income {
-  background: linear-gradient(180deg, #16A085 0%, #10826C 100%);
-  border-color: #26B89B;
+  background: linear-gradient(135deg, #16B5A4 0%, #34C8C2 100%);
+  border-color: #4ADAD4;
   color: #FFFFFF;
 }
 
 .btn-income-soft {
-  background-color: #E4F7F0;
-  border: 1px solid #ACE0CC;
-  color: #0E694D;
+  background-color: #E4F8F5;
+  border: 1px solid #ACE5DC;
+  color: #0D7267;
 }
 .btn-income-soft:hover {
-  background-color: #D2EFE4;
-  border-color: #8FD1B8;
+  background-color: #D2F2ED;
+  border-color: #8FD9CE;
 }
 .dark .btn-income-soft {
-  background-color: #122E25;
-  border-color: #235443;
-  color: #6BD8B2;
+  background-color: #132F2D;
+  border-color: #235753;
+  color: #6DE2D5;
 }
 .dark .btn-income-soft:hover {
-  background-color: #183C30;
-  border-color: #2E6D57;
+  background-color: #193D3B;
+  border-color: #2E706B;
 }
 
-/* 7. FINANCE OUTFLOW / EXPENSE / IMPORTANT MOMENT (Crisp Coral-Rose) */
+/* 7. FINANCE OUTFLOW / EXPENSE */
 .btn-expense {
-  background: linear-gradient(180deg, #C93B4B 0%, #A82B3A 100%);
-  border: 1px solid #912330;
+  background: linear-gradient(135deg, #E24A72 0%, #C9355C 100%);
+  border: 1px solid #AE2B4D;
   color: #FFFFFF;
-  box-shadow: 0 5px 14px -4px rgba(201, 59, 75, 0.36);
+  box-shadow: 0 6px 16px -4px rgba(226, 74, 114, 0.36);
 }
 .btn-expense:hover {
-  background: linear-gradient(180deg, #B53241 0%, #962432 100%);
+  background: linear-gradient(135deg, #CC3E63 0%, #B42C50 100%);
 }
 .dark .btn-expense {
-  background: linear-gradient(180deg, #DB4C5C 0%, #BC3847 100%);
-  border-color: #EA6D7B;
+  background: linear-gradient(135deg, #EC5D82 0%, #D34267 100%);
+  border-color: #F47E9D;
   color: #FFFFFF;
 }
 
 .btn-expense-soft {
-  background-color: #FDECEF;
-  border: 1px solid #F0BDC4;
-  color: #9E2735;
+  background-color: #FFEBF1;
+  border: 1px solid #F5BED0;
+  color: #A62B50;
 }
 .btn-expense-soft:hover {
-  background-color: #FADCE1;
-  border-color: #E49EA8;
+  background-color: #FCDCE7;
+  border-color: #EC9EB8;
 }
 .dark .btn-expense-soft {
-  background-color: #32181D;
-  border-color: #5C2B34;
-  color: #F39AA4;
+  background-color: #341825;
+  border-color: #5E2B43;
+  color: #F69AB6;
 }
 .dark .btn-expense-soft:hover {
-  background-color: #401E25;
-  border-color: #753742;
+  background-color: #421E2F;
+  border-color: #783755;
 }
 
-/* 8. RESTORE / RESET TIMER / APPLY PRESET (Ocean Teal) */
+/* 8. RESTORE / RESET TIMER */
 .btn-restore {
-  background: linear-gradient(180deg, #0D9488 0%, #0F766E 100%);
-  border: 1px solid #115E59;
+  background: linear-gradient(135deg, #2799D6 0%, #4FB4D6 100%);
+  border: 1px solid #1E82B8;
   color: #FFFFFF;
-  box-shadow: 0 5px 14px -4px rgba(13, 148, 136, 0.36);
+  box-shadow: 0 6px 16px -4px rgba(39, 153, 214, 0.36);
 }
 .btn-restore:hover {
-  background: linear-gradient(180deg, #0B8177 0%, #0D655E 100%);
+  background: linear-gradient(135deg, #1E86BE 0%, #3E9EC0 100%);
 }
 .dark .btn-restore {
-  background: linear-gradient(180deg, #14B8A6 0%, #0D9488 100%);
-  border-color: #2DD4BF;
+  background: linear-gradient(135deg, #38AAE8 0%, #58C2E4 100%);
+  border-color: #74D0EE;
   color: #FFFFFF;
 }
 
 .btn-restore-soft {
-  background-color: #E4F6F4;
-  border: 1px solid #A8DED9;
-  color: #0D6B63;
+  background-color: #E6F4FE;
+  border: 1px solid #B0DCFA;
+  color: #166596;
 }
 .btn-restore-soft:hover {
-  background-color: #D1EFEA;
-  border-color: #88CDC6;
+  background-color: #D5ECFC;
+  border-color: #8FCBF6;
 }
 .dark .btn-restore-soft {
-  background-color: #132D2B;
-  border-color: #235350;
-  color: #6CD8CE;
+  background-color: #142B3E;
+  border-color: #254E70;
+  color: #7AC7F8;
 }
 .dark .btn-restore-soft:hover {
-  background-color: #193B38;
-  border-color: #2E6B67;
+  background-color: #1A3852;
+  border-color: #316691;
 }
 
-/* 9. EDIT / ADJUST / MANAGE (Periwinkle Indigo) */
+/* 9. EDIT / MANAGE */
 .btn-edit {
-  background-color: #EEF2FF;
-  border: 1px solid #C7D2FE;
-  color: #374799;
+  background-color: #EEF0FF;
+  border: 1px solid #C8CEFC;
+  color: #4648B8;
 }
 .btn-edit:hover {
-  background-color: #E0E7FF;
-  border-color: #A5B4FC;
+  background-color: #E1E4FE;
+  border-color: #A8B1FA;
 }
 .dark .btn-edit {
-  background-color: #1E243B;
-  border-color: #333E66;
-  color: #A5B8F5;
+  background-color: #1E2242;
+  border-color: #353B73;
+  color: #A8B0F8;
 }
 .dark .btn-edit:hover {
-  background-color: #272F4D;
-  border-color: #445387;
+  background-color: #272D54;
+  border-color: #464E94;
 }
 
 .btn-edit-icon {
@@ -623,85 +673,85 @@ button.obs-row:active {
   transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, color 150ms ease;
 }
 .btn-edit-icon:hover {
-  background-color: #EEF2FF;
-  color: #374799;
+  background-color: #EEF0FF;
+  color: #4648B8;
 }
 .btn-edit-icon:active {
   transform: scale(0.9);
 }
 .dark .btn-edit-icon:hover {
-  background-color: #1E243B;
-  color: #A5B8F5;
+  background-color: #1E2242;
+  color: #A8B0F8;
 }
 
-/* 10. EXPORT / IMPORT / BACKUP (Warm Amber-Copper) */
+/* 10. EXPORT / IMPORT / BACKUP */
 .btn-export {
-  background: linear-gradient(180deg, #C06E16 0%, #9E570E 100%);
-  border: 1px solid #85480B;
+  background: linear-gradient(135deg, #D97E1F 0%, #B86212 100%);
+  border: 1px solid #964E0D;
   color: #FFFFFF;
-  box-shadow: 0 5px 14px -4px rgba(158, 87, 14, 0.36);
+  box-shadow: 0 6px 16px -4px rgba(184, 98, 18, 0.36);
 }
 .btn-export:hover {
-  background: linear-gradient(180deg, #AC6011 0%, #8A4A0B 100%);
+  background: linear-gradient(135deg, #C46E18 0%, #9E520E 100%);
 }
 .dark .btn-export {
-  background: linear-gradient(180deg, #D98222 0%, #B46816 100%);
-  border-color: #EB9B40;
+  background: linear-gradient(135deg, #E88E2B 0%, #C7721B 100%);
+  border-color: #F2A54E;
   color: #FFFFFF;
 }
 
 .btn-export-soft {
-  background-color: #FEF3DF;
-  border: 1px solid #ECCB8E;
-  color: #8A4E0B;
+  background-color: #FFF4E2;
+  border: 1px solid #F2D09B;
+  color: #91520E;
 }
 .btn-export-soft:hover {
-  background-color: #FCE6C2;
-  border-color: #DFB56D;
+  background-color: #FCE9CA;
+  border-color: #E7BC78;
 }
 .dark .btn-export-soft {
-  background-color: #2E2212;
-  border-color: #543D1D;
-  color: #F0BE73;
+  background-color: #2E2314;
+  border-color: #543F22;
+  color: #F2C179;
 }
 .dark .btn-export-soft:hover {
-  background-color: #3A2B16;
-  border-color: #6B4F26;
+  background-color: #3A2C19;
+  border-color: #6B502B;
 }
 
-/* 11. DELETE / DESTRUCTIVE / RESET APP (Vivid Ruby Crimson) */
+/* 11. DELETE / RESET */
 .btn-danger {
-  background: linear-gradient(180deg, #DC2626 0%, #B91C1C 100%);
-  border: 1px solid #991B1B;
+  background: linear-gradient(135deg, #E53E51 0%, #C42537 100%);
+  border: 1px solid #A31B2B;
   color: #FFFFFF;
-  box-shadow: 0 5px 14px -4px rgba(220, 38, 38, 0.38);
+  box-shadow: 0 6px 16px -4px rgba(229, 62, 81, 0.38);
 }
 .btn-danger:hover {
-  background: linear-gradient(180deg, #C51F1F 0%, #A31717 100%);
+  background: linear-gradient(135deg, #CF3143 0%, #AD1E2E 100%);
 }
 .dark .btn-danger {
-  background: linear-gradient(180deg, #EF4444 0%, #DC2626 100%);
-  border-color: #F87171;
+  background: linear-gradient(135deg, #F05264 0%, #D93446 100%);
+  border-color: #F77987;
   color: #FFFFFF;
 }
 
 .btn-danger-soft {
-  background-color: #FEECEC;
-  border: 1px solid #F4B9B9;
-  color: #B42323;
+  background-color: #FFECEF;
+  border: 1px solid #F5BCC4;
+  color: #B4253A;
 }
 .btn-danger-soft:hover {
-  background-color: #FDD8D8;
-  border-color: #EC9B9B;
+  background-color: #FADAE0;
+  border-color: #ED9CA8;
 }
 .dark .btn-danger-soft {
-  background-color: #331717;
-  border-color: #5C2727;
-  color: #F69696;
+  background-color: #34181F;
+  border-color: #5E2B37;
+  color: #F69AA6;
 }
 .dark .btn-danger-soft:hover {
-  background-color: #421E1E;
-  border-color: #783333;
+  background-color: #421E27;
+  border-color: #783746;
 }
 
 .btn-danger-ghost {
@@ -713,30 +763,34 @@ button.obs-row:active {
   transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, color 150ms ease;
 }
 .btn-danger-ghost:hover {
-  background-color: #FEECEC;
-  color: #DC2626;
+  background-color: #FFECEF;
+  color: #E53E51;
 }
 .btn-danger-ghost:active {
   transform: scale(0.9);
 }
 .dark .btn-danger-ghost:hover {
-  background-color: #331717;
-  color: #F69696;
+  background-color: #34181F;
+  color: #F69AA6;
 }
 
 .editorial-input {
-  background-color: var(--surface-subtle);
+  background-color: rgba(244, 246, 255, 0.88);
   border: 1px solid var(--border-hairline);
-  border-radius: 14px;
+  border-radius: 16px;
   color: var(--ink);
   transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.dark .editorial-input {
+  background-color: rgba(26, 31, 56, 0.88);
 }
 
 .editorial-input:focus {
   outline: none;
   border-color: var(--accent);
   background-color: var(--surface);
-  box-shadow: 0 0 0 3px rgba(27, 122, 86, 0.16);
+  box-shadow: 0 0 0 3px rgba(102, 93, 240, 0.18);
 }
 
 .tabular-nums {
@@ -786,6 +840,7 @@ button.obs-row:active {
   .module-enter,
   .pop-done,
   .paper-card,
+  .glass-card,
   .editorial-btn,
   .pastel-amber,
   .pastel-sky,
@@ -807,21 +862,21 @@ button.obs-row:active {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(98, 117, 108, 0.28);
+  background: rgba(102, 93, 240, 0.24);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(98, 117, 108, 0.45);
+  background: rgba(102, 93, 240, 0.42);
 }
 
 ::selection,
 *::selection {
-  background-color: #7DD3FC;
-  color: #0E1F18;
+  background-color: #C7D2FE;
+  color: #14162D;
 }
 
 ::-moz-selection,
 *::-moz-selection {
-  background-color: #7DD3FC;
-  color: #0E1F18;
+  background-color: #C7D2FE;
+  color: #14162D;
 }

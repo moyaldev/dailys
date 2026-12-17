@@ -179,6 +179,12 @@ service cloud.firestore {
           'avatarPhoto',
           'theme',
           'language',
+          'deviceNotifications',
+          'timerSound',
+          'universalReminderEnabled',
+          'universalReminderIntervalDays',
+          'universalReminderTime',
+          'universalReminderAnchorDate',
           'dateFormat',
           'monthlyNetIncome',
           'focusPresets'
@@ -190,6 +196,12 @@ service cloud.firestore {
         (!('avatarPhoto' in data.settings) || (data.settings.avatarPhoto is string && data.settings.avatarPhoto.size() <= 250000)) &&
         (!('theme' in data.settings) || (data.settings.theme in ['light', 'dark'])) &&
         (!('language' in data.settings) || (data.settings.language in ['id', 'en'])) &&
+        (!('deviceNotifications' in data.settings) || (data.settings.deviceNotifications is bool)) &&
+        (!('timerSound' in data.settings) || (data.settings.timerSound is bool)) &&
+        (!('universalReminderEnabled' in data.settings) || (data.settings.universalReminderEnabled is bool)) &&
+        (!('universalReminderIntervalDays' in data.settings) || (data.settings.universalReminderIntervalDays is number && data.settings.universalReminderIntervalDays >= 1 && data.settings.universalReminderIntervalDays <= 30)) &&
+        (!('universalReminderTime' in data.settings) || (data.settings.universalReminderTime is string && data.settings.universalReminderTime.size() <= 10)) &&
+        (!('universalReminderAnchorDate' in data.settings) || (data.settings.universalReminderAnchorDate is string && data.settings.universalReminderAnchorDate.size() <= 20)) &&
         (!('dateFormat' in data.settings) || (data.settings.dateFormat in ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'D MMM YYYY'])) &&
         (!('monthlyNetIncome' in data.settings) || (data.settings.monthlyNetIncome is number && data.settings.monthlyNetIncome >= 0 && data.settings.monthlyNetIncome <= 1000000000000)) &&
         (!('focusPresets' in data.settings) || (data.settings.focusPresets is list && data.settings.focusPresets.size() <= 10 && (data.settings.focusPresets.size() == 0 || data.settings.focusPresets[0] is map))) &&
@@ -257,6 +269,151 @@ service cloud.firestore {
         data.data is map && data.data.keys().size() <= 40 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'registrationId',
+          'displayName',
+          'searchName',
+          'searchRegId',
+          'avatarType',
+          'avatarPreset',
+          'avatarPhoto',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'registrationId',
+          'displayName',
+          'searchName',
+          'searchRegId',
+          'avatarType',
+          'avatarPreset',
+          'avatarPhoto',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidUid(data.uid) &&
+        data.uid == userId &&
+        data.registrationId is string && data.registrationId.size() >= 4 && data.registrationId.size() <= 64 &&
+        data.displayName is string && data.displayName.size() <= 80 &&
+        data.searchName is string && data.searchName.size() <= 80 &&
+        data.searchRegId is string && data.searchRegId.size() <= 64 &&
+        data.avatarType in ['preset', 'upload'] &&
+        data.avatarPreset is string && data.avatarPreset.size() <= 32 &&
+        data.avatarPhoto is string && data.avatarPhoto.size() <= 250000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFriendship(data, pairId) {
+      return data.keys().hasAll([
+          'id',
+          'participants',
+          'requesterUid',
+          'recipientUid',
+          'status',
+          'participantNames',
+          'participantRegIds',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'participants',
+          'requesterUid',
+          'recipientUid',
+          'status',
+          'participantNames',
+          'participantRegIds',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == pairId &&
+        data.participants is list &&
+        data.participants.size() == 2 &&
+        isValidUid(data.participants[0]) &&
+        isValidUid(data.participants[1]) &&
+        data.participants[0] != data.participants[1] &&
+        isValidUid(data.requesterUid) &&
+        isValidUid(data.recipientUid) &&
+        data.requesterUid != data.recipientUid &&
+        data.requesterUid in data.participants &&
+        data.recipientUid in data.participants &&
+        data.status in ['pending', 'accepted'] &&
+        data.participantNames is map && data.participantNames.keys().size() <= 2 &&
+        data.participantRegIds is map && data.participantRegIds.keys().size() <= 2 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isAcceptedFriend(pairId) {
+      return isSignedIn() &&
+        isValidId(pairId) &&
+        exists(/databases/$(database)/documents/lifesync_friendships/$(pairId)) &&
+        get(/databases/$(database)/documents/lifesync_friendships/$(pairId)).data.status == 'accepted' &&
+        request.auth.uid in get(/databases/$(database)/documents/lifesync_friendships/$(pairId)).data.participants;
+    }
+
+    function isValidChatRoom(data, pairId) {
+      return data.keys().hasAll([
+          'id',
+          'participants',
+          'lastMessage',
+          'lastSenderUid',
+          'lastSenderName',
+          'lastMessageAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'participants',
+          'lastMessage',
+          'lastSenderUid',
+          'lastSenderName',
+          'lastMessageAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == pairId &&
+        data.participants is list &&
+        data.participants.size() == 2 &&
+        isValidUid(data.participants[0]) &&
+        isValidUid(data.participants[1]) &&
+        data.participants[0] != data.participants[1] &&
+        data.lastMessage is string && data.lastMessage.size() <= 400 &&
+        isValidUid(data.lastSenderUid) &&
+        data.lastSenderName is string && data.lastSenderName.size() <= 80 &&
+        data.lastMessageAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, pairId, msgId) {
+      return data.keys().hasAll(['id', 'pairId', 'senderUid', 'senderName', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'pairId', 'senderUid', 'senderName', 'text', 'attachment', 'createdAt']) &&
+        isValidId(data.id) &&
+        data.id == msgId &&
+        isValidId(data.pairId) &&
+        data.pairId == pairId &&
+        isValidUid(data.senderUid) &&
+        data.senderName is string && data.senderName.size() <= 80 &&
+        data.text is string && data.text.size() <= 2000 &&
+        (!('attachment' in data) || (
+          data.attachment is map &&
+          data.attachment.keys().hasAll(['kind', 'name', 'url']) &&
+          data.attachment.keys().hasOnly(['id', 'kind', 'name', 'url', 'mimeType', 'sizeBytes', 'createdAt']) &&
+          data.attachment.kind in ['image', 'file', 'link'] &&
+          data.attachment.name is string && data.attachment.name.size() <= 160 &&
+          data.attachment.url is string && data.attachment.url.size() <= 380000
+        )) &&
+        data.createdAt is timestamp;
     }
 
     // Strict Admin-only config access
@@ -425,7 +582,9 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['version', 'settings', 'healthTargets', 'updatedAt']) &&
           hasActiveWorkspaceAccess(workspaceId);
 
-        allow delete: if isValidUid(workspaceId) && docId == 'settings' && hasActiveWorkspaceAccess(workspaceId);
+        allow delete: if isValidUid(workspaceId) &&
+          docId == 'settings' &&
+          (hasActiveWorkspaceAccess(workspaceId) || isAdmin());
       }
 
       match /{moduleCol}/{docId} {
@@ -436,7 +595,7 @@ service cloud.firestore {
 
         allow list: if isValidUid(workspaceId) &&
           isValidDomainCollection(moduleCol) &&
-          hasActiveWorkspaceAccess(workspaceId) &&
+          (hasActiveWorkspaceAccess(workspaceId) || isAdmin()) &&
           resource.data.ownerId == workspaceId;
 
         allow create: if isValidUid(workspaceId) &&
@@ -462,7 +621,136 @@ service cloud.firestore {
         allow delete: if isValidUid(workspaceId) &&
           isValidDomainCollection(moduleCol) &&
           isValidId(docId) &&
-          hasActiveWorkspaceAccess(workspaceId);
+          (hasActiveWorkspaceAccess(workspaceId) || isAdmin());
+      }
+    }
+
+    // Public non-PII friend directory (searchable by signed-in LifeSync members)
+    match /lifesync_profiles/{userId} {
+      allow get: if isSignedIn() && isValidUid(userId);
+      allow list: if isSignedIn() &&
+        request.query.limit != null &&
+        request.query.limit <= 30 &&
+        isValidUid(existing().uid);
+
+      allow create: if isSignedIn() &&
+        isValidUid(userId) &&
+        request.auth.uid == userId &&
+        isValidPublicProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() &&
+        isValidUid(userId) &&
+        request.auth.uid == userId &&
+        isValidPublicProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'registrationId',
+          'displayName',
+          'searchName',
+          'searchRegId',
+          'avatarType',
+          'avatarPreset',
+          'avatarPhoto',
+          'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidUid(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Friend requests and accepted friendships
+    match /lifesync_friendships/{pairId} {
+      allow get: if isSignedIn() && isValidId(pairId) && (
+        resource == null ||
+        request.auth.uid in existing().participants ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (request.auth.uid in existing().participants);
+
+      allow create: if isSignedIn() &&
+        isValidId(pairId) &&
+        isValidFriendship(incoming(), pairId) &&
+        incoming().status == 'pending' &&
+        incoming().requesterUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/lifesync_profiles/$(incoming().recipientUid));
+
+      allow update: if isSignedIn() &&
+        isValidId(pairId) &&
+        isValidFriendship(incoming(), pairId) &&
+        incoming().id == existing().id &&
+        incoming().participants == existing().participants &&
+        incoming().requesterUid == existing().requesterUid &&
+        incoming().recipientUid == existing().recipientUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            existing().status == 'pending' &&
+            incoming().status == 'accepted' &&
+            request.auth.uid == existing().recipientUid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'participantNames', 'participantRegIds', 'updatedAt'])
+          ) ||
+          (
+            existing().status == 'accepted' &&
+            incoming().status == 'accepted' &&
+            request.auth.uid in existing().participants &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['participantNames', 'participantRegIds', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(pairId) && (
+        request.auth.uid in existing().participants || isAdmin()
+      );
+    }
+
+    // Private 1-on-1 friend chat rooms & messages (gated by accepted friendship)
+    match /lifesync_chats/{pairId} {
+      allow get: if isAcceptedFriend(pairId);
+      allow list: if isSignedIn() && (request.auth.uid in existing().participants);
+
+      allow create: if isAcceptedFriend(pairId) &&
+        isValidChatRoom(incoming(), pairId) &&
+        request.auth.uid in incoming().participants &&
+        incoming().lastSenderUid == request.auth.uid &&
+        incoming().lastMessageAt == request.time &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAcceptedFriend(pairId) &&
+        isValidChatRoom(incoming(), pairId) &&
+        incoming().id == existing().id &&
+        incoming().participants == existing().participants &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().lastSenderUid == request.auth.uid &&
+        incoming().lastMessageAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastMessage',
+          'lastSenderUid',
+          'lastSenderName',
+          'lastMessageAt',
+          'updatedAt'
+        ]);
+
+      allow delete: if (isSignedIn() && isValidId(pairId) && request.auth.uid in existing().participants) || isAdmin();
+
+      match /messages/{msgId} {
+        allow get: if isAcceptedFriend(pairId) && isValidId(msgId);
+        allow list: if isAcceptedFriend(pairId);
+
+        allow create: if isAcceptedFriend(pairId) &&
+          isValidId(msgId) &&
+          isValidChatMessage(incoming(), pairId, msgId) &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isAcceptedFriend(pairId) && isValidId(msgId) && existing().senderUid == request.auth.uid;
       }
     }
 

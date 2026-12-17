@@ -1,26 +1,32 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   CalendarClock,
+  CalendarDays,
+  Camera,
   Check,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Crop,
   Droplets,
   Edit2,
+  Image as ImageIcon,
   NotebookPen,
   Play,
   Plus,
   Repeat,
+  Settings2,
   Trash2,
   Wallet,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { useLifeSync } from '../context/LifeSyncContext';
 import { SimpleBarChart } from '../components/ui/Charts';
 import { FocusTimerWidget } from '../components/ui/FocusTimerWidget';
+import { HeroImageCropperModal } from '../components/ui/HeroImageCropperModal';
 import { Modal } from '../components/ui/Modal';
-import { UserAvatar } from '../components/ui/UserAvatar';
 import { DropdownSelect } from '../components/ui/DropdownSelect';
 import {
   addDaysISO,
@@ -104,7 +110,117 @@ const MONTH_NAMES_EN = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
+type DayPhase = 'pagi' | 'siang' | 'sore' | 'malam';
+
+function getDayPhase(hour: number): DayPhase {
+  if (hour >= 5 && hour < 11) return 'pagi';
+  if (hour >= 11 && hour < 15) return 'siang';
+  if (hour >= 15 && hour < 18) return 'sore';
+  return 'malam';
+}
+
+const DAY_HERO_THEMES: Record<
+  DayPhase,
+  {
+    bgClass: string;
+    sky: [string, string, string, string];
+    scrim: [string, string, string];
+    water: [string, string, string, string];
+    mountainBack: string;
+    mountainFront: string;
+    cloudFill: string;
+    cloudOpacity: number;
+    celestialX: number;
+    celestialY: number;
+    celestialR: number;
+    celestialFill: string;
+    glowColor: string;
+    rippleColor: string;
+    isNight: boolean;
+    labelId: string;
+    labelEn: string;
+  }
+> = {
+  pagi: {
+    bgClass: 'bg-[#5E7DF6] dark:bg-[#23295E]',
+    sky: ['#5C80F8', '#8079F2', '#C9B3E9', '#FCE1C5'],
+    scrim: ['#4F70F5', '#6F74F0', '#7C77EB'],
+    water: ['#6374EB', '#8E86E8', '#D8C2E6', '#F7D5B9'],
+    mountainBack: '#8C89C9',
+    mountainFront: '#7371B2',
+    cloudFill: '#FFF7EB',
+    cloudOpacity: 0.22,
+    celestialX: 556,
+    celestialY: 234,
+    celestialR: 44,
+    celestialFill: '#FFFDF0',
+    glowColor: '#FFE4A8',
+    rippleColor: '#FFF8DC',
+    isNight: false,
+    labelId: 'Pagi',
+    labelEn: 'Morning',
+  },
+  siang: {
+    bgClass: 'bg-[#2B7AEF] dark:bg-[#193B7A]',
+    sky: ['#2B7AEF', '#4AA4F8', '#87D5FC', '#DFF6FF'],
+    scrim: ['#1F63D8', '#337EE8', '#529DF0'],
+    water: ['#247AD6', '#3A9AE8', '#7AD1FA', '#BAEFFF'],
+    mountainBack: '#6C97CF',
+    mountainFront: '#4B74B0',
+    cloudFill: '#FFFFFF',
+    cloudOpacity: 0.34,
+    celestialX: 596,
+    celestialY: 108,
+    celestialR: 36,
+    celestialFill: '#FFFDE8',
+    glowColor: '#FFF2A6',
+    rippleColor: '#FFFFFF',
+    isNight: false,
+    labelId: 'Siang',
+    labelEn: 'Midday',
+  },
+  sore: {
+    bgClass: 'bg-[#4D47B5] dark:bg-[#2A2256]',
+    sky: ['#4945B2', '#8D54C4', '#EA766B', '#FFD18A'],
+    scrim: ['#3B3696', '#6746A8', '#994E94'],
+    water: ['#49419E', '#834D8F', '#D46D7A', '#FFC47D'],
+    mountainBack: '#74508A',
+    mountainFront: '#533B6B',
+    cloudFill: '#FFE4C4',
+    cloudOpacity: 0.2,
+    celestialX: 556,
+    celestialY: 248,
+    celestialR: 46,
+    celestialFill: '#FFF2CC',
+    glowColor: '#FFB366',
+    rippleColor: '#FFDDA6',
+    isNight: false,
+    labelId: 'Sore',
+    labelEn: 'Afternoon',
+  },
+  malam: {
+    bgClass: 'bg-[#12193E] dark:bg-[#0D1330]',
+    sky: ['#0D1333', '#182154', '#273575', '#424E96'],
+    scrim: ['#090E29', '#141C47', '#1E2A61'],
+    water: ['#0E153A', '#1B2861', '#314185', '#4C5DA6'],
+    mountainBack: '#27326B',
+    mountainFront: '#1B234E',
+    cloudFill: '#A8B8F0',
+    cloudOpacity: 0.09,
+    celestialX: 590,
+    celestialY: 112,
+    celestialR: 32,
+    celestialFill: '#FFFBE6',
+    glowColor: '#C7D6FF',
+    rippleColor: '#DCE6FF',
+    isNight: true,
+    labelId: 'Malam',
+    labelEn: 'Night',
+  },
+};
+
 export const DashboardModule: React.FC = () => {
+  const { workspaceId } = useAuth();
   const {
     data,
     updateData,
@@ -177,6 +293,159 @@ export const DashboardModule: React.FC = () => {
     date: today,
     note: '',
   });
+
+  // Time-of-day dynamic artwork phase
+  const [dayPhase, setDayPhase] = useState<DayPhase>(() => getDayPhase(new Date().getHours()));
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setDayPhase(getDayPhase(new Date().getHours()));
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const activeDayTheme = DAY_HERO_THEMES[dayPhase];
+
+  // Hero Banner Customization (persisted locally per account)
+  const HERO_STORAGE_KEY = workspaceId ? `lifesync_hero_banner_v1_${workspaceId}` : 'lifesync_hero_banner_v1';
+  const defaultHero = useMemo(
+    () => ({
+      title: isEn ? 'Focus & Productivity Space' : 'Ruang Fokus & Produktivitas',
+      subtitle: isEn
+        ? 'Manage your tasks, schedule, and habits in one place.'
+        : 'Atur tugas, jadwal, dan kebiasaan harian dalam satu tempat.',
+      quote: isEn
+        ? 'Every small step today is the beginning of meaningful change.'
+        : 'Setiap langkah kecil hari ini adalah awal dari perubahan besar.',
+      author: '',
+    }),
+    [isEn]
+  );
+
+  const [heroBanner, setHeroBanner] = useState<{
+    title: string;
+    subtitle: string;
+    quote: string;
+    author: string;
+    photoDataUrl: string;
+  }>(() => {
+    try {
+      const raw = localStorage.getItem(HERO_STORAGE_KEY) || localStorage.getItem('lifesync_hero_banner_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          title: typeof parsed.title === 'string' ? parsed.title : '',
+          subtitle: typeof parsed.subtitle === 'string' ? parsed.subtitle : '',
+          quote: typeof parsed.quote === 'string' ? parsed.quote : '',
+          author: typeof parsed.author === 'string' ? parsed.author : '',
+          photoDataUrl: typeof parsed.photoDataUrl === 'string' ? parsed.photoDataUrl : '',
+        };
+      }
+    } catch {
+      // ignore storage error
+    }
+    return { title: '', subtitle: '', quote: '', author: '', photoDataUrl: '' };
+  });
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(HERO_STORAGE_KEY) || localStorage.getItem('lifesync_hero_banner_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setHeroBanner({
+          title: typeof parsed.title === 'string' ? parsed.title : '',
+          subtitle: typeof parsed.subtitle === 'string' ? parsed.subtitle : '',
+          quote: typeof parsed.quote === 'string' ? parsed.quote : '',
+          author: typeof parsed.author === 'string' ? parsed.author : '',
+          photoDataUrl: typeof parsed.photoDataUrl === 'string' ? parsed.photoDataUrl : '',
+        });
+      }
+    } catch {
+      // ignore storage error
+    }
+  }, [HERO_STORAGE_KEY]);
+
+  const [heroModalOpen, setHeroModalOpen] = useState(false);
+  const [heroForm, setHeroForm] = useState({
+    title: '',
+    subtitle: '',
+    quote: '',
+    author: '',
+    photoDataUrl: '',
+  });
+  const heroPhotoInputRef = useRef<HTMLInputElement>(null);
+  const [cropSourceUrl, setCropSourceUrl] = useState<string | null>(null);
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+
+  const displayHeroTitle = heroBanner.title.trim() || defaultHero.title;
+  const displayHeroSubtitle = heroBanner.subtitle.trim() || defaultHero.subtitle;
+  const displayHeroQuote = heroBanner.quote.trim() || defaultHero.quote;
+  const displayHeroAuthor = heroBanner.author.trim();
+
+  const openHeroEdit = () => {
+    setHeroForm({
+      title: displayHeroTitle,
+      subtitle: displayHeroSubtitle,
+      quote: displayHeroQuote,
+      author: displayHeroAuthor,
+      photoDataUrl: heroBanner.photoDataUrl || '',
+    });
+    setHeroModalOpen(true);
+  };
+
+  const handleHeroPhotoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast(isEn ? 'Please select an image file.' : 'Pilih file gambar yang valid.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCropSourceUrl(reader.result);
+        setCropModalOpen(true);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const saveHeroEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextHero = {
+      title: heroForm.title.trim(),
+      subtitle: heroForm.subtitle.trim(),
+      quote: heroForm.quote.trim(),
+      author: heroForm.author.trim(),
+      photoDataUrl: heroForm.photoDataUrl || '',
+    };
+    setHeroBanner(nextHero);
+    try {
+      localStorage.setItem(HERO_STORAGE_KEY, JSON.stringify(nextHero));
+    } catch {
+      showToast(
+        isEn
+          ? 'Photo is too large for browser storage. Try a smaller image or reset to default.'
+          : 'Ukuran foto terlalu besar untuk penyimpanan browser. Gunakan gambar lebih kecil.',
+        'error'
+      );
+      return;
+    }
+    setHeroModalOpen(false);
+    showToast(isEn ? 'Focus card updated.' : 'Kartu fokus diperbarui.');
+  };
+
+  const resetHeroDefaults = () => {
+    const emptyHero = { title: '', subtitle: '', quote: '', author: '', photoDataUrl: '' };
+    setHeroBanner(emptyHero);
+    try {
+      localStorage.removeItem(HERO_STORAGE_KEY);
+      localStorage.removeItem('lifesync_hero_banner_v1');
+    } catch {
+      // ignore
+    }
+    setHeroModalOpen(false);
+    showToast(isEn ? 'Focus card reset to default.' : 'Kartu fokus dikembalikan ke bawaan.', 'info');
+  };
 
   // Activity Replace / Edit Modal
   const [activityModalOpen, setActivityModalOpen] = useState(false);
@@ -504,8 +773,8 @@ export const DashboardModule: React.FC = () => {
         label,
         fullLabel: `${label}, ${formatDate(dStr, data.settings.dateFormat, resolvedLanguage)}`,
         values: [
-          { name: isEn ? 'Tasks Completed' : 'Tugas Selesai', value: tasksCompleted, color: '#1B7A56' },
-          { name: isEn ? 'Habits' : 'Kebiasaan', value: habitsCompleted, color: '#2563EB' },
+          { name: isEn ? 'Tasks Completed' : 'Tugas Selesai', value: tasksCompleted, color: '#746DF0' },
+          { name: isEn ? 'Habits' : 'Kebiasaan', value: habitsCompleted, color: '#4FB4D6' },
         ],
       });
     }
@@ -564,6 +833,12 @@ export const DashboardModule: React.FC = () => {
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
       .slice(0, 5);
   }, [birthdayInfo, userName, data.events, data.tasks, today, isEn]);
+
+  const latestNotes = useMemo(() => {
+    return [...data.notes]
+      .sort((a, b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''))
+      .slice(0, 4);
+  }, [data.notes]);
 
   // Mini Calendar Days (matching reference bottom-middle tile grid)
   const [miniYear, miniMonth] = miniMonthCursor.split('-').map(Number);
@@ -849,236 +1124,464 @@ export const DashboardModule: React.FC = () => {
     }));
   };
 
-  const latestNotes = data.notes.slice(0, 3);
+  const shortTodayLabel = useMemo(() => {
+    const d = new Date(today + 'T00:00:00');
+    return d.toLocaleDateString(isEn ? 'en-US' : 'id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  }, [today, isEn]);
 
   return (
-    <div className="space-y-5 sm:space-y-7">
-      {/* Top Row Greeting + Review Mingguan */}
-      <div className="flex items-center justify-between gap-3">
+    <div className="space-y-6 sm:space-y-8">
+      {/* Top Row Greeting + Evaluasi Button */}
+      <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="font-display text-lg sm:text-[26px] font-bold tracking-tight text-[#141413] dark:text-[#F3F5F2] truncate">
+          <h2 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#14162D] dark:text-[#F0F2FF] truncate">
             {getGreeting(resolvedLanguage)}{userName ? `, ${userName}` : ''}
           </h2>
-          <p className="text-[11px] sm:text-sm text-[#72776F] dark:text-[#939A90] mt-1 tabular-nums truncate">
-            {formatFullToday(resolvedLanguage)}
+          <p className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-[#5E658C] dark:text-[#8E95BD] mt-1 tabular-nums truncate">
+            <CalendarDays className="w-4 h-4 shrink-0 text-[#666E96] dark:text-[#8E95BD]" />
+            <span>
+              {formatFullToday(resolvedLanguage)}
+              {isBirthdayToday ? ` · ${isEn ? 'Happy Birthday!' : 'Selamat Ulang Tahun!'}` : ''}
+            </span>
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setWeeklyReviewOpen(true)}
-          className="editorial-btn editorial-primary px-3.5 sm:px-4 py-2 text-[11px] sm:text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
+          className="editorial-btn editorial-primary min-h-[40px] px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold rounded-2xl cursor-pointer shrink-0 whitespace-nowrap"
         >
-          <ClipboardCheck className="w-3.5 h-3.5" />
-          <span className="hidden xs:inline">{resolvedLanguage === 'en' ? 'Weekly Review' : 'Review Mingguan'}</span>
-          <span className="xs:hidden">{isEn ? 'Review' : 'Ulasan'}</span>
+          <ClipboardCheck className="w-4 h-4" />
+          <span>{isEn ? 'Review' : 'Evaluasi'}</span>
         </button>
       </div>
 
-      {/* Top Bento Section: Quick Actions + Summary */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
-        {/* Left Profile & Quick Actions Card */}
-        <div className="lg:col-span-5 min-w-0 card-profile-vibrant p-5 sm:p-7 flex flex-col justify-between gap-4 sm:gap-6 h-full">
-          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-            <UserAvatar settings={data.settings} sizeClass="w-11 h-11 sm:w-14 sm:h-14" textClass="text-base sm:text-lg" />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <h3 className="font-display text-base sm:text-lg font-bold text-white truncate">
-                  {userName || (isEn ? 'Daily Space' : 'Ruang Harian')}
-                </h3>
-                {isBirthdayToday && (
-                  <span className="text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/20 text-white border border-white/25">
-                    {isEn ? 'Happy Birthday!' : 'Selamat Ulang Tahun!'}
-                  </span>
+      {/* Hero Section: Focus & Productivity Adaptive Landscape / Custom Photo Card + Quick Shortcuts */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+        {/* Left: Adaptive Time-of-Day or Custom Photo Focus Hero Card */}
+        <div
+          className={`lg:col-span-7 min-w-0 relative overflow-hidden rounded-[26px] p-6 sm:p-8 min-h-[295px] sm:min-h-[330px] flex flex-col justify-between gap-6 border border-white/65 dark:border-white/15 shadow-[0_22px_48px_-18px_rgba(74,90,190,0.34)] ${
+            heroBanner.photoDataUrl ? 'bg-[#14162D]' : activeDayTheme.bgClass
+          }`}
+        >
+          {heroBanner.photoDataUrl ? (
+            <>
+              <img
+                src={heroBanner.photoDataUrl}
+                alt={displayHeroTitle}
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover select-none"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#14162D]/80 via-[#14162D]/45 to-[#14162D]/15"
+              />
+            </>
+          ) : (
+            <>
+              {/* Dynamic Pagi / Siang / Sore / Malam Lake Landscape SVG */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 800 440"
+                preserveAspectRatio="xMidYMid slice"
+                className="pointer-events-none absolute inset-0 w-full h-full select-none"
+              >
+                <defs>
+                  <linearGradient id="lsHeroSky" x1="0%" y1="0%" x2="100%" y2="85%">
+                    <stop offset="0%" stopColor={activeDayTheme.sky[0]} />
+                    <stop offset="38%" stopColor={activeDayTheme.sky[1]} />
+                    <stop offset="68%" stopColor={activeDayTheme.sky[2]} />
+                    <stop offset="100%" stopColor={activeDayTheme.sky[3]} />
+                  </linearGradient>
+                  <radialGradient
+                    id="lsHeroSunGlow"
+                    cx={`${Math.round((activeDayTheme.celestialX / 800) * 100)}%`}
+                    cy={`${Math.round((activeDayTheme.celestialY / 440) * 100)}%`}
+                    r="42%"
+                  >
+                    <stop offset="0%" stopColor={activeDayTheme.celestialFill} stopOpacity="0.95" />
+                    <stop offset="30%" stopColor={activeDayTheme.glowColor} stopOpacity="0.64" />
+                    <stop offset="68%" stopColor={activeDayTheme.sky[2]} stopOpacity="0.22" />
+                    <stop offset="100%" stopColor={activeDayTheme.sky[1]} stopOpacity="0" />
+                  </radialGradient>
+                  <linearGradient id="lsHeroWater" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor={activeDayTheme.water[0]} stopOpacity="0.92" />
+                    <stop offset="48%" stopColor={activeDayTheme.water[1]} stopOpacity="0.78" />
+                    <stop offset="76%" stopColor={activeDayTheme.water[2]} stopOpacity="0.74" />
+                    <stop offset="100%" stopColor={activeDayTheme.water[3]} stopOpacity="0.88" />
+                  </linearGradient>
+                  <linearGradient id="lsHeroLeftScrim" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor={activeDayTheme.scrim[0]} stopOpacity="0.92" />
+                    <stop offset="42%" stopColor={activeDayTheme.scrim[1]} stopOpacity="0.72" />
+                    <stop offset="75%" stopColor={activeDayTheme.scrim[2]} stopOpacity="0.14" />
+                    <stop offset="100%" stopColor={activeDayTheme.scrim[2]} stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+
+                <rect width="800" height="440" fill="url(#lsHeroSky)" />
+                <rect width="800" height="440" fill="url(#lsHeroSunGlow)" />
+
+                {/* Twinkling Stars during Night phase */}
+                {activeDayTheme.isNight && (
+                  <g fill="#FFFFFF">
+                    <circle cx="430" cy="48" r="1.6" opacity="0.85" />
+                    <circle cx="482" cy="78" r="1.2" opacity="0.65" />
+                    <circle cx="525" cy="42" r="2" opacity="0.9" />
+                    <circle cx="655" cy="56" r="1.5" opacity="0.8" />
+                    <circle cx="715" cy="84" r="1.8" opacity="0.75" />
+                    <circle cx="755" cy="45" r="1.3" opacity="0.7" />
+                    <circle cx="465" cy="128" r="1.2" opacity="0.55" />
+                    <circle cx="672" cy="135" r="1.4" opacity="0.6" />
+                    <circle cx="745" cy="148" r="1.6" opacity="0.7" />
+                  </g>
                 )}
-              </div>
-              <p className="text-[11px] sm:text-xs text-emerald-100/90 mt-0.5 tabular-nums">
-                {stats.focusTodayMin} {isEn ? 'min focus' : 'mnt fokus'} · {stats.doneHabitsToday}/{stats.dueHabitsToday.length} {isEn ? 'habits' : 'kebiasaan'}
+
+                {/* Soft Clouds */}
+                <path
+                  d="M360,125 Q430,85 520,118 Q600,72 705,112 Q760,96 810,120 L810,0 L360,0 Z"
+                  fill="#FFFFFF"
+                  opacity={activeDayTheme.cloudOpacity * 0.65}
+                />
+                <path
+                  d="M440,168 Q515,135 585,158 Q660,124 755,155 Q785,146 810,158 L810,205 L440,205 Z"
+                  fill={activeDayTheme.cloudFill}
+                  opacity={activeDayTheme.cloudOpacity}
+                />
+
+                {/* Sun or Crescent Moon */}
+                <circle
+                  cx={activeDayTheme.celestialX}
+                  cy={activeDayTheme.celestialY}
+                  r={activeDayTheme.celestialR * 1.68}
+                  fill={activeDayTheme.glowColor}
+                  opacity={activeDayTheme.isNight ? 0.2 : 0.34}
+                />
+                <circle
+                  cx={activeDayTheme.celestialX}
+                  cy={activeDayTheme.celestialY}
+                  r={activeDayTheme.celestialR}
+                  fill={activeDayTheme.celestialFill}
+                  opacity="0.95"
+                />
+                {activeDayTheme.isNight && (
+                  <circle
+                    cx={activeDayTheme.celestialX + 11}
+                    cy={activeDayTheme.celestialY - 6}
+                    r={activeDayTheme.celestialR * 0.84}
+                    fill={activeDayTheme.sky[1]}
+                  />
+                )}
+
+                {/* Distant Layered Mountains */}
+                <path
+                  d="M180,256 Q285,222 390,248 Q475,214 555,244 Q645,198 730,224 Q770,210 805,222 L805,264 L180,264 Z"
+                  fill={activeDayTheme.mountainBack}
+                  opacity="0.46"
+                />
+                <path
+                  d="M310,262 Q410,236 495,254 Q585,232 675,242 Q745,212 805,236 L805,268 L310,268 Z"
+                  fill={activeDayTheme.mountainFront}
+                  opacity="0.52"
+                />
+
+                {/* Tranquil Water Surface & Ripples */}
+                <rect x="0" y="260" width="800" height="180" fill="url(#lsHeroWater)" />
+                <ellipse cx={activeDayTheme.celestialX} cy="276" rx="54" ry="8" fill={activeDayTheme.rippleColor} opacity="0.55" />
+                <ellipse cx={activeDayTheme.celestialX - 2} cy="296" rx="44" ry="6" fill={activeDayTheme.rippleColor} opacity="0.42" />
+                <ellipse cx={activeDayTheme.celestialX} cy="316" rx="64" ry="7" fill={activeDayTheme.rippleColor} opacity="0.32" />
+                <ellipse cx={activeDayTheme.celestialX - 4} cy="340" rx="48" ry="6" fill={activeDayTheme.rippleColor} opacity="0.22" />
+                <ellipse cx={activeDayTheme.celestialX} cy="368" rx="72" ry="7" fill={activeDayTheme.rippleColor} opacity="0.16" />
+                <path
+                  d="M0,342 Q180,322 360,348 T720,336 L800,340 L800,440 L0,440 Z"
+                  fill={activeDayTheme.water[0]}
+                  opacity="0.2"
+                />
+
+                {/* Left Readability Scrim */}
+                <rect width="800" height="440" fill="url(#lsHeroLeftScrim)" />
+              </svg>
+
+              {/* Dark Mode Atmospheric Scrim */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 hidden dark:block bg-gradient-to-r from-[#121636]/75 via-[#1C2150]/45 to-transparent"
+              />
+            </>
+          )}
+
+          {/* Top Content: Title + Subtitle + Top-Right Edit Button */}
+          <div className="relative z-10 flex items-start justify-between gap-4">
+            <div className="min-w-0 max-w-[360px] pt-1">
+              <h3 className="font-display text-2xl sm:text-[28px] font-bold text-white leading-[1.18] tracking-tight drop-shadow-2xs">
+                {displayHeroTitle}
+              </h3>
+              <p className="text-xs sm:text-sm text-white/90 mt-3 leading-relaxed">
+                {displayHeroSubtitle}
               </p>
             </div>
-          </div>
 
-          {/* Quick Action Buttons - 1 compact row on phones */}
-          <div className="space-y-2">
-            <p className="text-[11px] sm:text-xs font-semibold text-emerald-100/90">
-              {isEn ? 'Quick Add' : 'Catat Baru'}
-            </p>
-            <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={openTaskCreate}
-                className="editorial-btn bg-white text-[#134E3A] hover:bg-emerald-50 shadow-xs px-2.5 sm:px-4 h-9 sm:h-10 text-[11px] sm:text-xs font-semibold cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                <span>{isEn ? 'Task' : 'Tugas'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={openNoteCreate}
-                className="editorial-btn bg-[#FFF3CC] text-[#7A4908] hover:bg-[#FCE6A6] shadow-xs px-2.5 sm:px-4 h-9 sm:h-10 text-[11px] sm:text-xs font-semibold cursor-pointer"
-              >
-                <NotebookPen className="w-3.5 h-3.5 shrink-0" />
-                <span>{isEn ? 'Note' : 'Catatan'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={openTxCreate}
-                className="editorial-btn bg-white/15 hover:bg-white/25 text-white border border-white/25 px-2.5 sm:px-4 h-9 sm:h-10 text-[11px] sm:text-xs font-semibold cursor-pointer"
-              >
-                <Wallet className="w-3.5 h-3.5 shrink-0" />
-                <span>{isEn ? 'Transaction' : 'Transaksi'}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Clean Footer Summary */}
-          <div className="pt-3 sm:pt-4 border-t border-white/20 flex items-center justify-between gap-2 text-[11px] sm:text-xs text-emerald-100/90 tabular-nums">
-            <span>{formatDate(today, data.settings.dateFormat, resolvedLanguage)}</span>
             <button
               type="button"
-              onClick={() => setActiveModule('tasks')}
-              className="font-semibold text-white hover:underline cursor-pointer"
+              onClick={openHeroEdit}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white/90 hover:bg-white dark:bg-[#191E36]/85 dark:hover:bg-[#23294A] text-[#14162D] dark:text-[#F0F2FF] text-xs font-semibold border border-white/90 dark:border-white/15 shadow-[0_8px_20px_-6px_rgba(32,42,102,0.28)] transition-all duration-150 cursor-pointer active:scale-95 shrink-0"
+              aria-label={isEn ? 'Edit banner text and quote' : 'Edit judul dan kutipan'}
             >
-              {stats.todayTasks.length} {isEn ? 'active tasks' : 'tugas aktif'} &rarr;
+              <Settings2 className="w-3.5 h-3.5 text-[#5E55E8] dark:text-[#9C96FB]" />
+              <span>Edit</span>
             </button>
+          </div>
+
+          {/* Bottom-Left Frosted Glass Quote Card */}
+          <div className="relative z-10 max-w-[345px]">
+            <div className="rounded-[20px] bg-white/18 dark:bg-black/25 backdrop-blur-md border border-white/30 dark:border-white/15 px-4 sm:px-5 py-3.5 shadow-[0_10px_28px_-10px_rgba(24,32,90,0.3)]">
+              <p className="text-xs sm:text-[13px] font-medium text-white leading-relaxed">
+                &ldquo;{displayHeroQuote}&rdquo;
+              </p>
+              {displayHeroAuthor && (
+                <p className="text-[11px] font-semibold text-white/80 mt-1.5">
+                  &mdash; {displayHeroAuthor}
+                </p>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Right Spotlight Trio Card */}
-        <div className="lg:col-span-7 min-w-0 card-summary-vibrant p-5 sm:p-7 flex flex-col justify-between gap-4 sm:gap-5 h-full">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="font-display text-sm sm:text-base font-bold text-[#161A18] dark:text-[#EEF1EF]">
-              {isEn ? "Today's Summary" : 'Ringkasan Hari Ini'}
+        {/* Right: Quick Action Cloud Rows */}
+        <div className="lg:col-span-5 min-w-0 paper-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
+              {isEn ? 'Quick Shortcuts' : 'Pintasan Cepat'}
             </h3>
-            <button
-              type="button"
-              onClick={() => setActiveModule('analytics')}
-              className="text-[11px] sm:text-xs font-semibold text-[#1B7A56] dark:text-[#76CEAA] hover:underline cursor-pointer"
-            >
-              {isEn ? 'Stats' : 'Statistik'} &rarr;
-            </button>
+            <span className="text-xs font-medium text-[#6A7198] dark:text-[#8E95BD] tabular-nums">
+              {shortTodayLabel}
+            </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5 sm:gap-4 items-stretch flex-1">
-            {/* Pastel Card 1: Tasks */}
+          <div className="space-y-3 flex-1 flex flex-col justify-center">
             <button
               type="button"
-              onClick={() => setActiveModule('tasks')}
-              className="pastel-amber p-3 sm:p-4 text-left flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
+              onClick={openTaskCreate}
+              className="interactive-row w-full rounded-[18px] border border-white/90 dark:border-white/10 bg-white/92 dark:bg-[#191E36]/90 px-4 py-3 flex items-center justify-between gap-3 text-left shadow-[0_6px_18px_-10px_rgba(74,84,160,0.16)] cursor-pointer"
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[11px] sm:text-xs font-semibold text-[#8C530A] dark:text-[#F2C46D] truncate">
-                  {isEn ? 'Tasks' : 'Tugas'}
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-full bg-gradient-to-br from-[#635CF0] to-[#4A7FF7] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Plus className="w-4 h-4" />
                 </span>
-                <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/75 dark:bg-black/25 text-[#B45309] dark:text-[#F2C46D] flex items-center justify-center shrink-0 shadow-2xs">
-                  <CheckSquare className="w-3.5 h-3.5" />
-                </span>
-              </div>
-              <div className="flex items-end justify-between gap-1.5 min-w-0">
                 <div className="min-w-0">
-                  <p className="font-display text-lg sm:text-2xl font-bold text-[#13201B] dark:text-[#FFF3D6] tabular-nums leading-tight">
-                    {stats.totalPending}
-                    <span className="hidden sm:inline text-sm font-semibold"> {isEn ? 'left' : 'tersisa'}</span>
+                  <p className="text-xs sm:text-sm font-bold text-[#14162D] dark:text-[#F0F2FF] truncate">
+                    {isEn ? 'Add Task' : 'Tambah Tugas'}
                   </p>
-                  <p className="text-[10px] sm:text-xs text-[#594726] dark:text-[#DFC48E] mt-0.5 tabular-nums truncate">
-                    {stats.totalDone} {isEn ? 'done' : 'selesai'}
+                  <p className="text-[11px] text-[#6A7198] dark:text-[#8E95BD] truncate tabular-nums">
+                    {stats.todayTasks.length} {isEn ? 'pending today' : 'belum selesai'}
                   </p>
                 </div>
-                <span className="hidden sm:inline-block font-mono text-[11px] font-bold text-[#9A5B0B] dark:text-[#F2C46D] tabular-nums shrink-0">
-                  {stats.taskCompletionPct}%
-                </span>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-[#13201B]/10 dark:bg-white/15 overflow-hidden">
-                <div className="h-full rounded-full bg-[#D97706] dark:bg-[#F59E0B] transition-all duration-300" style={{ width: `${stats.taskCompletionPct}%` }} />
-              </div>
+              <ChevronRight className="w-4 h-4 text-[#858CB2] shrink-0" />
             </button>
 
-            {/* Pastel Card 2: Habits */}
             <button
               type="button"
-              onClick={() => setActiveModule('habits')}
-              className="pastel-sky p-3 sm:p-4 text-left flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
+              onClick={openNoteCreate}
+              className="interactive-row w-full rounded-[18px] border border-white/90 dark:border-white/10 bg-white/92 dark:bg-[#191E36]/90 px-4 py-3 flex items-center justify-between gap-3 text-left shadow-[0_6px_18px_-10px_rgba(74,84,160,0.16)] cursor-pointer"
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[11px] sm:text-xs font-semibold text-[#1D4ED8] dark:text-[#82B6FA] truncate">
-                  {isEn ? 'Habits' : 'Kebiasaan'}
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-full bg-gradient-to-br from-[#F45B69] to-[#FB7185] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <NotebookPen className="w-4 h-4" />
                 </span>
-                <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/75 dark:bg-black/25 text-[#2563EB] dark:text-[#82B6FA] flex items-center justify-center shrink-0 shadow-2xs">
-                  <Repeat className="w-3.5 h-3.5" />
-                </span>
-              </div>
-              <div className="flex items-end justify-between gap-1.5 min-w-0">
                 <div className="min-w-0">
-                  <p className="font-display text-lg sm:text-2xl font-bold text-[#13201B] dark:text-[#E2EEFD] tabular-nums leading-tight">
-                    {stats.doneHabitsToday}/{stats.dueHabitsToday.length}
+                  <p className="text-xs sm:text-sm font-bold text-[#14162D] dark:text-[#F0F2FF] truncate">
+                    {isEn ? 'Write Note' : 'Tulis Catatan'}
                   </p>
-                  <p className="text-[10px] sm:text-xs text-[#2B496B] dark:text-[#A5C6EE] mt-0.5 tabular-nums truncate">
-                    {isEn ? 'Water' : 'Air'} {stats.waterToday} ml
+                  <p className="text-[11px] text-[#6A7198] dark:text-[#8E95BD] truncate tabular-nums">
+                    {data.notes.length} {isEn ? 'saved notes' : 'catatan'}
                   </p>
                 </div>
-                <span className="hidden sm:inline-block font-mono text-[11px] font-bold text-[#1D4ED8] dark:text-[#82B6FA] tabular-nums shrink-0">
-                  {stats.habitRateToday}%
-                </span>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-[#13201B]/10 dark:bg-white/15 overflow-hidden">
-                <div className="h-full rounded-full bg-[#2563EB] dark:bg-[#60A5FA] transition-all duration-300" style={{ width: `${stats.habitRateToday}%` }} />
-              </div>
+              <ChevronRight className="w-4 h-4 text-[#858CB2] shrink-0" />
             </button>
 
-            {/* Pastel Card 3: Finance */}
             <button
               type="button"
-              onClick={() => setActiveModule('finance')}
-              className="pastel-rose p-3 sm:p-4 text-left flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
+              onClick={openTxCreate}
+              className="interactive-row w-full rounded-[18px] border border-white/90 dark:border-white/10 bg-white/92 dark:bg-[#191E36]/90 px-4 py-3 flex items-center justify-between gap-3 text-left shadow-[0_6px_18px_-10px_rgba(74,84,160,0.16)] cursor-pointer"
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[11px] sm:text-xs font-semibold text-[#A62C3D] dark:text-[#F39AA4] truncate">
-                  {stats.safeToSpendToday !== null ? (isEn ? 'Daily Limit' : 'Batas') : isEn ? 'Balance' : 'Saldo'}
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-full bg-gradient-to-br from-[#0FB4A3] to-[#2DD4BF] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Wallet className="w-4 h-4" />
                 </span>
-                <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/75 dark:bg-black/25 text-[#C93B4B] dark:text-[#F39AA4] flex items-center justify-center shrink-0 shadow-2xs">
-                  <Wallet className="w-3.5 h-3.5" />
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-[#14162D] dark:text-[#F0F2FF] truncate">
+                    {isEn ? 'Log Money' : 'Catat Keuangan'}
+                  </p>
+                  <p className="text-[11px] text-[#6A7198] dark:text-[#8E95BD] truncate tabular-nums font-mono">
+                    {isEn ? 'Balance:' : 'Saldo:'} {formatCurrency(stats.totalBalance)}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[#858CB2] shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => quickAddWater(250)}
+              className="interactive-row w-full rounded-[18px] border border-white/90 dark:border-white/10 bg-white/92 dark:bg-[#191E36]/90 px-4 py-3 flex items-center justify-between gap-3 text-left shadow-[0_6px_18px_-10px_rgba(74,84,160,0.16)] cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-full bg-gradient-to-br from-[#2B8EF2] to-[#56CCF2] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Droplets className="w-4 h-4" />
                 </span>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-[#14162D] dark:text-[#F0F2FF] truncate">
+                    {isEn ? 'Log Water (+250 ml)' : 'Catat Minum (+250 ml)'}
+                  </p>
+                  <p className="text-[11px] text-[#6A7198] dark:text-[#8E95BD] truncate tabular-nums">
+                    {isEn ? 'Today:' : 'Hari ini:'} {stats.waterToday} ml
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <p className="font-mono text-xs sm:text-lg font-bold text-[#13201B] dark:text-[#FDE3E7] truncate tabular-nums">
-                  {stats.safeToSpendToday !== null
-                    ? formatCurrency(stats.safeToSpendToday)
-                    : formatCurrency(stats.totalBalance)}
-                </p>
-                <p className="text-[10px] sm:text-xs text-[#6B333C] dark:text-[#E7A9B1] mt-0.5 truncate tabular-nums">
-                  -{formatCurrency(stats.monthExpense)}
-                </p>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-[#13201B]/10 dark:bg-white/15 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[#C93B4B] dark:bg-[#EC6473] transition-all duration-300"
-                  style={{
-                    width: `${
-                      stats.monthIncome > 0
-                        ? Math.min(100, Math.round((stats.monthExpense / stats.monthIncome) * 100))
-                        : stats.avgGoalProgress
-                    }%`,
-                  }}
-                />
-              </div>
+              <ChevronRight className="w-4 h-4 text-[#858CB2] shrink-0" />
             </button>
           </div>
         </div>
       </section>
 
-      {/* Symmetric 3-Column Bento Grid: Fokus Hari Ini | Kalender Mini | Catatan & Jadwal */}
-      <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4 sm:gap-6 items-stretch">
-        {/* Column 1: Detailed Tasks */}
-        <div className="xl:col-span-4 min-w-0 card-tasks-vibrant p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 h-full">
-          <div className="space-y-3.5 sm:space-y-4">
+      {/* Today's Summary Trio */}
+      <section className="card-summary-vibrant p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
+            {isEn ? "Today's Summary" : 'Ringkasan Hari Ini'}
+          </h3>
+          <button
+            type="button"
+            onClick={() => setActiveModule('analytics')}
+            className="text-[11px] sm:text-xs font-semibold text-[#625BE2] dark:text-[#9C96FB] hover:underline cursor-pointer"
+          >
+            {isEn ? 'View Analytics' : 'Lihat Statistik'} &rarr;
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 items-stretch">
+          {/* Pastel Card 1: Tasks */}
+          <button
+            type="button"
+            onClick={() => setActiveModule('tasks')}
+            className="pastel-amber p-4 text-left flex flex-col justify-between gap-3 cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#9A5811] dark:text-[#F6C87E] truncate">
+                {isEn ? 'Tasks' : 'Tugas'}
+              </span>
+              <span className="w-7 h-7 rounded-full bg-white/80 dark:bg-black/25 text-[#D97706] dark:text-[#F6C87E] flex items-center justify-center shrink-0 shadow-2xs">
+                <CheckSquare className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="flex items-end justify-between gap-1.5 min-w-0">
+              <div className="min-w-0">
+                <p className="font-display text-xl sm:text-2xl font-bold text-[#14162D] dark:text-[#FFF3D6] tabular-nums leading-tight">
+                  {stats.totalPending}
+                  <span className="text-xs sm:text-sm font-semibold"> {isEn ? 'left' : 'tersisa'}</span>
+                </p>
+                <p className="text-[11px] text-[#7A5428] dark:text-[#DFC48E] mt-0.5 tabular-nums truncate">
+                  {stats.totalDone} {isEn ? 'done' : 'selesai'}
+                </p>
+              </div>
+              <span className="font-mono text-xs font-bold text-[#B45309] dark:text-[#F6C87E] tabular-nums shrink-0">
+                {stats.taskCompletionPct}%
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-[#14162D]/10 dark:bg-white/15 overflow-hidden">
+              <div className="h-full rounded-full bg-[#E08724] dark:bg-[#F59E0B] transition-all duration-300" style={{ width: `${stats.taskCompletionPct}%` }} />
+            </div>
+          </button>
+
+          {/* Pastel Card 2: Habits */}
+          <button
+            type="button"
+            onClick={() => setActiveModule('habits')}
+            className="pastel-sky p-4 text-left flex flex-col justify-between gap-3 cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#1D5EA8] dark:text-[#84C2FA] truncate">
+                {isEn ? 'Habits' : 'Kebiasaan'}
+              </span>
+              <span className="w-7 h-7 rounded-full bg-white/80 dark:bg-black/25 text-[#2B7DE0] dark:text-[#84C2FA] flex items-center justify-center shrink-0 shadow-2xs">
+                <Repeat className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="flex items-end justify-between gap-1.5 min-w-0">
+              <div className="min-w-0">
+                <p className="font-display text-xl sm:text-2xl font-bold text-[#14162D] dark:text-[#E2EEFD] tabular-nums leading-tight">
+                  {stats.doneHabitsToday}/{stats.dueHabitsToday.length}
+                </p>
+                <p className="text-[11px] text-[#355E8C] dark:text-[#A5C6EE] mt-0.5 tabular-nums truncate">
+                  {isEn ? 'Water' : 'Air'} {stats.waterToday} ml
+                </p>
+              </div>
+              <span className="font-mono text-xs font-bold text-[#1D5EA8] dark:text-[#84C2FA] tabular-nums shrink-0">
+                {stats.habitRateToday}%
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-[#14162D]/10 dark:bg-white/15 overflow-hidden">
+              <div className="h-full rounded-full bg-[#3A95E8] dark:bg-[#60A5FA] transition-all duration-300" style={{ width: `${stats.habitRateToday}%` }} />
+            </div>
+          </button>
+
+          {/* Pastel Card 3: Finance */}
+          <button
+            type="button"
+            onClick={() => setActiveModule('finance')}
+            className="pastel-rose p-4 text-left flex flex-col justify-between gap-3 cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#A62B50] dark:text-[#F69AB6] truncate">
+                {stats.safeToSpendToday !== null ? (isEn ? 'Daily Limit' : 'Batas Harian') : isEn ? 'Balance' : 'Saldo'}
+              </span>
+              <span className="w-7 h-7 rounded-full bg-white/80 dark:bg-black/25 text-[#D63F6A] dark:text-[#F69AB6] flex items-center justify-center shrink-0 shadow-2xs">
+                <Wallet className="w-3.5 h-3.5" />
+              </span>
+            </div>
+            <div className="min-w-0">
+              <p className="font-mono text-base sm:text-xl font-bold text-[#14162D] dark:text-[#FDE3E7] truncate tabular-nums">
+                {stats.safeToSpendToday !== null
+                  ? formatCurrency(stats.safeToSpendToday)
+                  : formatCurrency(stats.totalBalance)}
+              </p>
+              <p className="text-[11px] text-[#7D364E] dark:text-[#E7A9B1] mt-0.5 truncate tabular-nums">
+                -{formatCurrency(stats.monthExpense)}
+              </p>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-[#14162D]/10 dark:bg-white/15 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#E24A72] dark:bg-[#EC6473] transition-all duration-300"
+                style={{
+                  width: `${
+                    stats.monthIncome > 0
+                      ? Math.min(100, Math.round((stats.monthExpense / stats.monthIncome) * 100))
+                      : stats.avgGoalProgress
+                  }%`,
+                }}
+              />
+            </div>
+          </button>
+        </div>
+      </section>
+
+      {/* Symmetric 3-Column Bento Grid: Tugas Hari Ini | Kalender | Catatan & Jadwal */}
+      <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+        {/* Column 1: Solid Cloud-White Task Focus Card */}
+        <div className="xl:col-span-4 min-w-0 card-tasks-vibrant p-5 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 h-full">
+          <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <h3 className="font-display text-sm sm:text-base font-bold text-[#141413] dark:text-[#F3F5F2]">
-                {isEn ? 'Focus Today' : 'Fokus Hari Ini'}
+              <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
+                {isEn ? 'Today’s Tasks' : 'Tugas Hari Ini'}
               </h3>
               <button
                 type="button"
                 onClick={() => setActiveModule('tasks')}
-                className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-[#276749] dark:text-[#76CEAA] hover:underline cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E55E8] dark:text-[#9C96FB] hover:underline cursor-pointer shrink-0"
               >
                 <span>{isEn ? 'All' : 'Semua'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1086,10 +1589,10 @@ export const DashboardModule: React.FC = () => {
             </div>
 
             {stats.todayTasks.length === 0 ? (
-              <div className="py-8 sm:py-10 text-center text-xs text-[#72776F] dark:text-[#939A90] paper-well px-4">
+              <div className="py-8 sm:py-10 text-center text-xs text-[#6A7198] dark:text-[#8E95BD] paper-well px-4">
                 {isEn
-                  ? 'All tasks for today are done. Click + Task above to add a new task.'
-                  : 'Semua tugas hari ini beres. Klik + Tugas di atas untuk menambah tugas baru.'}
+                  ? 'No tasks left for today.'
+                  : 'Semua tugas hari ini sudah beres.'}
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -1099,22 +1602,22 @@ export const DashboardModule: React.FC = () => {
                   return (
                     <div
                       key={t.id}
-                      className="interactive-row rounded-2xl border border-[#DDE2DC] dark:border-[#29312D] bg-white/85 dark:bg-[#171B19] px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2.5 group"
+                      className="interactive-row rounded-2xl border border-[#E4E8FA] dark:border-[#2C3358] bg-[#F8F9FF] dark:bg-[#191E36] px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2.5 group"
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                         <button
                           type="button"
                           onClick={() => toggleTaskQuick(t.id)}
-                          className="w-6 h-6 sm:w-7 sm:h-7 rounded-full border border-[#C5CDC4] dark:border-[#39443F] hover:border-[#276749] dark:hover:border-[#67B892] hover:scale-105 active:scale-90 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+                          className="w-6 h-6 rounded-full border border-[#C6CDF0] dark:border-[#3D4570] hover:border-[#665DF0] dark:hover:border-[#8B84F8] hover:scale-105 active:scale-90 flex items-center justify-center shrink-0 cursor-pointer transition-all"
                           aria-label={isEn ? `Complete ${t.title}` : `Selesaikan ${t.title}`}
                         >
                           <span
                             className={`w-2.5 h-2.5 rounded-full ${
                               overdue
-                                ? 'bg-[#B53742]'
+                                ? 'bg-[#E24A72]'
                                 : t.priority === 'tinggi'
-                                ? 'bg-[#B27B2B]'
-                                : 'bg-[#2E6F54]/70'
+                                ? 'bg-[#F59E0B]'
+                                : 'bg-[#665DF0]/80'
                             }`}
                           />
                         </button>
@@ -1138,26 +1641,22 @@ export const DashboardModule: React.FC = () => {
                                 setInlineEditId(t.id);
                                 setInlineEditTitle(t.title);
                               }}
-                              className="text-xs sm:text-sm font-semibold truncate text-[#141413] dark:text-[#F3F5F2] cursor-text"
-                              title={isEn ? 'Click for quick edit' : 'Klik untuk edit cepat'}
+                              className="text-xs sm:text-sm font-semibold truncate text-[#14162D] dark:text-[#F0F2FF] cursor-text"
+                              title={isEn ? 'Click to rename' : 'Klik untuk ubah nama'}
                             >
                               {t.title}
                             </p>
                           )}
-                          <p className="text-[11px] text-[#72776F] dark:text-[#939A90] mt-0.5 truncate">
+                          <p className="text-[11px] text-[#6A7198] dark:text-[#8E95BD] mt-0.5 truncate">
                             {overdue ? (
-                              <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                              <span className="text-[#E24A72] dark:text-[#F69AB6] font-semibold">
                                 {isEn ? 'Overdue · ' : 'Terlambat · '}
                               </span>
                             ) : (
                               ''
                             )}
-                            {isEn ? 'Priority ' : 'Prioritas '}
                             {translateStoredCategory(t.priority, resolvedLanguage)}
                             {t.project ? ` · ${t.project}` : ''}
-                            {t.recurrence && t.recurrence !== 'sekali'
-                              ? ` · ${translateStoredCategory(t.recurrence, resolvedLanguage)}`
-                              : ''}
                           </p>
                         </div>
                       </div>
@@ -1197,24 +1696,24 @@ export const DashboardModule: React.FC = () => {
             )}
           </div>
 
-          <div className="pt-3 sm:pt-4 border-t border-[#E8CE8E]/70 dark:border-[#4F3D19] text-[11px] sm:text-xs text-[#6E5422] dark:text-[#DFC48E] tabular-nums">
+          <div className="pt-3 sm:pt-4 border-t border-[#DCE1F7] dark:border-[#293052] text-[11px] sm:text-xs text-[#4B5174] dark:text-[#BFC4E2] tabular-nums">
             <span>
               {stats.todayDone} {isEn ? 'tasks completed today' : 'tugas selesai hari ini'}
             </span>
           </div>
         </div>
 
-        {/* Column 2: Interactive Editorial Mini Calendar */}
-        <div className="xl:col-span-4 min-w-0 card-calendar-vibrant p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 h-full">
+        {/* Column 2: Interactive Mini Calendar */}
+        <div className="xl:col-span-4 min-w-0 card-calendar-vibrant p-5 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 h-full">
           <div className="space-y-3.5 sm:space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-sm sm:text-base font-bold text-[#13201B] dark:text-[#EEF4F0]">
+              <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
                 {isEn ? 'Calendar' : 'Kalender'}
               </h3>
               <button
                 type="button"
                 onClick={() => setActiveModule('calendar')}
-                className="text-[11px] sm:text-xs font-semibold text-[#1B7A56] dark:text-[#5AC89C] hover:underline cursor-pointer"
+                className="text-[11px] sm:text-xs font-semibold text-[#625BE2] dark:text-[#9C96FB] hover:underline cursor-pointer"
               >
                 {isEn ? 'View full' : 'Lihat penuh'} &rarr;
               </button>
@@ -1229,7 +1728,7 @@ export const DashboardModule: React.FC = () => {
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
-              <span className="font-display text-xs sm:text-sm font-bold text-[#13201B] dark:text-[#EEF4F0] tabular-nums">
+              <span className="font-display text-xs sm:text-sm font-bold text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
                 {MONTH_NAMES_SHORT[miniMonth - 1]} {miniYear}
               </span>
               <button
@@ -1244,7 +1743,7 @@ export const DashboardModule: React.FC = () => {
 
             <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center">
               {(isEn ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']).map((d) => (
-                <span key={d} className="text-[10px] font-bold uppercase tracking-wider text-[#62756C] dark:text-[#84998F]">
+                <span key={d} className="text-[10px] font-bold uppercase tracking-wider text-[#7C82A6] dark:text-[#858CB2]">
                   {d}
                 </span>
               ))}
@@ -1258,16 +1757,16 @@ export const DashboardModule: React.FC = () => {
                 const isSelected = selectedMiniDate === c.dateISO;
                 const tileClass =
                   c.kind === 'today'
-                    ? 'bg-[#C93B4B] text-white font-bold shadow-xs'
+                    ? 'bg-gradient-to-br from-[#746DF0] to-[#4FB4D6] text-white font-bold shadow-xs'
                     : c.kind === 'birthday'
-                    ? 'bg-[#FDE0DF] text-[#9F1239] font-bold dark:bg-[#4A1E26] dark:text-[#FECDD3]'
+                    ? 'bg-[#FFE0EB] text-[#A62B50] font-bold dark:bg-[#4A1E2E] dark:text-[#F9A8C9]'
                     : c.kind === 'event'
-                    ? 'bg-[#2563EB] text-white font-semibold'
+                    ? 'bg-[#3B9EE8] text-white font-semibold'
                     : c.kind === 'task'
-                    ? 'bg-[#FCE5A6] text-[#5E3A06] font-semibold dark:bg-[#7A571A] dark:text-[#FFF3D6]'
+                    ? 'bg-[#FFEBD4] text-[#9A5811] font-semibold dark:bg-[#4A361C] dark:text-[#F8CC84]'
                     : c.kind === 'habit'
-                    ? 'bg-[#1B7A56] text-white font-semibold'
-                    : 'bg-[#EDF4EF] dark:bg-[#1C2723] text-[#3E5249] dark:text-[#BDCCC4] hover:bg-[#DCEBE1] dark:hover:bg-[#25342E]';
+                    ? 'bg-[#0D9D8E] text-white font-semibold'
+                    : 'bg-[#F3F5FF] dark:bg-[#1D2440] text-[#4B5174] dark:text-[#BFC4E2] hover:bg-[#E7EBFF] dark:hover:bg-[#283154]';
                 return (
                   <button
                     key={c.dateISO}
@@ -1275,7 +1774,7 @@ export const DashboardModule: React.FC = () => {
                     onClick={() => setSelectedMiniDate(c.dateISO!)}
                     title={formatDate(c.dateISO, data.settings.dateFormat, resolvedLanguage)}
                     className={`interactive-tile h-8 sm:h-9 rounded-xl text-[11px] sm:text-xs font-mono flex items-center justify-center cursor-pointer tabular-nums ${tileClass} ${
-                      isSelected ? 'ring-2 ring-[#13201B] dark:ring-white ring-offset-1 ring-offset-white dark:ring-offset-[#17211D]' : ''
+                      isSelected ? 'ring-2 ring-[#746DF0] dark:ring-[#9C96FB] ring-offset-1 ring-offset-white dark:ring-offset-[#162038]' : ''
                     }`}
                   >
                     {c.dayNum}
@@ -1287,15 +1786,15 @@ export const DashboardModule: React.FC = () => {
             {/* Inline Interactive Selected Date Preview */}
             <div className="paper-well px-3.5 py-2.5 flex items-center justify-between gap-2 text-[11px]">
               <div className="min-w-0">
-                <p className="font-bold text-[#13201B] dark:text-[#EEF4F0] tabular-nums truncate">
+                <p className="font-bold text-[#14162D] dark:text-[#F0F2FF] tabular-nums truncate">
                   {formatDate(selectedMiniDate, data.settings.dateFormat, resolvedLanguage)}
                   {selectedMiniSummary.isBirthday && (
-                    <span className="ml-1.5 font-semibold text-[#9F1239] dark:text-[#FDA4AF]">
+                    <span className="ml-1.5 font-semibold text-[#A62B50] dark:text-[#F9A8C9]">
                       · {isEn ? 'Birthday' : 'Ulang Tahun'}
                     </span>
                   )}
                 </p>
-                <p className="text-[#62756C] dark:text-[#84998F] truncate tabular-nums">
+                <p className="text-[#7C82A6] dark:text-[#858CB2] truncate tabular-nums">
                   {selectedMiniSummary.importantDates.length > 0
                     ? `${selectedMiniSummary.importantDates[0].title} · `
                     : ''}
@@ -1312,43 +1811,43 @@ export const DashboardModule: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 pt-3 sm:pt-4 border-t border-[#BAD2EE]/80 dark:border-[#243B59] text-[10px] sm:text-[11px] text-[#4B617A] dark:text-[#A5C6EE]">
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 pt-3 sm:pt-4 border-t border-[#CBE0F9] dark:border-[#283A61] text-[10px] sm:text-[11px] text-[#4B5174] dark:text-[#BFC4E2]">
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#C93B4B]" /> {isEn ? 'Today' : 'Hari Ini'}
+              <span className="w-2 h-2 rounded-full bg-[#746DF0]" /> {isEn ? 'Today' : 'Hari Ini'}
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#F43F5E]" /> {isEn ? 'Birthday' : 'Ultah'}
+              <span className="w-2 h-2 rounded-full bg-[#E24A72]" /> {isEn ? 'Birthday' : 'Ultah'}
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#2563EB]" /> {isEn ? 'Event' : 'Acara'}
+              <span className="w-2 h-2 rounded-full bg-[#3B9EE8]" /> {isEn ? 'Event' : 'Acara'}
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#D97706]" /> {isEn ? 'Task' : 'Tugas'}
+              <span className="w-2 h-2 rounded-full bg-[#E08724]" /> {isEn ? 'Task' : 'Tugas'}
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#1B7A56]" /> {isEn ? 'Habit' : 'Kebiasaan'}
+              <span className="w-2 h-2 rounded-full bg-[#0D9D8E]" /> {isEn ? 'Habit' : 'Kebiasaan'}
             </span>
           </div>
         </div>
 
-        {/* Column 3: Catatan & Agenda Spotlight (Inbox Card Style with Featured Gradient Row) */}
-        <div className="md:col-span-2 xl:col-span-4 min-w-0 card-notes-vibrant p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 h-full">
+        {/* Column 3: Catatan & Agenda Spotlight */}
+        <div className="md:col-span-2 xl:col-span-4 min-w-0 card-notes-vibrant p-5 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 h-full">
           <div className="space-y-3.5 sm:space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-sm sm:text-base font-bold text-[#141413] dark:text-[#F3F5F2]">
+              <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
                 {isEn ? 'Notes & Schedule' : 'Catatan & Jadwal'}
               </h3>
               <button
                 type="button"
                 onClick={() => setActiveModule('notes')}
-                className="text-[11px] sm:text-xs font-semibold text-[#276749] dark:text-[#76CEAA] hover:underline cursor-pointer"
+                className="text-[11px] sm:text-xs font-semibold text-[#625BE2] dark:text-[#9C96FB] hover:underline cursor-pointer"
               >
                 {isEn ? 'All' : 'Semua'}
               </button>
             </div>
 
             {upcomingSchedule.length === 0 && latestNotes.length === 0 ? (
-              <div className="py-8 sm:py-10 text-center text-xs text-[#72776F] dark:text-[#939A90] paper-well px-4">
+              <div className="py-8 sm:py-10 text-center text-xs text-[#7C82A6] dark:text-[#858CB2] paper-well px-4">
                 {isEn ? 'No upcoming notes or schedule yet.' : 'Belum ada catatan atau jadwal terdekat.'}
               </div>
             ) : (
@@ -1361,26 +1860,26 @@ export const DashboardModule: React.FC = () => {
                     className={`w-full text-left p-3.5 sm:p-4 cursor-pointer ${
                       idx === 0
                         ? 'obs-row shadow-xs hover:brightness-105 active:scale-[0.99] transition-all'
-                        : 'interactive-row rounded-2xl border border-[#DDE2DC] dark:border-[#29312D] bg-white/90 dark:bg-[#171B19]'
+                        : 'interactive-row rounded-2xl border border-[#DCE1F7] dark:border-[#2C3358] bg-white/95 dark:bg-[#191E36]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className={`text-xs font-bold truncate ${
-                          idx === 0 ? 'text-white dark:text-[#151C18]' : 'text-[#161A18] dark:text-[#EEF1EF]'
+                          idx === 0 ? 'text-white dark:text-[#0E1124]' : 'text-[#14162D] dark:text-[#F0F2FF]'
                         }`}
                       >
                         {item.title}
                       </span>
                       <CalendarClock
                         className={`w-3.5 h-3.5 shrink-0 ${
-                          idx === 0 ? 'text-white/80 dark:text-[#151C18]/75' : 'text-[#276749] dark:text-[#67B892]'
+                          idx === 0 ? 'text-white/85 dark:text-[#0E1124]/80' : 'text-[#746DF0] dark:text-[#9C96FB]'
                         }`}
                       />
                     </div>
                     <p
                       className={`text-[11px] mt-0.5 tabular-nums ${
-                        idx === 0 ? 'text-white/80 dark:text-[#151C18]/75' : 'text-[#707872] dark:text-[#8B958F]'
+                        idx === 0 ? 'text-white/85 dark:text-[#0E1124]/80' : 'text-[#7C82A6] dark:text-[#858CB2]'
                       }`}
                     >
                       {formatDate(item.date, data.settings.dateFormat, resolvedLanguage)} · {item.time}
@@ -1393,12 +1892,12 @@ export const DashboardModule: React.FC = () => {
                     key={nt.id}
                     type="button"
                     onClick={() => setActiveModule('notes')}
-                    className="interactive-row w-full text-left rounded-2xl border border-[#E4EAE2] dark:border-[#292D28] bg-white/90 dark:bg-[#191B18] p-3.5 sm:p-4 cursor-pointer"
+                    className="interactive-row w-full text-left rounded-2xl border border-[#DCE1F7] dark:border-[#2C3358] bg-white/95 dark:bg-[#191E36] p-3.5 sm:p-4 cursor-pointer"
                   >
-                    <p className="text-xs font-bold text-[#141413] dark:text-[#F3F5F2] truncate">
+                    <p className="text-xs font-bold text-[#14162D] dark:text-[#F0F2FF] truncate">
                       {nt.title}
                     </p>
-                    <p className="text-[11px] text-[#72776F] dark:text-[#939A90] line-clamp-2 mt-0.5">
+                    <p className="text-[11px] text-[#7C82A6] dark:text-[#858CB2] line-clamp-2 mt-0.5">
                       {nt.content}
                     </p>
                   </button>
@@ -1407,7 +1906,7 @@ export const DashboardModule: React.FC = () => {
             )}
           </div>
 
-          <div className="pt-3 sm:pt-4 border-t border-[#D5CBEF]/80 dark:border-[#392C56] text-[11px] sm:text-xs text-[#5B4D82] dark:text-[#C4B5E8] tabular-nums">
+          <div className="pt-3 sm:pt-4 border-t border-[#DAD2FA] dark:border-[#342F5E] text-[11px] sm:text-xs text-[#4B5174] dark:text-[#C4B5E8] tabular-nums">
             <span>
               {data.notes.length} {isEn ? 'saved notes' : 'catatan tersimpan'}
             </span>
@@ -1416,26 +1915,26 @@ export const DashboardModule: React.FC = () => {
       </section>
 
       {/* Focus Timer & Daily Habits Row */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
         <div className="lg:col-span-5 min-w-0">
           <FocusTimerWidget className="h-full flex flex-col justify-between" />
         </div>
 
-        <div className="lg:col-span-7 min-w-0 card-habits-vibrant p-5 sm:p-7 flex flex-col justify-between gap-4 sm:gap-5 h-full">
+        <div className="lg:col-span-7 min-w-0 card-habits-vibrant p-5 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 h-full">
           <div className="space-y-3.5 sm:space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="font-display text-sm sm:text-base font-bold text-[#141413] dark:text-[#F3F5F2]">
+                <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
                   {isEn ? "Today's Habits" : 'Kebiasaan Hari Ini'}
                 </h3>
-                <p className="text-[11px] sm:text-xs text-[#72776F] dark:text-[#939A90] mt-0.5 tabular-nums">
+                <p className="text-[11px] sm:text-xs text-[#7C82A6] dark:text-[#858CB2] mt-0.5 tabular-nums">
                   {stats.doneHabitsToday}/{stats.dueHabitsToday.length} {isEn ? 'done' : 'selesai'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveModule('habits')}
-                className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-[#276749] dark:text-[#76CEAA] hover:underline cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-[#625BE2] dark:text-[#9C96FB] hover:underline cursor-pointer shrink-0"
               >
                 <span>{isEn ? 'All' : 'Semua'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1443,7 +1942,7 @@ export const DashboardModule: React.FC = () => {
             </div>
 
             {stats.dueHabitsToday.length === 0 ? (
-              <div className="py-7 sm:py-10 text-center text-xs text-[#72776F] dark:text-[#939A90] paper-well px-4">
+              <div className="py-7 sm:py-10 text-center text-xs text-[#7C82A6] dark:text-[#858CB2] paper-well px-4">
                 {isEn ? 'No habits scheduled for today.' : 'Belum ada kebiasaan hari ini.'}
               </div>
             ) : (
@@ -1452,29 +1951,30 @@ export const DashboardModule: React.FC = () => {
                   const done = h.completedDates.includes(today);
                   return (
                       <button
+                        key={h.id}
                         type="button"
                         onClick={() => toggleHabitQuick(h.id)}
                         className={`interactive-row w-full rounded-2xl border px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2.5 text-left cursor-pointer ${
                           done
-                            ? 'bg-[#EDF5EF] dark:bg-[#172920] border-[#C1DBC9] dark:border-[#2A4738]'
-                            : 'border-[#DDE2DC] dark:border-[#29312D] bg-white/90 dark:bg-[#171B19]'
+                            ? 'bg-[#ECEBFF] dark:bg-[#222449] border-[#C5C1FA] dark:border-[#3E3D78]'
+                            : 'border-[#DCE1F7] dark:border-[#2C3358] bg-white/95 dark:bg-[#191E36]'
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <span
                             className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-all ${
                               done
-                                ? 'bg-[#276749] border-transparent text-white shadow-xs'
-                                : 'border-[#C5CDC4] dark:border-[#39443F]'
+                                ? 'bg-gradient-to-br from-[#746DF0] to-[#4FB4D6] border-transparent text-white shadow-xs'
+                                : 'border-[#C6CDF0] dark:border-[#3D4570]'
                             }`}
                           >
                             {done && <Check className="w-3 h-3" />}
                           </span>
-                          <span className={`text-xs font-semibold truncate ${done ? 'line-through text-[#707872] dark:text-[#8B958F]' : 'text-[#161A18] dark:text-[#EEF1EF]'}`}>
+                          <span className={`text-xs font-semibold truncate ${done ? 'line-through text-[#7C82A6] dark:text-[#858CB2]' : 'text-[#14162D] dark:text-[#F0F2FF]'}`}>
                             {h.name}
                           </span>
                         </span>
-                        <span className="text-[10px] sm:text-[11px] text-[#707872] dark:text-[#8B958F] shrink-0">
+                        <span className="text-[10px] sm:text-[11px] text-[#7C82A6] dark:text-[#858CB2] shrink-0">
                           {translateStoredCategory(h.category, resolvedLanguage)}
                         </span>
                       </button>
@@ -1484,12 +1984,12 @@ export const DashboardModule: React.FC = () => {
               )}
             </div>
 
-            <div className="pt-3 sm:pt-4 border-t border-[#B6DFC8]/80 dark:border-[#204534] flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-[#3A6852] dark:text-[#9FD3B8] tabular-nums">
+            <div className="pt-3 sm:pt-4 border-t border-[#C4E8F1] dark:border-[#26415E] flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-[#4B5174] dark:text-[#BFC4E2] tabular-nums">
               <span className="inline-flex items-center gap-1.5">
-                <Droplets className="w-3.5 h-3.5 text-[#0E627C] dark:text-[#6AD2EE]" />
+                <Droplets className="w-3.5 h-3.5 text-[#0E698C] dark:text-[#74D2F5]" />
                 <span>
                   {isEn ? 'Drinking water:' : 'Air minum:'}{' '}
-                  <strong className="text-[#13201B] dark:text-[#EEF4F0]">{stats.waterToday} ml</strong>
+                  <strong className="text-[#14162D] dark:text-[#F0F2FF]">{stats.waterToday} ml</strong>
                 </span>
               </span>
               <button
@@ -1505,19 +2005,19 @@ export const DashboardModule: React.FC = () => {
         </section>
 
         {/* Productivity Chart & Recent Activities */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
           <div className="lg:col-span-8 min-w-0 paper-card p-5 sm:p-6 flex flex-col justify-between h-full">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4">
-              <h3 className="font-display text-sm sm:text-base font-bold text-[#13201B] dark:text-[#EEF4F0]">
+              <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
                 {isEn ? '7-Day Activity' : 'Aktivitas 7 Hari'}
               </h3>
-              <div className="flex items-center gap-3.5 text-[11px] sm:text-xs text-[#3E5249] dark:text-[#BDCCC4]">
+              <div className="flex items-center gap-3.5 text-[11px] sm:text-xs text-[#4B5174] dark:text-[#BFC4E2]">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#1B7A56] inline-block" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#665DF0] inline-block" />
                   {isEn ? 'Tasks' : 'Tugas'}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB] inline-block" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#3EAAD0] inline-block" />
                   {isEn ? 'Habits' : 'Kebiasaan'}
                 </span>
               </div>
@@ -1535,36 +2035,36 @@ export const DashboardModule: React.FC = () => {
             />
           </div>
 
-          <div className="lg:col-span-4 min-w-0 paper-card p-5 sm:p-6 flex flex-col justify-between h-full">
+          <div className="lg:col-span-4 min-w-0 card-tasks-vibrant p-5 sm:p-6 flex flex-col justify-between h-full">
             <div>
               <div className="flex items-center justify-between mb-3.5 sm:mb-4">
-                <h3 className="font-display text-sm sm:text-base font-bold text-[#161A18] dark:text-[#EEF1EF]">
-                  {isEn ? 'Recent History' : 'Riwayat Terbaru'}
+                <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
+                  {isEn ? 'Recent Activity' : 'Aktivitas Terbaru'}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setActiveModule('analytics')}
-                  className="text-[11px] sm:text-xs font-semibold text-[#276749] dark:text-[#76CEAA] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#5E55E8] dark:text-[#9C96FB] hover:underline cursor-pointer"
                 >
                   {isEn ? 'Stats' : 'Statistik'} &rarr;
                 </button>
               </div>
               {data.activities.length === 0 ? (
-                <p className="text-xs text-[#707872] dark:text-[#8B958F] py-6 sm:py-8 text-center">
-                  {isEn ? 'No history yet.' : 'Belum ada riwayat.'}
+                <p className="text-xs text-[#6A7198] dark:text-[#8E95BD] py-6 sm:py-8 text-center">
+                  {isEn ? 'No activity yet.' : 'Belum ada aktivitas.'}
                 </p>
               ) : (
                 <div className="space-y-2.5">
-                  {data.activities.slice(0, 6).map((act) => (
-                    <div key={act.id} className="interactive-row rounded-xl border border-[#DDE2DC] dark:border-[#29312D] bg-white/85 dark:bg-[#171B19] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs">
+                  {data.activities.slice(0, 5).map((act) => (
+                    <div key={act.id} className="interactive-row rounded-2xl border border-[#E4E8FA] dark:border-[#2C3358] bg-[#F8F9FF] dark:bg-[#191E36] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs">
                       <div className="min-w-0 flex-1">
-                        <p className="text-[#4B534E] dark:text-[#BFC7C2] truncate">
-                          <span className="font-semibold text-[#161A18] dark:text-[#EEF1EF]">
+                        <p className="text-[#4B5174] dark:text-[#BFC4E2] truncate">
+                          <span className="font-semibold text-[#14162D] dark:text-[#F0F2FF]">
                             {translateActivityAction(act.action, resolvedLanguage)}:
                           </span>{' '}
                           {act.title}
                         </p>
-                        <p className="text-[#707872] dark:text-[#8B958F] tabular-nums font-mono text-[10px]">
+                        <p className="text-[#7C82A6] dark:text-[#858CB2] tabular-nums font-mono text-[10px]">
                           {formatRelativeTimeID(act.timestamp, resolvedLanguage)}
                         </p>
                       </div>
@@ -1592,9 +2092,9 @@ export const DashboardModule: React.FC = () => {
                   ))}
                 </div>
               )}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
       {/* Complete Task Modal */}
       <Modal open={taskModalOpen} onClose={() => setTaskModalOpen(false)} title={isEn ? 'Add Task' : 'Tambah Tugas'}>
@@ -1605,7 +2105,7 @@ export const DashboardModule: React.FC = () => {
             </p>
           )}
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Task Name *' : 'Nama Tugas *'}
             </label>
             <input
@@ -1618,7 +2118,7 @@ export const DashboardModule: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Notes' : 'Catatan'}
             </label>
             <textarea
@@ -1630,7 +2130,7 @@ export const DashboardModule: React.FC = () => {
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Date' : 'Tanggal'}
               </label>
               <input
@@ -1641,7 +2141,7 @@ export const DashboardModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Time' : 'Jam'}
               </label>
               <input
@@ -1652,7 +2152,7 @@ export const DashboardModule: React.FC = () => {
               />
             </div>
             <div className="col-span-2 sm:col-span-1">
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Priority' : 'Prioritas'}
               </label>
               <DropdownSelect
@@ -1669,14 +2169,14 @@ export const DashboardModule: React.FC = () => {
             </div>
           </div>
 
-          <details className="rounded-2xl border border-[#E4EAE2] dark:border-[#292D28] bg-[#F6F9F5]/60 dark:bg-[#212420]/60 p-3.5 space-y-3">
-            <summary className="text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] cursor-pointer select-none">
+          <details className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF]/70 dark:bg-[#1D223B]/70 p-3.5 space-y-3">
+            <summary className="text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer select-none">
               {isEn ? 'Additional options (category, repeat, subtasks)' : 'Opsi tambahan (kategori, ulangi, langkah kecil)'}
             </summary>
             <div className="pt-3 space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Priority Box' : 'Kotak Prioritas'}
                   </label>
                   <DropdownSelect
@@ -1693,7 +2193,7 @@ export const DashboardModule: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Repeat' : 'Ulangi'}
                   </label>
                   <DropdownSelect
@@ -1712,7 +2212,7 @@ export const DashboardModule: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Category' : 'Kategori'}
                   </label>
                   <input
@@ -1723,7 +2223,7 @@ export const DashboardModule: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Project' : 'Proyek'}
                   </label>
                   <input
@@ -1735,7 +2235,7 @@ export const DashboardModule: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Estimate (min)' : 'Perkiraan (mnt)'}
                   </label>
                   <input
@@ -1749,19 +2249,19 @@ export const DashboardModule: React.FC = () => {
               </div>
 
               {taskForm.deadlineDate && (
-                <label className="inline-flex items-center gap-2 text-xs text-[#4B4F49] dark:text-[#C7CDC4] cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={syncToCalendarEvent}
                     onChange={(e) => setSyncToCalendarEvent(e.target.checked)}
-                    className="accent-[#141413] dark:accent-[#F3F5F2]"
+                    className="accent-[#746DF0] dark:accent-[#827BF5]"
                   />
                   <span>{isEn ? 'Also show on Calendar' : 'Tampilkan juga di Kalender'}</span>
                 </label>
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                   {isEn ? 'Subtasks' : 'Langkah Kecil'}
                 </label>
                 <div className="flex gap-2">
@@ -1787,17 +2287,17 @@ export const DashboardModule: React.FC = () => {
                   </button>
                 </div>
                 {taskSubtaskDrafts.length > 0 && (
-                  <div className="mt-2 rounded-2xl border border-[#E4EAE2] dark:border-[#292D28] divide-y divide-[#E4EAE2] dark:divide-[#292D28] overflow-hidden">
+                  <div className="mt-2 rounded-2xl border border-[#DCE1F7] dark:border-[#293052] divide-y divide-[#DCE1F7] dark:divide-[#293052] overflow-hidden">
                     {taskSubtaskDrafts.map((st) => (
                       <div
                         key={st.id}
-                        className="flex items-center justify-between text-xs px-3.5 py-2 bg-white dark:bg-[#191B18]"
+                        className="flex items-center justify-between text-xs px-3.5 py-2 bg-white dark:bg-[#161A2E]"
                       >
                         <span>{st.title}</span>
                         <button
                           type="button"
                           onClick={() => setTaskSubtaskDrafts((prev) => prev.filter((x) => x.id !== st.id))}
-                          className="text-[#72776F] hover:text-rose-600 cursor-pointer"
+                          className="text-[#7C82A6] dark:text-[#858CB2] hover:text-[#E24A72] dark:hover:text-[#F69AB6] cursor-pointer"
                         >
                           {isEn ? 'Delete' : 'Hapus'}
                         </button>
@@ -1841,7 +2341,7 @@ export const DashboardModule: React.FC = () => {
             </p>
           )}
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Title *' : 'Judul *'}
             </label>
             <input
@@ -1855,7 +2355,7 @@ export const DashboardModule: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Content *' : 'Isi Catatan *'}
             </label>
             <textarea
@@ -1868,14 +2368,14 @@ export const DashboardModule: React.FC = () => {
             />
           </div>
 
-          <details className="rounded-2xl border border-[#E4EAE2] dark:border-[#292D28] bg-[#F6F9F5]/60 dark:bg-[#212420]/60 p-3.5 space-y-3">
-            <summary className="text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] cursor-pointer select-none">
+          <details className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF]/70 dark:bg-[#1D223B]/70 p-3.5 space-y-3">
+            <summary className="text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer select-none">
               {isEn ? 'Additional options (type, section, date, tags)' : 'Opsi tambahan (jenis, kelompok, tanggal, label)'}
             </summary>
             <div className="pt-3 space-y-3">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Type' : 'Jenis'}
                   </label>
                   <DropdownSelect
@@ -1890,7 +2390,7 @@ export const DashboardModule: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Section' : 'Kelompok'}
                   </label>
                   <DropdownSelect
@@ -1905,7 +2405,7 @@ export const DashboardModule: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Category' : 'Kategori'}
                   </label>
                   <input
@@ -1916,7 +2416,7 @@ export const DashboardModule: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Date' : 'Tanggal'}
                   </label>
                   <input
@@ -1929,7 +2429,7 @@ export const DashboardModule: React.FC = () => {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Tags (comma separated)' : 'Label (pisahkan dengan koma)'}
                   </label>
                   <input
@@ -1940,12 +2440,12 @@ export const DashboardModule: React.FC = () => {
                     className="editorial-input w-full px-3 py-2 text-sm"
                   />
                 </div>
-                <label className="inline-flex items-center gap-2 text-sm text-[#4B4F49] dark:text-[#C7CDC4] pt-4 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-sm text-[#4B5174] dark:text-[#BFC4E2] pt-4 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={noteForm.favorite}
                     onChange={(e) => setNoteForm({ ...noteForm, favorite: e.target.checked })}
-                    className="accent-[#141413] dark:accent-[#F3F5F2]"
+                    className="accent-[#746DF0] dark:accent-[#827BF5]"
                   />
                   <span>{isEn ? 'Mark as favorite' : 'Tandai favorit'}</span>
                 </label>
@@ -1980,7 +2480,7 @@ export const DashboardModule: React.FC = () => {
             </p>
           )}
           <div>
-            <label htmlFor="dash-tx-type" className="block text-xs font-semibold text-[#4B534E] dark:text-[#C7CDC4] mb-1">
+            <label htmlFor="dash-tx-type" className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Transaction Type' : 'Jenis Transaksi'}
             </label>
             <DropdownSelect
@@ -2003,7 +2503,7 @@ export const DashboardModule: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Amount (Rp) *' : 'Nominal (Rp) *'}
             </label>
             <input
@@ -2018,7 +2518,7 @@ export const DashboardModule: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Category' : 'Kategori'}
               </label>
               <DropdownSelect
@@ -2033,7 +2533,7 @@ export const DashboardModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Wallet / Account' : 'Dompet / Rekening'}
               </label>
               <DropdownSelect
@@ -2053,7 +2553,7 @@ export const DashboardModule: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Date *' : 'Tanggal *'}
               </label>
               <input
@@ -2065,7 +2565,7 @@ export const DashboardModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Note' : 'Catatan'}
               </label>
               <input
@@ -2101,7 +2601,7 @@ export const DashboardModule: React.FC = () => {
       <Modal open={activityModalOpen} onClose={() => setActivityModalOpen(false)} title={isEn ? 'Replace History' : 'Ganti Riwayat'}>
         <form onSubmit={saveActivityReplace} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Action *' : 'Aksi *'}
             </label>
             <input
@@ -2114,7 +2614,7 @@ export const DashboardModule: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Title / Description *' : 'Judul / Keterangan *'}
             </label>
             <input
@@ -2127,7 +2627,7 @@ export const DashboardModule: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Menu' : 'Menu'}
             </label>
             <DropdownSelect
@@ -2179,22 +2679,22 @@ export const DashboardModule: React.FC = () => {
       >
         <div className="space-y-4">
           {selectedChartActivities.length === 0 ? (
-            <div className="paper-well p-6 text-center text-xs text-[#72776F] dark:text-[#939A90]">
+            <div className="paper-well p-6 text-center text-xs text-[#7C82A6] dark:text-[#858CB2]">
               {isEn ? 'No activity recorded on this date.' : 'Belum ada aktivitas yang tercatat pada tanggal ini.'}
             </div>
           ) : (
-            <div className="divide-y divide-[#E4EAE2] dark:divide-[#292D28] max-h-[55vh] overflow-y-auto pr-1">
+            <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052] max-h-[55vh] overflow-y-auto pr-1">
               {selectedChartActivities.map((item) => (
                 <div key={item.id} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-[11px] text-[#72776F] dark:text-[#939A90]">
+                    <p className="text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
                       {item.moduleLabel} · {item.action}
                     </p>
-                    <p className="text-xs font-semibold text-[#141413] dark:text-[#F3F5F2] truncate">
+                    <p className="text-xs font-semibold text-[#14162D] dark:text-[#F0F2FF] truncate">
                       {item.title}
                     </p>
                     {item.detail && (
-                      <p className="text-[11px] text-[#72776F] dark:text-[#939A90] truncate">
+                      <p className="text-[11px] text-[#7C82A6] dark:text-[#858CB2] truncate">
                         {item.detail}
                       </p>
                     )}
@@ -2216,6 +2716,187 @@ export const DashboardModule: React.FC = () => {
           )}
         </div>
       </Modal>
+
+      {/* Edit Hero Banner Modal */}
+      <Modal
+        open={heroModalOpen}
+        onClose={() => setHeroModalOpen(false)}
+        title={isEn ? 'Customize Focus Card' : 'Atur Kartu Fokus'}
+      >
+        <form onSubmit={saveHeroEdit} className="space-y-4">
+          {/* Background Photo Upload & Crop Controls */}
+          <div className="paper-well p-3.5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#14162D] dark:text-[#F0F2FF] flex items-center gap-1.5">
+                <ImageIcon className="w-3.5 h-3.5 text-[#665DF0]" />
+                {isEn ? 'Background Image' : 'Foto / Gambar Latar'}
+              </span>
+              {!heroForm.photoDataUrl && (
+                <span className="text-[11px] font-medium text-[#6A7198] dark:text-[#8E95BD]">
+                  {isEn
+                    ? `Auto (${activeDayTheme.labelEn})`
+                    : `Bawaan (${activeDayTheme.labelId})`}
+                </span>
+              )}
+            </div>
+
+            {heroForm.photoDataUrl ? (
+              <div className="relative rounded-xl overflow-hidden aspect-[16/9] max-h-40 w-full border border-[#DCE1F7] dark:border-[#2C3358]">
+                <img
+                  src={heroForm.photoDataUrl}
+                  alt={isEn ? 'Custom focus card preview' : 'Pratinjau foto kartu fokus'}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : (
+              <p className="text-[11px] text-[#6A7198] dark:text-[#8E95BD]">
+                {isEn
+                  ? 'Default background automatically adapts to morning, midday, afternoon, and night.'
+                  : 'Gambar bawaan otomatis berubah warna mengikuti waktu pagi, siang, sore, dan malam.'}
+              </p>
+            )}
+
+            <input
+              ref={heroPhotoInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleHeroPhotoFileChange}
+            />
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => heroPhotoInputRef.current?.click()}
+                className="editorial-btn editorial-secondary px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>
+                  {heroForm.photoDataUrl
+                    ? isEn
+                      ? 'Change Photo'
+                      : 'Ganti Foto'
+                    : isEn
+                    ? 'Upload Photo'
+                    : 'Pilih Foto'}
+                </span>
+              </button>
+
+              {heroForm.photoDataUrl && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCropSourceUrl(heroForm.photoDataUrl);
+                      setCropModalOpen(true);
+                    }}
+                    className="editorial-btn btn-edit px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    <Crop className="w-3.5 h-3.5" />
+                    <span>{isEn ? 'Adjust Crop' : 'Atur Crop'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHeroForm({ ...heroForm, photoDataUrl: '' })}
+                    className="editorial-btn btn-danger-soft px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    {isEn ? 'Use Time-of-Day Art' : 'Pakai Gambar Bawaan'}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
+              {isEn ? 'Headline' : 'Judul Utama'}
+            </label>
+            <input
+              type="text"
+              value={heroForm.title}
+              onChange={(e) => setHeroForm({ ...heroForm, title: e.target.value })}
+              placeholder={defaultHero.title}
+              className="editorial-input w-full px-3.5 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
+              {isEn ? 'Subtitle' : 'Subjudul Singkat'}
+            </label>
+            <input
+              type="text"
+              value={heroForm.subtitle}
+              onChange={(e) => setHeroForm({ ...heroForm, subtitle: e.target.value })}
+              placeholder={defaultHero.subtitle}
+              className="editorial-input w-full px-3.5 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
+              {isEn ? 'Daily Quote' : 'Kutipan Semangat'}
+            </label>
+            <textarea
+              rows={2}
+              value={heroForm.quote}
+              onChange={(e) => setHeroForm({ ...heroForm, quote: e.target.value })}
+              placeholder={defaultHero.quote}
+              className="editorial-input w-full px-3.5 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
+              {isEn ? 'Quote Author (optional)' : 'Sumber / Penulis (opsional)'}
+            </label>
+            <input
+              type="text"
+              value={heroForm.author}
+              onChange={(e) => setHeroForm({ ...heroForm, author: e.target.value })}
+              placeholder={isEn ? 'e.g. Daily Note' : 'Contoh: Catatan Pribadi'}
+              className="editorial-input w-full px-3.5 py-2 text-sm"
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <button
+              type="button"
+              onClick={resetHeroDefaults}
+              className="editorial-btn editorial-secondary min-h-[38px] px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+            >
+              {isEn ? 'Reset Default' : 'Reset Bawaan'}
+            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setHeroModalOpen(false)}
+                className="editorial-btn editorial-secondary min-h-[38px] px-4 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                {isEn ? 'Cancel' : 'Batal'}
+              </button>
+              <button
+                type="submit"
+                className="editorial-btn editorial-primary min-h-[38px] px-5 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                {isEn ? 'Save' : 'Simpan'}
+              </button>
+            </div>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Interactive Crop Modal for Hero Photo */}
+      <HeroImageCropperModal
+        open={cropModalOpen}
+        imageSrc={cropSourceUrl}
+        isEn={isEn}
+        onCancel={() => {
+          setCropModalOpen(false);
+          setCropSourceUrl(null);
+        }}
+        onApply={(croppedDataUrl) => {
+          setHeroForm((prev) => ({ ...prev, photoDataUrl: croppedDataUrl }));
+          setCropModalOpen(false);
+          setCropSourceUrl(null);
+        }}
+      />
     </div>
   );
 };

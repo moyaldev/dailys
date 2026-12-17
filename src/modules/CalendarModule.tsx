@@ -1,20 +1,26 @@
 import React, { useMemo, useState } from 'react';
-import { Cake, CalendarDays, CalendarHeart, ChevronLeft, ChevronRight, Edit2, Plus, Trash2 } from 'lucide-react';
+import { BellRing, Cake, CalendarDays, CalendarHeart, ChevronLeft, ChevronRight, Edit2, Plus, Trash2 } from 'lucide-react';
 import { useLifeSync } from '../context/LifeSyncContext';
 import { Modal } from '../components/ui/Modal';
 import { DropdownSelect } from '../components/ui/DropdownSelect';
-import { CalendarEvent, ImportantDate } from '../types/lifesync';
+import { ReminderFields } from '../components/ui/ReminderFields';
+import { CalendarEvent, ImportantDate, ReminderConfig } from '../types/lifesync';
 import {
   addDaysISO,
   createTrashItem,
   formatDate,
   generateId,
-  getBirthdayOccurrenceInfo,
   getTodayISO,
   partitionActivities,
   syncActivityTitles,
 } from '../utils/storage';
 import { translateStoredCategory } from '../utils/activitySync';
+import {
+  createDefaultReminder,
+  doesReminderOccurOnDate,
+  formatReminderSummary,
+  normalizeReminderForSave,
+} from '../utils/reminders';
 
 const MONTH_NAMES_ID = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -33,10 +39,6 @@ export const CalendarModule: React.FC = () => {
   const isEn = resolvedLanguage === 'en';
   const MONTH_NAMES = isEn ? MONTH_NAMES_EN : MONTH_NAMES_ID;
   const today = getTodayISO();
-  const birthdayInfo = useMemo(
-    () => getBirthdayOccurrenceInfo(data.settings.birthday, today),
-    [data.settings.birthday, today]
-  );
   const [view, setView] = useState<'month' | 'week' | 'day'>('month');
   const [selectedDate, setSelectedDate] = useState<string>(today);
   const [cursorDate, setCursorDate] = useState<string>(today);
@@ -52,11 +54,17 @@ export const CalendarModule: React.FC = () => {
     description: '',
     category: 'Umum',
   });
+  const [eventReminder, setEventReminder] = useState<ReminderConfig>(() =>
+    createDefaultReminder(today, '09:00', 'once', false)
+  );
   const [formError, setFormError] = useState('');
 
   const [impModal, setImpModal] = useState(false);
   const [editingImp, setEditingImp] = useState<ImportantDate | null>(null);
   const [impForm, setImpForm] = useState({ title: '', date: today, recurringYearly: true, note: '' });
+  const [impReminder, setImpReminder] = useState<ReminderConfig>(() =>
+    createDefaultReminder(today, '09:00', 'yearly', false)
+  );
 
   const [inlineHour, setInlineHour] = useState<string | null>(null);
   const [inlineEventTitle, setInlineEventTitle] = useState('');
@@ -99,6 +107,7 @@ export const CalendarModule: React.FC = () => {
       description: '',
       category: 'Umum',
     });
+    setEventReminder(createDefaultReminder(dateStr, startTime, 'once', false));
     setFormError('');
     setModalOpen(true);
   };
@@ -113,6 +122,11 @@ export const CalendarModule: React.FC = () => {
       description: ev.description,
       category: ev.category,
     });
+    setEventReminder(
+      ev.reminder
+        ? { ...ev.reminder }
+        : createDefaultReminder(ev.date, ev.startTime || '09:00', 'once', false)
+    );
     setFormError('');
     setModalOpen(true);
   };
@@ -128,13 +142,26 @@ export const CalendarModule: React.FC = () => {
       return;
     }
     const now = new Date().toISOString();
+    const normalizedReminder = normalizeReminderForSave(
+      eventReminder,
+      form.date,
+      form.startTime || '09:00'
+    );
     if (editingEvent) {
       const nextTitle = form.title.trim();
       updateData(
         (prev) => ({
           ...prev,
           events: prev.events.map((ev) =>
-            ev.id === editingEvent.id ? { ...ev, ...form, title: nextTitle, updatedAt: now } : ev
+            ev.id === editingEvent.id
+              ? {
+                  ...ev,
+                  ...form,
+                  title: nextTitle,
+                  reminder: normalizedReminder,
+                  updatedAt: now,
+                }
+              : ev
           ),
           tasks: editingEvent.sourceTaskId
             ? prev.tasks.map((t) =>
@@ -157,6 +184,7 @@ export const CalendarModule: React.FC = () => {
         endTime: form.endTime,
         description: form.description.trim(),
         category: form.category.trim() || 'Umum',
+        reminder: normalizedReminder,
         createdAt: now,
         updatedAt: now,
       };
@@ -172,6 +200,7 @@ export const CalendarModule: React.FC = () => {
   const saveImportantDate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!impForm.title.trim() || !impForm.date) return;
+    const normalizedImpReminder = normalizeReminderForSave(impReminder, impForm.date, '09:00');
     if (editingImp) {
       const nextImpTitle = impForm.title.trim();
       updateData(
@@ -187,6 +216,7 @@ export const CalendarModule: React.FC = () => {
                     date: impForm.date,
                     recurringYearly: impForm.recurringYearly,
                     note: impForm.note.trim(),
+                    reminder: normalizedImpReminder,
                   }
                 : d
             ),
@@ -203,6 +233,7 @@ export const CalendarModule: React.FC = () => {
         date: impForm.date,
         recurringYearly: impForm.recurringYearly,
         note: impForm.note.trim(),
+        reminder: normalizedImpReminder,
         createdAt: new Date().toISOString(),
       };
       updateData(
@@ -253,11 +284,21 @@ export const CalendarModule: React.FC = () => {
 
   const getItemsForDate = (dateISO: string) => {
     const events = data.events
-      .filter((e) => e.date === dateISO)
+      .filter(
+        (e) =>
+          e.date === dateISO ||
+          (e.reminder?.enabled &&
+            e.reminder.repeat !== 'once' &&
+            doesReminderOccurOnDate(e.reminder, dateISO, e.date))
+      )
       .sort((a, b) => a.startTime.localeCompare(b.startTime));
     const tasks = showTaskDeadlines ? data.tasks.filter((t) => t.deadlineDate === dateISO) : [];
     const important = data.personal.importantDates.filter((d) =>
-      d.recurringYearly ? d.date.slice(5) === dateISO.slice(5) : d.date === dateISO
+      d.reminder?.enabled && d.reminder.repeat !== 'once'
+        ? doesReminderOccurOnDate(d.reminder, dateISO, d.date)
+        : d.recurringYearly
+        ? d.date.slice(5) === dateISO.slice(5)
+        : d.date === dateISO
     );
     const bday = data.settings.birthday || '';
     const isUserBirthday = Boolean(bday && /^\d{4}-\d{2}-\d{2}$/.test(bday) && bday.slice(5) === dateISO.slice(5));
@@ -271,10 +312,10 @@ export const CalendarModule: React.FC = () => {
   const cursorDayItems = getItemsForDate(cursorDate);
 
   return (
-    <div className="space-y-5 sm:space-y-7">
+    <div className="space-y-6 sm:space-y-8">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 sm:gap-4">
         <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 sm:gap-3">
-          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#141413] dark:text-[#F3F5F2] tabular-nums">
+          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
             {isEn
               ? `${MONTH_NAMES[curMonth - 1]} ${Number(selectedDate.slice(8))}, ${curYear}`
               : `${Number(selectedDate.slice(8))} ${MONTH_NAMES[curMonth - 1]} ${curYear}`}
@@ -327,9 +368,9 @@ export const CalendarModule: React.FC = () => {
             ariaLabel={isEn ? 'Calendar view mode' : 'Tampilan kalender'}
             className="min-h-[34px] sm:min-h-[38px] px-3 py-1 text-xs font-semibold"
             options={[
-              { value: 'month', label: isEn ? 'Month View' : 'Tampilan Bulan' },
-              { value: 'week', label: isEn ? 'Week View' : 'Tampilan Minggu' },
-              { value: 'day', label: isEn ? 'Day Schedule' : 'Jadwal Harian' },
+              { value: 'month', label: isEn ? 'Month' : 'Bulan' },
+              { value: 'week', label: isEn ? 'Week' : 'Minggu' },
+              { value: 'day', label: isEn ? 'Daily' : 'Harian' },
             ]}
           />
           <button
@@ -343,58 +384,13 @@ export const CalendarModule: React.FC = () => {
         </div>
       </div>
 
-      {/* Synced Birthday Shortcut */}
-      {birthdayInfo ? (
-        <div className="paper-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-7 h-7 rounded-full bg-[#FDE0DF] dark:bg-[#321B1C] text-[#9F1239] dark:text-[#F39AA4] flex items-center justify-center shrink-0">
-              <Cake className="w-3.5 h-3.5" />
-            </span>
-            <p className="font-medium text-[#141413] dark:text-[#F3F5F2] truncate">
-              {birthdayInfo.isToday
-                ? isEn
-                  ? `Happy Birthday${data.settings.userName ? `, ${data.settings.userName}` : ''}!`
-                  : `Selamat Ulang Tahun${data.settings.userName ? `, ${data.settings.userName}` : ''}!`
-                : isEn
-                ? `Birthday synced: ${formatDate(birthdayInfo.nextDateISO, data.settings.dateFormat, resolvedLanguage)} (in ${birthdayInfo.daysUntil}d)`
-                : `Ulang tahun tersinkron: ${formatDate(birthdayInfo.nextDateISO, data.settings.dateFormat, resolvedLanguage)} (${birthdayInfo.daysUntil} hari lagi)`}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedDate(birthdayInfo.nextDateISO);
-              setCursorDate(birthdayInfo.nextDateISO);
-            }}
-            className="text-[11px] font-semibold text-[#9F1239] dark:text-[#F39AA4] hover:underline cursor-pointer shrink-0"
-          >
-            {isEn ? 'Jump to date' : 'Lihat tanggal'} &rarr;
-          </button>
-        </div>
-      ) : (
-        <div className="paper-well px-4 py-3 flex items-center justify-between gap-3 text-xs">
-          <span className="text-[#707872] dark:text-[#8B958F]">
-            {isEn
-              ? 'Set your birthday in Settings to show it automatically here.'
-              : 'Atur tanggal ulang tahun di Pengaturan agar tampil otomatis di Kalender.'}
-          </span>
-          <button
-            type="button"
-            onClick={() => setActiveModule('settings')}
-            className="font-semibold text-[#1B7A56] dark:text-[#6EC29B] hover:underline cursor-pointer shrink-0"
-          >
-            {isEn ? 'Set now' : 'Atur'} &rarr;
-          </button>
-        </div>
-      )}
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         <div className="lg:col-span-8 min-w-0 paper-card overflow-hidden">
           {view === 'month' && (
             <div>
-            <div className="grid grid-cols-7 border-b border-[#DDE2DC] dark:border-[#29312D] bg-[#F5F7F5] dark:bg-[#1C211F]">
+            <div className="grid grid-cols-7 border-b border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF] dark:bg-[#1D223B]">
                 {dayHeaders.map((dh) => (
-                  <div key={dh} className="py-2 text-center text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#707872] dark:text-[#8B958F]">
+                  <div key={dh} className="py-2 text-center text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#7C82A6] dark:text-[#858CB2]">
                     {dh}
                   </div>
                 ))}
@@ -414,44 +410,44 @@ export const CalendarModule: React.FC = () => {
                       }}
                       className={`interactive-tile min-h-[48px] sm:min-h-[86px] min-w-0 p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between cursor-pointer ${
                         isSelected
-                          ? 'bg-[#E9F2EC] dark:bg-[#172921] border-[#276749] dark:border-[#67B892] shadow-xs'
-                          : 'bg-[#F8F9F8] dark:bg-[#191E1B] border-[#DDE2DC] dark:border-[#29312D] hover:border-[#C5CDC4] dark:hover:border-[#39443F]'
+                          ? 'bg-[#ECEAFF] dark:bg-[#22244A] border-[#746DF0] dark:border-[#9C96FB] shadow-xs'
+                          : 'bg-[#F9FAFF] dark:bg-[#191E36] border-[#DCE1F7] dark:border-[#293052] hover:border-[#BFC7EC] dark:hover:border-[#3B4470]'
                       } ${!cell.inMonth ? 'opacity-40' : ''}`}
                     >
                       <span
                         className={`w-5 h-5 sm:w-6 sm:h-6 text-[11px] sm:text-xs font-mono flex items-center justify-center rounded-md sm:rounded-lg tabular-nums ${
                           isToday
-                            ? 'bg-[#A33E48] text-white font-bold shadow-xs'
-                            : 'text-[#161A18] dark:text-[#EEF1EF] font-semibold'
+                            ? 'bg-[#E24A72] text-white font-bold shadow-xs'
+                            : 'text-[#14162D] dark:text-[#F0F2FF] font-semibold'
                         }`}
                       >
                         {cell.dayNum}
                       </span>
                       {/* Mobile compact indicator dots */}
                       <div className="flex sm:hidden items-center gap-0.5 mt-1 min-h-[6px] pl-0.5">
-                        {(isUserBirthday || important.length > 0) && <span className="w-1.5 h-1.5 rounded-full bg-[#A33E48]" />}
-                        {events.length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-[#38618E]" />}
-                        {tasks.length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-[#CA953E]" />}
+                        {(isUserBirthday || important.length > 0) && <span className="w-1.5 h-1.5 rounded-full bg-[#E24A72]" />}
+                        {events.length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-[#3B9EE8]" />}
+                        {tasks.length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-[#E08724]" />}
                       </div>
                       {/* Desktop/tablet labels */}
                       <div className="hidden sm:block space-y-0.5 mt-1 w-full">
                         {isUserBirthday && (
-                          <div className="text-[10px] truncate px-1.5 py-0.5 rounded-md bg-[#FDE0DF] dark:bg-[#321B1C] text-[#9F1239] dark:text-rose-300 font-semibold">
+                          <div className="text-[10px] truncate px-1.5 py-0.5 rounded-md bg-[#FFE6EE] dark:bg-[#311A28] text-[#B83259] dark:text-[#F69AB6] font-semibold">
                             {isEn ? 'Birthday' : 'Ulang Tahun'}
                           </div>
                         )}
                         {important.slice(0, 1).map((imp) => (
-                          <div key={imp.id} className="text-[10px] truncate px-1.5 py-0.5 rounded-md bg-[#FDE0DF] dark:bg-[#321B1C] text-[#9F1239] dark:text-rose-300 font-semibold">
+                          <div key={imp.id} className="text-[10px] truncate px-1.5 py-0.5 rounded-md bg-[#FFE6EE] dark:bg-[#311A28] text-[#B83259] dark:text-[#F69AB6] font-semibold">
                             {imp.title}
                           </div>
                         ))}
                         {events.slice(0, 2).map((ev) => (
-                          <div key={ev.id} className="text-[10px] truncate px-1.5 py-0.5 rounded-md bg-[#DFEEFD] dark:bg-[#162434] text-[#1E40AF] dark:text-sky-300 font-semibold">
+                          <div key={ev.id} className="text-[10px] truncate px-1.5 py-0.5 rounded-md bg-[#DFECFE] dark:bg-[#192842] text-[#285B8E] dark:text-[#87BAFA] font-semibold">
                             {ev.title}
                           </div>
                         ))}
                         {tasks.slice(0, 1).map((tk) => (
-                          <div key={tk.id} className="text-[10px] truncate px-1.5 py-0.5 rounded-md bg-[#FDF1CB] dark:bg-[#2B2514] text-[#92400E] dark:text-amber-300 font-medium">
+                          <div key={tk.id} className="text-[10px] truncate px-1.5 py-0.5 rounded-md bg-[#FFF4DF] dark:bg-[#2E2414] text-[#7D4B16] dark:text-[#F2C179] font-medium">
                             {tk.title}
                           </div>
                         ))}
@@ -464,7 +460,7 @@ export const CalendarModule: React.FC = () => {
           )}
 
           {view === 'week' && (
-            <div className="divide-y divide-[#E4EAE2] dark:divide-[#292D28]">
+            <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052]">
               {weekDays.map((dISO) => {
                 const { events, tasks, important, isUserBirthday } = getItemsForDate(dISO);
                 return (
@@ -475,33 +471,33 @@ export const CalendarModule: React.FC = () => {
                       setCursorDate(dISO);
                     }}
                     className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-5 cursor-pointer transition-colors ${
-                      selectedDate === dISO ? 'bg-[#E9F2EC]/75 dark:bg-[#172921]' : 'hover:bg-[#EFF2EF] dark:hover:bg-[#1E2421]'
+                      selectedDate === dISO ? 'bg-[#ECEAFF]/85 dark:bg-[#22244A]' : 'hover:bg-[#F3F5FF] dark:hover:bg-[#1D223B]'
                     }`}
                   >
                     <div className="w-36 shrink-0">
-                      <p className={`text-xs font-bold ${dISO === today ? 'text-[#A33E48] dark:text-[#E899A3]' : 'text-[#161A18] dark:text-[#EEF1EF]'}`}>
+                      <p className={`text-xs font-bold ${dISO === today ? 'text-[#E24A72] dark:text-[#F69AB6]' : 'text-[#14162D] dark:text-[#F0F2FF]'}`}>
                         {new Date(dISO + 'T00:00:00').toLocaleDateString(isEn ? 'en-US' : 'id-ID', { weekday: 'long' })}
                       </p>
-                      <p className="text-[11px] sm:text-xs text-[#707872] dark:text-[#8B958F] tabular-nums">{formatDate(dISO, data.settings.dateFormat, resolvedLanguage)}</p>
+                      <p className="text-[11px] sm:text-xs text-[#7C82A6] dark:text-[#858CB2] tabular-nums">{formatDate(dISO, data.settings.dateFormat, resolvedLanguage)}</p>
                     </div>
                     <div className="flex-1 space-y-1 text-xs">
                       {!isUserBirthday && events.length === 0 && tasks.length === 0 && important.length === 0 ? (
-                        <span className="text-[#707872] dark:text-[#8B958F]">{isEn ? 'Empty' : 'Kosong'}</span>
+                        <span className="text-[#7C82A6] dark:text-[#858CB2]">{isEn ? 'Empty' : 'Kosong'}</span>
                       ) : (
                         <>
                           {isUserBirthday && (
-                            <p className="text-[#8E2D3A] dark:text-[#E899A3] font-semibold">
+                            <p className="text-[#B83259] dark:text-[#F69AB6] font-semibold">
                               {isEn ? `${data.settings.userName || 'Your'}'s Birthday` : `Ulang Tahun ${data.settings.userName || 'Anda'}`}
                             </p>
                           )}
-                          {important.map((i) => <p key={i.id} className="text-[#8E2D3A] dark:text-[#E899A3] font-semibold">{i.title}</p>)}
+                          {important.map((i) => <p key={i.id} className="text-[#B83259] dark:text-[#F69AB6] font-semibold">{i.title}</p>)}
                           {events.map((e) => (
                             <p key={e.id}>
-                              <span className="font-mono font-semibold text-[#274D7A] dark:text-[#8BB5E6] mr-2">{e.startTime}</span>
-                              <span className="font-semibold text-[#161A18] dark:text-[#EEF1EF]">{e.title}</span>
+                              <span className="font-mono font-semibold text-[#285B8E] dark:text-[#87BAFA] mr-2">{e.startTime}</span>
+                              <span className="font-semibold text-[#14162D] dark:text-[#F0F2FF]">{e.title}</span>
                             </p>
                           ))}
-                          {tasks.map((t) => <p key={t.id} className="text-[#707872] dark:text-[#8B958F]">{isEn ? 'Task' : 'Tugas'}: {t.title}</p>)}
+                          {tasks.map((t) => <p key={t.id} className="text-[#7C82A6] dark:text-[#858CB2]">{isEn ? 'Task' : 'Tugas'}: {t.title}</p>)}
                         </>
                       )}
                     </div>
@@ -515,16 +511,16 @@ export const CalendarModule: React.FC = () => {
           {view === 'day' && (
             <div className="p-4 sm:p-6 space-y-2.5">
               <div className="flex items-center justify-between mb-3 sm:mb-4">
-                <h3 className="font-display text-sm sm:text-base font-bold text-[#161A18] dark:text-[#EEF1EF]">
+                <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
                   {isEn ? `Schedule · ${formatDate(cursorDate, data.settings.dateFormat, resolvedLanguage)}` : `Jadwal ${formatDate(cursorDate, data.settings.dateFormat, resolvedLanguage)}`}
                 </h3>
-                <span className="text-[11px] sm:text-xs text-[#707872] dark:text-[#8B958F]">{isEn ? 'Click hour to add' : 'Klik jam untuk tambah'}</span>
+                <span className="text-[11px] sm:text-xs text-[#7C82A6] dark:text-[#858CB2]">{isEn ? 'Click hour to add' : 'Klik jam untuk tambah'}</span>
               </div>
               {(cursorDayItems.isUserBirthday || cursorDayItems.important.length > 0) && (
                 <div className="space-y-1.5 pb-2">
                   {cursorDayItems.isUserBirthday && (
                     <div className="pastel-rose px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-2 font-bold text-[#8E2D3A] dark:text-[#F5DCDE]">
+                      <span className="inline-flex items-center gap-2 font-bold text-[#B83259] dark:text-[#F8DCE6]">
                         <Cake className="w-3.5 h-3.5 shrink-0" />
                         {data.settings.userName
                           ? isEn
@@ -535,22 +531,22 @@ export const CalendarModule: React.FC = () => {
                           : 'Hari Ulang Tahun'}
                         {cursorDayItems.turningAge ? ` (${cursorDayItems.turningAge})` : ''}
                       </span>
-                      <span className="text-[11px] font-semibold text-[#8E2D3A] dark:text-[#E899A3]">
+                      <span className="text-[11px] font-semibold text-[#B83259] dark:text-[#F69AB6]">
                         {isEn ? 'All day' : 'Sepanjang hari'}
                       </span>
                     </div>
                   )}
                   {cursorDayItems.important.map((imp) => (
                     <div key={imp.id} className="pastel-rose px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                      <span className="font-bold text-[#8E2D3A] dark:text-[#F5DCDE]">{imp.title}</span>
-                      <span className="text-[11px] text-[#8E2D3A] dark:text-[#E899A3]">
+                      <span className="font-bold text-[#B83259] dark:text-[#F8DCE6]">{imp.title}</span>
+                      <span className="text-[11px] text-[#B83259] dark:text-[#F69AB6]">
                         {isEn ? 'Important' : 'Penting'}
                       </span>
                     </div>
                   ))}
                 </div>
               )}
-              <div className="divide-y divide-[#DDE2DC] dark:divide-[#29312D]">
+              <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052]">
                 {HOURS.map((hr) => {
                   const hrNum = hr.slice(0, 2);
                   const matchingEvents = cursorDayItems.events.filter(
@@ -558,14 +554,14 @@ export const CalendarModule: React.FC = () => {
                   );
                   return (
                     <div key={hr} className="py-2 sm:py-2.5 flex items-start gap-3 sm:gap-4 group">
-                      <span className="w-12 sm:w-14 font-mono text-[11px] sm:text-xs text-[#707872] dark:text-[#8B958F] tabular-nums pt-1 shrink-0">{hr}</span>
+                      <span className="w-12 sm:w-14 font-mono text-[11px] sm:text-xs text-[#7C82A6] dark:text-[#858CB2] tabular-nums pt-1 shrink-0">{hr}</span>
                       <div className="flex-1 space-y-1.5 min-h-[28px]">
                         {matchingEvents.length > 0 ? (
                           matchingEvents.map((ev) => (
                             <div key={ev.id} className="pastel-sky px-3 py-1.5 sm:px-3.5 sm:py-2 flex items-center justify-between gap-2">
                               <div>
-                                <p className="text-xs font-bold text-[#161A18] dark:text-[#DCE8F6]">{ev.title}</p>
-                                <p className="text-[11px] font-mono text-[#274D7A] dark:text-[#8BB5E6]">{ev.startTime} - {ev.endTime} · {translateStoredCategory(ev.category, resolvedLanguage)}</p>
+                                <p className="text-xs font-bold text-[#14162D] dark:text-[#DCE8FC]">{ev.title}</p>
+                                <p className="text-[11px] font-mono text-[#285B8E] dark:text-[#87BAFA]">{ev.startTime} - {ev.endTime} · {translateStoredCategory(ev.category, resolvedLanguage)}</p>
                               </div>
                               <button type="button" onClick={() => openEditModal(ev)} className="editorial-btn btn-edit px-2.5 py-1 text-[11px] font-semibold cursor-pointer">{isEn ? 'Edit' : 'Ubah'}</button>
                             </div>
@@ -600,7 +596,7 @@ export const CalendarModule: React.FC = () => {
                                 setInlineHour(null);
                                 openCreateModal(cursorDate, hr);
                               }}
-                              className="text-[11px] text-[#72776F] hover:text-[#141413] dark:hover:text-[#F3F5F2] cursor-pointer whitespace-nowrap"
+                              className="text-[11px] text-[#7C82A6] hover:text-[#14162D] dark:text-[#858CB2] dark:hover:text-[#F0F2FF] cursor-pointer whitespace-nowrap"
                             >
                               {isEn ? 'Details' : 'Detail'}
                             </button>
@@ -612,7 +608,7 @@ export const CalendarModule: React.FC = () => {
                               setInlineHour(hr);
                               setInlineEventTitle('');
                             }}
-                            className="w-full text-left text-xs text-[#9CA3AF]/70 sm:text-transparent sm:group-hover:text-[#72776F] dark:sm:group-hover:text-[#939A90] py-1 px-2.5 rounded-xl hover:bg-[#F6F9F5] dark:hover:bg-[#212420] cursor-pointer transition-colors"
+                            className="w-full text-left text-xs text-[#7C82A6]/70 sm:text-transparent sm:group-hover:text-[#7C82A6] dark:sm:group-hover:text-[#858CB2] py-1 px-2.5 rounded-xl hover:bg-[#F3F5FF] dark:hover:bg-[#1D223B] cursor-pointer transition-colors"
                           >
                             {isEn ? '+ Add schedule' : '+ Tambah jadwal'}
                           </button>
@@ -625,13 +621,13 @@ export const CalendarModule: React.FC = () => {
             </div>
           )}
 
-          <div className="px-4 sm:px-5 py-3 border-t border-[#E4EAE2] dark:border-[#292D28] flex items-center justify-between text-xs text-[#72776F] dark:text-[#939A90]">
+          <div className="px-4 sm:px-5 py-3 border-t border-[#DCE1F7] dark:border-[#293052] flex items-center justify-between text-xs text-[#7C82A6] dark:text-[#858CB2]">
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={showTaskDeadlines}
                 onChange={(e) => setShowTaskDeadlines(e.target.checked)}
-                className="accent-[#276749] dark:accent-[#67B892]"
+                className="accent-[#746DF0] dark:accent-[#9C96FB]"
               />
               <span>{isEn ? 'Show task deadlines' : 'Tampilkan tenggat tugas'}</span>
             </label>
@@ -639,11 +635,11 @@ export const CalendarModule: React.FC = () => {
         </div>
 
         {/* Selected Date Detail */}
-        <div className="lg:col-span-4 min-w-0 paper-card p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
-          <div className="flex items-center justify-between pb-3 sm:pb-3.5 border-b border-[#E4EAE2] dark:border-[#292D28]">
+        <div className="lg:col-span-4 min-w-0 card-calendar-vibrant p-5 sm:p-6 flex flex-col gap-4 sm:gap-5">
+          <div className="flex items-center justify-between pb-3 sm:pb-3.5 border-b border-[#DCE1F7] dark:border-[#293052]">
             <div>
-              <p className="text-[11px] sm:text-xs text-[#72776F] dark:text-[#939A90]">{isEn ? 'Agenda' : 'Agenda'}</p>
-              <h3 className="font-display text-sm sm:text-base font-bold text-[#141413] dark:text-[#F3F5F2] tabular-nums">
+              <p className="text-[11px] sm:text-xs text-[#7C82A6] dark:text-[#858CB2]">{isEn ? 'Agenda' : 'Agenda'}</p>
+              <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
                 {formatDate(selectedDate, data.settings.dateFormat, resolvedLanguage)}
               </h3>
             </div>
@@ -652,6 +648,7 @@ export const CalendarModule: React.FC = () => {
               onClick={() => {
                 setEditingImp(null);
                 setImpForm({ title: '', date: selectedDate, recurringYearly: true, note: '' });
+                setImpReminder(createDefaultReminder(selectedDate, '09:00', 'yearly', false));
                 setImpModal(true);
               }}
               className="editorial-btn btn-expense-soft px-3 py-1.5 text-xs font-semibold cursor-pointer"
@@ -666,7 +663,7 @@ export const CalendarModule: React.FC = () => {
           selectedItems.events.length === 0 &&
           selectedItems.tasks.length === 0 &&
           selectedItems.important.length === 0 ? (
-            <div className="py-10 text-center text-xs text-[#707872] dark:text-[#8B958F]">
+            <div className="py-10 text-center text-xs text-[#7C82A6] dark:text-[#858CB2]">
               <CalendarDays className="w-6 h-6 mx-auto mb-2 opacity-60" />
               <p>{isEn ? 'No schedule on this date yet.' : 'Belum ada jadwal pada tanggal ini.'}</p>
             </div>
@@ -675,10 +672,10 @@ export const CalendarModule: React.FC = () => {
               {selectedItems.isUserBirthday && (
                 <div className="pastel-rose p-4 flex items-center justify-between gap-2.5">
                   <div>
-                    <p className="text-[11px] font-bold text-[#8E2D3A] dark:text-[#E899A3]">
+                    <p className="text-[11px] font-bold text-[#B83259] dark:text-[#F69AB6]">
                       {isEn ? 'Profile Birthday' : 'Ulang Tahun Profil'}
                     </p>
-                    <p className="text-sm font-bold text-[#161A18] dark:text-[#F5DCDE]">
+                    <p className="text-sm font-bold text-[#14162D] dark:text-[#F8DCE6]">
                       {data.settings.userName
                         ? isEn
                           ? `${data.settings.userName}'s Birthday`
@@ -688,20 +685,26 @@ export const CalendarModule: React.FC = () => {
                         : 'Hari Ulang Tahun'}
                     </p>
                     {selectedItems.turningAge !== null && (
-                      <p className="text-xs text-[#8E2D3A] dark:text-[#DEA8B0] mt-0.5">
+                      <p className="text-xs text-[#B83259] dark:text-[#E9A6BA] mt-0.5">
                         {isEn ? `Turning ${selectedItems.turningAge}` : `Usia ke-${selectedItems.turningAge}`}
                       </p>
                     )}
                   </div>
-                  <Cake className="w-4 h-4 text-[#8E2D3A] dark:text-[#E899A3] shrink-0" />
+                  <Cake className="w-4 h-4 text-[#B83259] dark:text-[#F69AB6] shrink-0" />
                 </div>
               )}
               {selectedItems.important.map((imp) => (
                 <div key={imp.id} className="pastel-rose p-4 flex items-center justify-between gap-2.5">
                   <div>
-                    <p className="text-[11px] font-bold text-[#8E2D3A] dark:text-[#E899A3]">{isEn ? 'Important Date' : 'Tanggal Penting'}</p>
-                    <p className="text-sm font-bold text-[#161A18] dark:text-[#F5DCDE]">{imp.title}</p>
-                    {imp.note && <p className="text-xs text-[#4B534E] dark:text-[#DEA8B0]">{imp.note}</p>}
+                    <p className="text-[11px] font-bold text-[#B83259] dark:text-[#F69AB6]">{isEn ? 'Important Date' : 'Tanggal Penting'}</p>
+                    <p className="text-sm font-bold text-[#14162D] dark:text-[#F8DCE6]">{imp.title}</p>
+                    {imp.note && <p className="text-xs text-[#4B5174] dark:text-[#E9A6BA]">{imp.note}</p>}
+                    {imp.reminder?.enabled && (
+                      <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B83259] dark:text-[#F69AB6] mt-1">
+                        <BellRing className="w-3 h-3 shrink-0" />
+                        <span>{formatReminderSummary(imp.reminder, resolvedLanguage)}</span>
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-1">
                     <button
@@ -714,6 +717,11 @@ export const CalendarModule: React.FC = () => {
                           recurringYearly: imp.recurringYearly,
                           note: imp.note || '',
                         });
+                        setImpReminder(
+                          imp.reminder
+                            ? { ...imp.reminder }
+                            : createDefaultReminder(imp.date, '09:00', imp.recurringYearly ? 'yearly' : 'once', false)
+                        );
                         setImpModal(true);
                       }}
                       className="btn-edit-icon w-7 h-7 cursor-pointer"
@@ -758,9 +766,9 @@ export const CalendarModule: React.FC = () => {
                 </div>
               ))}
               {selectedItems.events.map((ev) => (
-                <div key={ev.id} className="rounded-2xl border border-[#DDE2DC] dark:border-[#29312D] p-4 space-y-1.5">
+                <div key={ev.id} className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] p-4 space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-bold text-[#161A18] dark:text-[#EEF1EF]">{ev.title}</p>
+                    <p className="text-sm font-bold text-[#14162D] dark:text-[#F0F2FF]">{ev.title}</p>
                     <div className="flex gap-1">
                       <button type="button" onClick={() => openEditModal(ev)} className="btn-edit-icon w-7 h-7 cursor-pointer" aria-label={isEn ? 'Edit' : 'Ubah'}>
                         <Edit2 className="w-3.5 h-3.5" />
@@ -803,17 +811,23 @@ export const CalendarModule: React.FC = () => {
                       </button>
                     </div>
                   </div>
-                  <p className="text-xs text-[#72776F] dark:text-[#939A90] font-mono">{ev.startTime} - {ev.endTime} · {translateStoredCategory(ev.category, resolvedLanguage)}</p>
-                  {ev.description && <p className="text-xs text-[#72776F] dark:text-[#939A90]">{ev.description}</p>}
+                  <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] font-mono">{ev.startTime} - {ev.endTime} · {translateStoredCategory(ev.category, resolvedLanguage)}</p>
+                  {ev.reminder?.enabled && (
+                    <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#746DF0] dark:text-[#9C96FB]">
+                      <BellRing className="w-3 h-3 shrink-0" />
+                      <span>{formatReminderSummary(ev.reminder, resolvedLanguage)}</span>
+                    </p>
+                  )}
+                  {ev.description && <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">{ev.description}</p>}
                 </div>
               ))}
               {selectedItems.tasks.map((tk) => (
                 <div key={tk.id} className="pastel-amber p-4 flex items-center justify-between gap-2.5">
                   <div className="min-w-0">
-                    <p className="text-[11px] font-bold text-[#92400E] dark:text-amber-300">{isEn ? 'Task Deadline' : 'Tenggat Tugas'}</p>
-                    <p className="text-sm font-bold text-[#141413] dark:text-[#FDF1CB] truncate">{tk.title}</p>
+                    <p className="text-[11px] font-bold text-[#9C5C1A] dark:text-[#F2C179]">{isEn ? 'Task Deadline' : 'Tenggat Tugas'}</p>
+                    <p className="text-sm font-bold text-[#14162D] dark:text-[#FDF1CB] truncate">{tk.title}</p>
                   </div>
-                  <button type="button" onClick={() => setActiveModule('tasks')} className="text-xs font-bold text-[#141413] dark:text-[#FDF1CB] hover:underline cursor-pointer">
+                  <button type="button" onClick={() => setActiveModule('tasks')} className="text-xs font-bold text-[#14162D] dark:text-[#FDF1CB] hover:underline cursor-pointer">
                     {isEn ? 'Open' : 'Buka'}
                   </button>
                 </div>
@@ -828,31 +842,61 @@ export const CalendarModule: React.FC = () => {
         <form onSubmit={handleSave} className="space-y-4">
           {formError && <p className="text-xs text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 rounded-xl">{formError}</p>}
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">{isEn ? 'Event Title *' : 'Judul Acara *'}</label>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Event Title *' : 'Judul Acara *'}</label>
             <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="editorial-input w-full px-3.5 py-2 text-sm" required />
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">{isEn ? 'Date' : 'Tanggal'}</label>
-              <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="editorial-input w-full px-3 py-2 text-sm" required />
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Date' : 'Tanggal'}</label>
+              <input
+                type="date"
+                value={form.date}
+                onChange={(e) => {
+                  const nextDate = e.target.value;
+                  setForm({ ...form, date: nextDate });
+                  if (!eventReminder.date || eventReminder.date === form.date) {
+                    setEventReminder((r) => ({ ...r, date: nextDate }));
+                  }
+                }}
+                className="editorial-input w-full px-3 py-2 text-sm"
+                required
+              />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">{isEn ? 'Start' : 'Mulai'}</label>
-              <input type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} className="editorial-input w-full px-3 py-2 text-sm" />
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Start' : 'Mulai'}</label>
+              <input
+                type="time"
+                value={form.startTime}
+                onChange={(e) => {
+                  const nextTime = e.target.value;
+                  setForm({ ...form, startTime: nextTime });
+                  if (!eventReminder.time || eventReminder.time === form.startTime) {
+                    setEventReminder((r) => ({ ...r, time: nextTime }));
+                  }
+                }}
+                className="editorial-input w-full px-3 py-2 text-sm"
+              />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">{isEn ? 'End' : 'Selesai'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'End' : 'Selesai'}</label>
               <input type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} className="editorial-input w-full px-3 py-2 text-sm" />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">{isEn ? 'Category' : 'Kategori'}</label>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Category' : 'Kategori'}</label>
             <input type="text" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="editorial-input w-full px-3.5 py-2 text-sm" />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">{isEn ? 'Notes' : 'Catatan'}</label>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Notes' : 'Catatan'}</label>
             <textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="editorial-input w-full px-3.5 py-2 text-sm" />
           </div>
+          <ReminderFields
+            value={eventReminder}
+            onChange={setEventReminder}
+            lang={resolvedLanguage}
+            fallbackDate={form.date}
+            fallbackTime={form.startTime || '09:00'}
+          />
           <div className="flex justify-end gap-3 pt-2">
             <button type="button" onClick={() => setModalOpen(false)} className="editorial-btn editorial-secondary min-h-[40px] px-4 py-2 text-sm font-semibold cursor-pointer">{isEn ? 'Cancel' : 'Batal'}</button>
             <button type="submit" className="editorial-btn editorial-primary min-h-[40px] px-5 py-2 text-sm font-semibold cursor-pointer">{isEn ? 'Save' : 'Simpan'}</button>
@@ -864,21 +908,40 @@ export const CalendarModule: React.FC = () => {
       <Modal open={impModal} onClose={() => setImpModal(false)} title={editingImp ? (isEn ? 'Edit Important Date' : 'Ubah Tanggal Penting') : isEn ? 'Add Important Date' : 'Tambah Tanggal Penting'}>
         <form onSubmit={saveImportantDate} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">{isEn ? 'Event / Moment Name *' : 'Nama Momen / Tanggal Penting *'}</label>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Event / Moment Name *' : 'Nama Momen / Tanggal Penting *'}</label>
             <input type="text" value={impForm.title} onChange={(e) => setImpForm({ ...impForm, title: e.target.value })} placeholder={isEn ? 'e.g. Anniversary / Tax Renewal' : 'Contoh: Ulang Tahun / Perpanjangan Pajak'} className="editorial-input w-full px-3.5 py-2 text-sm" required />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">{isEn ? 'Date *' : 'Tanggal *'}</label>
-            <input type="date" value={impForm.date} onChange={(e) => setImpForm({ ...impForm, date: e.target.value })} className="editorial-input w-full px-3.5 py-2 text-sm" required />
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Date *' : 'Tanggal *'}</label>
+            <input
+              type="date"
+              value={impForm.date}
+              onChange={(e) => {
+                const nextDate = e.target.value;
+                setImpForm({ ...impForm, date: nextDate });
+                if (!impReminder.date || impReminder.date === impForm.date) {
+                  setImpReminder((r) => ({ ...r, date: nextDate }));
+                }
+              }}
+              className="editorial-input w-full px-3.5 py-2 text-sm"
+              required
+            />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">{isEn ? 'Notes (Optional)' : 'Catatan (Opsional)'}</label>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Notes (Optional)' : 'Catatan (Opsional)'}</label>
             <input type="text" value={impForm.note} onChange={(e) => setImpForm({ ...impForm, note: e.target.value })} className="editorial-input w-full px-3.5 py-2 text-sm" />
           </div>
-          <label className="inline-flex items-center gap-2 text-xs text-[#141413] dark:text-[#F3F5F2] cursor-pointer">
-            <input type="checkbox" checked={impForm.recurringYearly} onChange={(e) => setImpForm({ ...impForm, recurringYearly: e.target.checked })} className="accent-[#141413] dark:accent-[#F3F5F2]" />
+          <label className="inline-flex items-center gap-2 text-xs text-[#14162D] dark:text-[#F0F2FF] cursor-pointer">
+            <input type="checkbox" checked={impForm.recurringYearly} onChange={(e) => setImpForm({ ...impForm, recurringYearly: e.target.checked })} className="accent-[#746DF0] dark:accent-[#9C96FB]" />
             <span>{isEn ? 'Repeats every year' : 'Berulang setiap tahun'}</span>
           </label>
+          <ReminderFields
+            value={impReminder}
+            onChange={setImpReminder}
+            lang={resolvedLanguage}
+            fallbackDate={impForm.date}
+            fallbackTime="09:00"
+          />
           <div className="flex justify-end gap-3 pt-2">
             <button type="button" onClick={() => setImpModal(false)} className="editorial-btn editorial-secondary min-h-[40px] px-4 py-2 text-sm font-semibold cursor-pointer">{isEn ? 'Cancel' : 'Batal'}</button>
             <button type="submit" className="editorial-btn editorial-primary min-h-[40px] px-5 py-2 text-sm font-semibold cursor-pointer">{isEn ? 'Save' : 'Simpan'}</button>

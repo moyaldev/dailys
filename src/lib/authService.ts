@@ -10,6 +10,7 @@ import {
 } from 'firebase/auth';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -18,9 +19,11 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, FIREBASE_PROJECT_ID, handleFirestoreError, OperationType } from './firebase';
+import { ALL_DOMAIN_COLLECTIONS } from './workspaceSync';
 import {
   AccessGrantDoc,
   LoginHistoryItem,
@@ -732,19 +735,77 @@ export async function resetRegistrationPasswordInPlace(
 }
 
 export async function deleteRegistrationPermanently(reg: RegistrationDoc): Promise<void> {
-  const batch = writeBatch(db);
-  batch.delete(doc(db, LICENSES_COL, reg.registrationId));
+  const adminUid = auth.currentUser?.uid || '';
+  const workspaceIds = new Set<string>();
+  const grantRefsToDelete = new Map<string, ReturnType<typeof doc>>();
 
+  if (reg.workspaceId) workspaceIds.add(reg.workspaceId);
   if (reg.claimedByUid) {
-    const grantRef = doc(db, GRANTS_COL, reg.claimedByUid);
-    const grantSnap = await getDoc(grantRef).catch(() => null);
-    if (grantSnap?.exists()) {
-      batch.delete(grantRef);
-    }
+    workspaceIds.add(reg.claimedByUid);
+    const directGrantRef = doc(db, GRANTS_COL, reg.claimedByUid);
+    grantRefsToDelete.set(directGrantRef.path, directGrantRef);
   }
 
+  // Locate any historical/revoked grants linked to this Registration ID
   try {
-    await batch.commit();
+    const grantSnap = await getDocs(
+      query(collection(db, GRANTS_COL), where('registrationId', '==', reg.registrationId), limit(100))
+    );
+    grantSnap.docs.forEach((d) => {
+      grantRefsToDelete.set(d.ref.path, d.ref);
+      const data = d.data() as Partial<AccessGrantDoc>;
+      if (data.workspaceId) workspaceIds.add(data.workspaceId);
+      if (data.ownerId) workspaceIds.add(data.ownerId);
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, GRANTS_COL);
+  }
+
+  // Delete all isolated workspace records & profile belonging to this Registration ID
+  for (const wsId of workspaceIds) {
+    if (!wsId || wsId === adminUid) continue;
+    for (const colName of ALL_DOMAIN_COLLECTIONS) {
+      while (true) {
+        let snap;
+        try {
+          snap = await getDocs(
+            query(
+              collection(db, 'lifesync_workspaces', wsId, colName),
+              where('ownerId', '==', wsId),
+              limit(400)
+            )
+          );
+        } catch (err) {
+          handleFirestoreError(err, OperationType.LIST, `lifesync_workspaces/${wsId}/${colName}`);
+        }
+        if (snap.empty) break;
+        const delBatch = writeBatch(db);
+        snap.docs.forEach((d) => delBatch.delete(d.ref));
+        try {
+          await delBatch.commit();
+        } catch (err) {
+          handleFirestoreError(err, OperationType.DELETE, `lifesync_workspaces/${wsId}/${colName}`);
+        }
+        if (snap.docs.length < 400) break;
+      }
+    }
+
+    try {
+      await deleteDoc(doc(db, 'lifesync_workspaces', wsId, 'profile', 'settings'));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `lifesync_workspaces/${wsId}/profile/settings`);
+    }
+
+    await deleteDoc(doc(db, 'lifesync_profiles', wsId)).catch(() => {});
+  }
+
+  // Delete grants and the Registration ID document itself
+  const finalBatch = writeBatch(db);
+  grantRefsToDelete.forEach((ref) => finalBatch.delete(ref));
+  finalBatch.delete(doc(db, LICENSES_COL, reg.registrationId));
+
+  try {
+    await finalBatch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `${LICENSES_COL}/${reg.registrationId}`);
   }

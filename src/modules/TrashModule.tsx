@@ -87,13 +87,13 @@ const TYPE_LABEL_EN: Record<TrashEntityType, string> = {
 };
 
 const MODULE_BADGE_CLASS: Record<string, string> = {
-  tasks: 'bg-[#DFECFE] text-[#1D4ED8] dark:bg-[#19283B] dark:text-[#78B5FC]',
-  calendar: 'bg-[#FDF1CB] text-[#92400E] dark:bg-[#2B2514] dark:text-[#FCD34D]',
-  habits: 'bg-[#DDF3E4] text-[#246348] dark:bg-[#182B22] dark:text-[#67C599]',
-  goals: 'bg-[#EDE9FE] text-[#5B21B6] dark:bg-[#231D36] dark:text-[#C4B5FD]',
-  notes: 'bg-[#FCE7F3] text-[#9D174D] dark:bg-[#331927] dark:text-[#F9A8D4]',
-  finance: 'bg-[#DDF3E4] text-[#246348] dark:bg-[#182B22] dark:text-[#67C599]',
-  dashboard: 'bg-[#EAEFEA] text-[#4B4F49] dark:bg-[#242823] dark:text-[#C7CDC4]',
+  tasks: 'bg-[#DFECFE] text-[#285B8E] dark:bg-[#192842] dark:text-[#87BAFA]',
+  calendar: 'bg-[#FFF4DF] text-[#7D4B16] dark:bg-[#2E2414] dark:text-[#F2C179]',
+  habits: 'bg-[#DFF8F2] text-[#0D9D8E] dark:bg-[#14302D] dark:text-[#6DE2D5]',
+  goals: 'bg-[#ECEAFF] text-[#5B52D6] dark:bg-[#22244A] dark:text-[#B4AFFD]',
+  notes: 'bg-[#FFE6EE] text-[#B83259] dark:bg-[#311A28] dark:text-[#F69AB6]',
+  finance: 'bg-[#DFF8F2] text-[#0D9D8E] dark:bg-[#14302D] dark:text-[#6DE2D5]',
+  dashboard: 'bg-[#F3F5FF] text-[#4B5174] dark:bg-[#1D223B] dark:text-[#BFC4E2]',
 };
 
 export const TrashModule: React.FC = () => {
@@ -250,21 +250,21 @@ export const TrashModule: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5 sm:space-y-7">
+    <div className="space-y-6 sm:space-y-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4">
         <div>
-          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#141413] dark:text-[#F3F5F2] tracking-tight">
+          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF] tracking-tight">
             {isEn ? 'Trash' : 'Sampah'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#72776F] dark:text-[#939A90] mt-0.5 sm:mt-1 tabular-nums">
+          <p className="text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] mt-0.5 sm:mt-1 tabular-nums">
             {allTrash.length === 0
               ? isEn
-                ? 'No items in Trash'
-                : 'Belum ada data di sampah'
+                ? 'Deleted items appear here.'
+                : 'Item yang dihapus akan muncul di sini.'
               : isEn
-              ? `${allTrash.length} saved items · can be restored or permanently deleted`
-              : `${allTrash.length} item tersimpan · dapat dipulihkan atau dihapus permanen`}
+              ? `${allTrash.length} items · restore or clear permanently`
+              : `${allTrash.length} item · bisa dipulihkan atau dihapus permanen`}
           </p>
         </div>
 
@@ -311,7 +311,7 @@ export const TrashModule: React.FC = () => {
           </div>
 
           <div className="relative w-full md:w-64">
-            <Search className="w-4 h-4 text-[#72776F] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#7C82A6] dark:text-[#858CB2] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
@@ -346,7 +346,7 @@ export const TrashModule: React.FC = () => {
           }}
         />
       ) : (
-        <div className="paper-card p-4 sm:p-6 divide-y divide-[#E4EAE2] dark:divide-[#292D28]">
+        <div className="paper-card p-4 sm:p-6 divide-y divide-[#DCE1F7] dark:divide-[#293052]">
           {filteredItems.map((item) => {
             const badgeCls =
               item.type === 'activity'
@@ -362,11 +362,11 @@ export const TrashModule: React.FC = () => {
                     <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeCls}`}>
                       {typeLabels[item.type] || item.module}
                     </span>
-                    <p className="text-xs sm:text-sm font-semibold text-[#141413] dark:text-[#F3F5F2] truncate">
+                    <p className="text-xs sm:text-sm font-semibold text-[#14162D] dark:text-[#F0F2FF] truncate">
                       {item.title}
                     </p>
                   </div>
-                  <p className="text-[11px] sm:text-xs text-[#72776F] dark:text-[#939A90] tabular-nums">
+                  <p className="text-[11px] sm:text-xs text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
                     {item.subtitle ? `${translateTrashSubtitle(item.subtitle, resolvedLanguage)} · ` : ''}
                     {isEn ? 'Deleted' : 'Dihapus'} {formatRelativeTimeID(item.deletedAt, resolvedLanguage)}
                   </p>
@@ -420,12 +420,12 @@ export const TrashModule: React.FC = () => {
           className="space-y-4"
         >
           {editError && (
-            <p className="text-xs text-[#9F1239] dark:text-[#FDA4AF] bg-[#FDE0DF] dark:bg-[#321B1C] border border-[#F8C5C3] dark:border-[#4F292B] px-3 py-2 rounded-xl">
+            <p className="text-xs text-[#B83259] dark:text-[#F69AB6] bg-[#FFE6EE] dark:bg-[#311A28] border border-[#FBCAD9] dark:border-[#532B43] px-3 py-2 rounded-xl">
               {editError}
             </p>
           )}
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
               {isEn ? 'New Name / Title' : 'Nama / Judul Baru'}
             </label>
             <input

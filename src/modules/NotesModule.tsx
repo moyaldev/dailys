@@ -14,9 +14,12 @@ import { useLifeSync } from '../context/LifeSyncContext';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
 import { DropdownSelect } from '../components/ui/DropdownSelect';
-import { BookmarkItem, NoteItem, ParaType, WellnessEntry } from '../types/lifesync';
+import { ReminderFields } from '../components/ui/ReminderFields';
+import { AttachmentListPreview, AttachmentManager } from '../components/ui/AttachmentManager';
+import { AttachmentItem, BookmarkItem, NoteItem, ParaType, ReminderConfig, WellnessEntry } from '../types/lifesync';
 import { createTrashItem, formatDate, generateId, getCurrentMonthISO, getTodayISO, isValidSafeUrl, partitionActivities, syncActivityTitles } from '../utils/storage';
 import { translateStoredCategory } from '../utils/activitySync';
+import { createDefaultReminder, normalizeReminderForSave } from '../utils/reminders';
 
 export const NotesModule: React.FC = () => {
   const { data, updateData, showToast, requestConfirm, quickCreate, setQuickCreate, resolvedLanguage } = useLifeSync();
@@ -114,13 +117,30 @@ export const NotesModule: React.FC = () => {
         },
       ];
 
-  const MOOD_OPTIONS: { val: 1 | 2 | 3 | 4 | 5; label: string; color: string }[] = [
-    { val: 1, label: isEn ? 'Poor' : 'Buruk', color: 'bg-[#A33E48] text-white border-[#A33E48]' },
-    { val: 2, label: isEn ? 'Low' : 'Kurang', color: 'bg-[#B27B2B] text-white border-[#B27B2B]' },
-    { val: 3, label: isEn ? 'Okay' : 'Biasa', color: 'bg-[#707872] text-white border-[#707872]' },
-    { val: 4, label: isEn ? 'Good' : 'Baik', color: 'bg-[#326094] text-white border-[#326094]' },
-    { val: 5, label: isEn ? 'Great' : 'Sangat Baik', color: 'bg-[#276749] text-white border-[#276749]' },
+  const MOOD_OPTIONS: { val: 1 | 2 | 3 | 4 | 5; label: string; color: string; tileGlow: string }[] = [
+    { val: 1, label: isEn ? 'Poor' : 'Buruk', color: 'bg-[#E24A72] text-white border-[#E24A72]', tileGlow: 'border-[#E24A72] bg-[#FFEBF1] dark:bg-[#311A28] ring-2 ring-[#E24A72]/25' },
+    { val: 2, label: isEn ? 'Low' : 'Kurang', color: 'bg-[#E08724] text-white border-[#E08724]', tileGlow: 'border-[#E08724] bg-[#FFF4DF] dark:bg-[#2E2414] ring-2 ring-[#E08724]/25' },
+    { val: 3, label: isEn ? 'Okay' : 'Biasa', color: 'bg-[#7C82A6] text-white border-[#7C82A6]', tileGlow: 'border-[#7C82A6] bg-[#F3F5FF] dark:bg-[#222845] ring-2 ring-[#7C82A6]/25' },
+    { val: 4, label: isEn ? 'Good' : 'Baik', color: 'bg-[#4FB4D6] text-white border-[#4FB4D6]', tileGlow: 'border-[#4FB4D6] bg-[#E8F8FD] dark:bg-[#172C3D] ring-2 ring-[#4FB4D6]/25' },
+    { val: 5, label: isEn ? 'Great' : 'Sangat Baik', color: 'bg-gradient-to-r from-[#746DF0] to-[#4FB4D6] text-white border-[#746DF0]', tileGlow: 'border-[#746DF0] bg-[#ECEAFF] dark:bg-[#22244A] ring-2 ring-[#746DF0]/25' },
   ];
+
+  const renderMoodFace = (val: 1 | 2 | 3 | 4 | 5) => {
+    const faceFill =
+      val === 1 ? '#FB7185' : val === 2 ? '#FBBF24' : val === 3 ? '#FCD34D' : val === 4 ? '#38BDF8' : '#818CF8';
+    return (
+      <svg viewBox="0 0 36 36" className="w-8 h-8 mx-auto" aria-hidden="true">
+        <circle cx="18" cy="18" r="16" fill={faceFill} />
+        <circle cx="12.5" cy="14.5" r="2" fill="#14162D" />
+        <circle cx="23.5" cy="14.5" r="2" fill="#14162D" />
+        {val === 1 && <path d="M12 24.5 Q18 19.5 24 24.5" fill="none" stroke="#14162D" strokeWidth="2.2" strokeLinecap="round" />}
+        {val === 2 && <path d="M12.5 23.5 Q18 20.5 23.5 23.5" fill="none" stroke="#14162D" strokeWidth="2.2" strokeLinecap="round" />}
+        {val === 3 && <line x1="12.5" y1="22.5" x2="23.5" y2="22.5" stroke="#14162D" strokeWidth="2.2" strokeLinecap="round" />}
+        {val === 4 && <path d="M12 21 Q18 26 24 21" fill="none" stroke="#14162D" strokeWidth="2.2" strokeLinecap="round" />}
+        {val === 5 && <path d="M11.5 20 Q18 27.5 24.5 20 Z" fill="#14162D" />}
+      </svg>
+    );
+  };
 
   const [tab, setTab] = useState<'notes' | 'mood' | 'bookmarks'>('notes');
   const [search, setSearch] = useState('');
@@ -140,6 +160,10 @@ export const NotesModule: React.FC = () => {
     date: today,
     favorite: false,
   });
+  const [noteReminder, setNoteReminder] = useState<ReminderConfig>(() =>
+    createDefaultReminder(today, '09:00', 'once', false)
+  );
+  const [noteAttachments, setNoteAttachments] = useState<AttachmentItem[]>([]);
   const [formError, setFormError] = useState('');
 
   const [moodDate, setMoodDate] = useState(today);
@@ -188,6 +212,8 @@ export const NotesModule: React.FC = () => {
       date: today,
       favorite: false,
     });
+    setNoteReminder(createDefaultReminder(today, '09:00', 'once', false));
+    setNoteAttachments([]);
     setFormError('');
     setModalOpen(true);
   };
@@ -215,6 +241,12 @@ export const NotesModule: React.FC = () => {
       date: note.date,
       favorite: note.favorite,
     });
+    setNoteReminder(
+      note.reminder
+        ? { ...note.reminder }
+        : createDefaultReminder(note.date || today, '09:00', 'once', false)
+    );
+    setNoteAttachments(note.attachments ? [...note.attachments] : []);
     setFormError('');
     setModalOpen(true);
   };
@@ -234,6 +266,7 @@ export const NotesModule: React.FC = () => {
       .map((s) => s.trim())
       .filter(Boolean);
     const now = new Date().toISOString();
+    const normalizedReminder = normalizeReminderForSave(noteReminder, form.date || today, '09:00');
 
     if (editingNote) {
       const nextTitle = form.title.trim();
@@ -252,6 +285,8 @@ export const NotesModule: React.FC = () => {
                   tags,
                   date: form.date,
                   favorite: form.favorite,
+                  attachments: noteAttachments,
+                  reminder: normalizedReminder,
                   updatedAt: now,
                 }
               : n
@@ -272,6 +307,8 @@ export const NotesModule: React.FC = () => {
         tags,
         favorite: form.favorite,
         date: form.date,
+        attachments: noteAttachments,
+        reminder: normalizedReminder,
         createdAt: now,
         updatedAt: now,
       };
@@ -504,13 +541,13 @@ export const NotesModule: React.FC = () => {
   const wordCount = form.content.trim() ? form.content.trim().split(/\s+/).length : 0;
 
   return (
-    <div className="space-y-5 sm:space-y-7">
+    <div className="space-y-6 sm:space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
         <div>
-          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#141413] dark:text-[#F3F5F2] tracking-tight">
+          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF] tracking-tight">
             {isEn ? 'Notes' : 'Catatan'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#72776F] dark:text-[#939A90] mt-0.5 sm:mt-1 tabular-nums">
+          <p className="text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] mt-0.5 sm:mt-1 tabular-nums">
             {data.notes.length} {isEn ? 'notes' : 'catatan'} · {data.wellness.length} {isEn ? 'reflections' : 'refleksi'} · {data.bookmarks.length} {isEn ? 'links' : 'tautan'}
           </p>
         </div>
@@ -541,7 +578,7 @@ export const NotesModule: React.FC = () => {
       {/* Filter & View Dropdowns */}
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="flex items-center gap-2">
-          <label htmlFor="notes-tab-select" className="text-xs font-semibold text-[#72776F] dark:text-[#939A90]">
+          <label htmlFor="notes-tab-select" className="text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2]">
             {isEn ? 'Section' : 'Bagian'}
           </label>
           <DropdownSelect
@@ -560,7 +597,7 @@ export const NotesModule: React.FC = () => {
 
         {tab === 'notes' && (
           <div className="flex items-center gap-2">
-            <label htmlFor="notes-group-select" className="text-xs font-semibold text-[#72776F] dark:text-[#939A90]">
+            <label htmlFor="notes-group-select" className="text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2]">
               {isEn ? 'Group' : 'Kelompok'}
             </label>
             <DropdownSelect
@@ -587,7 +624,7 @@ export const NotesModule: React.FC = () => {
 
           <div className="paper-card p-3.5 sm:p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#72776F] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#7C82A6] dark:text-[#858CB2] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
@@ -634,11 +671,11 @@ export const NotesModule: React.FC = () => {
               onAction={() => openCreate('catatan')}
             />
           ) : filtered.length === 0 ? (
-            <div className="paper-card p-10 text-center text-sm text-[#72776F] dark:text-[#939A90]">
+            <div className="paper-card p-10 text-center text-sm text-[#7C82A6] dark:text-[#858CB2]">
               {isEn ? 'No matching notes found.' : 'Tidak ada catatan yang cocok.'}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6 items-stretch">
               {filtered.map((note, idx) => {
                 const badgeTint =
                   note.paraType === 'projects'
@@ -647,7 +684,7 @@ export const NotesModule: React.FC = () => {
                     ? 'pastel-sage'
                     : note.paraType === 'resources'
                     ? 'pastel-sky'
-                    : 'bg-[#F6F9F5] dark:bg-[#212420]';
+                    : 'bg-[#F3F5FF] dark:bg-[#1D223B]';
                 return (
                   <article
                     key={note.id}
@@ -656,10 +693,10 @@ export const NotesModule: React.FC = () => {
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <span className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${badgeTint} text-[#141413] dark:text-[#F3F5F2]`}>
+                          <span className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${badgeTint} text-[#14162D] dark:text-[#F0F2FF]`}>
                             {note.type === 'jurnal' ? (isEn ? 'Journal' : 'Jurnal') : isEn ? 'Note' : 'Catatan'} · {SECTION_MAP[note.paraType || 'resources']} · {translateStoredCategory(note.category, resolvedLanguage)}
                           </span>
-                          <h3 className="font-display text-base font-bold text-[#141413] dark:text-[#F3F5F2] mt-2 line-clamp-1">
+                          <h3 className="font-display text-base font-bold text-[#14162D] dark:text-[#F0F2FF] mt-2 line-clamp-1">
                             {note.title}
                           </h3>
                         </div>
@@ -669,8 +706,8 @@ export const NotesModule: React.FC = () => {
                             onClick={() => toggleFavorite(note)}
                             className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
                               note.favorite
-                                ? 'text-amber-600 bg-[#FDF1CB] dark:bg-[#2B2514]'
-                                : 'text-[#72776F] hover:text-amber-600 hover:bg-[#F6F9F5] dark:hover:bg-[#212420]'
+                                ? 'text-[#E08724] bg-[#FFF4DF] dark:bg-[#2E2414]'
+                                : 'text-[#7C82A6] hover:text-[#E08724] hover:bg-[#F3F5FF] dark:hover:bg-[#1D223B]'
                             }`}
                             aria-label={isEn ? 'Favorite' : 'Favorit'}
                           >
@@ -695,14 +732,15 @@ export const NotesModule: React.FC = () => {
                         </div>
                       </div>
 
-                      <p className="text-sm text-[#4B4F49] dark:text-[#C7CDC4] mt-3 whitespace-pre-line line-clamp-5 leading-relaxed">
+                      <p className="text-sm text-[#4B5174] dark:text-[#BFC4E2] mt-3 whitespace-pre-line line-clamp-5 leading-relaxed">
                         {note.content}
                       </p>
+                      <AttachmentListPreview attachments={note.attachments} compact />
                     </div>
 
-                    <div className={`px-3.5 py-2.5 rounded-2xl text-xs space-y-1 ${idx === 0 && filterSection === 'semua' && !search ? 'obs-row' : 'paper-well text-[#72776F] dark:text-[#939A90]'}`}>
+                    <div className={`px-3.5 py-2.5 rounded-2xl text-xs space-y-1 ${idx === 0 && filterSection === 'semua' && !search ? 'obs-row' : 'paper-well text-[#7C82A6] dark:text-[#858CB2]'}`}>
                       {note.tags.length > 0 && (
-                        <p className={`font-semibold truncate ${idx === 0 && filterSection === 'semua' && !search ? 'text-white dark:text-[#141413]' : 'text-[#246348] dark:text-[#67C599]'}`}>
+                        <p className={`font-semibold truncate ${idx === 0 && filterSection === 'semua' && !search ? 'text-white dark:text-[#0E1124]' : 'text-[#746DF0] dark:text-[#9C96FB]'}`}>
                           {note.tags.map((t) => `#${t}`).join('  ')}
                         </p>
                       )}
@@ -724,11 +762,11 @@ export const NotesModule: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
           <form
             onSubmit={saveMoodCheckin}
-            className="lg:col-span-7 min-w-0 paper-card p-5 sm:p-7 space-y-4 sm:space-y-5 h-full"
+            className="lg:col-span-7 min-w-0 card-tasks-vibrant p-5 sm:p-7 space-y-4 sm:space-y-5 h-full"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-display text-sm sm:text-base font-bold text-[#141413] dark:text-[#F3F5F2]">
-                {isEn ? 'Mood & Reflection' : 'Suasana Hati'}
+              <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
+                {isEn ? 'How are you feeling today?' : 'Bagaimana perasaan Anda hari ini?'}
               </h3>
               <input
                 type="date"
@@ -740,34 +778,36 @@ export const NotesModule: React.FC = () => {
             </div>
 
             <div>
-              <label htmlFor="notes-mood-select" className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
-                {isEn ? 'How are you feeling?' : 'Bagaimana perasaan Anda?'}
-              </label>
-              <div className="flex items-center gap-2.5">
-                <DropdownSelect
-                  id="notes-mood-select"
-                  value={String(moodForm.mood)}
-                  onChange={(val) => setMoodForm({ ...moodForm, mood: Number(val) as 1 | 2 | 3 | 4 | 5 })}
-                  ariaLabel={isEn ? 'How are you feeling?' : 'Bagaimana perasaan Anda?'}
-                  className="flex-1 px-3.5 py-2.5 text-xs sm:text-sm font-semibold"
-                  options={MOOD_OPTIONS.map((m) => ({
-                    value: String(m.val),
-                    label: `${m.val} / 5 · ${m.label}`,
-                  }))}
-                />
-                {(() => {
-                  const selectedMood = MOOD_OPTIONS.find((m) => m.val === moodForm.mood);
-                  return selectedMood ? (
-                    <span className={`px-3 py-2 rounded-xl text-xs font-semibold shrink-0 ${selectedMood.color}`}>
-                      {selectedMood.label}
-                    </span>
-                  ) : null;
-                })()}
+              <p className="text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-2.5">
+                {isEn ? 'Select your mood' : 'Pilih suasana hati Anda'}
+              </p>
+              <div className="grid grid-cols-5 gap-2 sm:gap-2.5">
+                {MOOD_OPTIONS.map((m) => {
+                  const selected = moodForm.mood === m.val;
+                  return (
+                    <button
+                      key={m.val}
+                      type="button"
+                      onClick={() => setMoodForm({ ...moodForm, mood: m.val })}
+                      aria-pressed={selected}
+                      className={`interactive-tile rounded-2xl border p-2.5 sm:p-3 flex flex-col items-center gap-1.5 text-center cursor-pointer transition-all ${
+                        selected
+                          ? m.tileGlow
+                          : 'bg-white/80 dark:bg-[#1D223B]/80 border-[#DCE1F7] dark:border-[#293052] hover:border-[#746DF0]/50'
+                      }`}
+                    >
+                      {renderMoodFace(m.val)}
+                      <span className={`text-[11px] font-semibold truncate w-full ${selected ? 'text-[#14162D] dark:text-[#F0F2FF]' : 'text-[#7C82A6] dark:text-[#858CB2]'}`}>
+                        {m.label}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                 {isEn ? 'Gratitude List (1 item per line)' : 'Hal yang Disyukuri (1 poin per baris)'}
               </label>
               <textarea
@@ -780,7 +820,7 @@ export const NotesModule: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                 {isEn ? 'Short Reflection' : 'Refleksi Singkat'}
               </label>
               <textarea
@@ -814,9 +854,9 @@ export const NotesModule: React.FC = () => {
           </form>
 
           {/* Compact Kalender Suasana Hati Bulan Ini */}
-          <div className="lg:col-span-5 min-w-0 paper-card p-4 sm:p-6 space-y-4 h-full">
+          <div className="lg:col-span-5 min-w-0 card-notes-vibrant p-5 sm:p-6 space-y-4 h-full">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold text-[#141413] dark:text-[#F3F5F2]">
+              <h3 className="font-display text-sm font-bold text-[#14162D] dark:text-[#F0F2FF]">
                 {isEn ? `Mood Calendar (${currentMonth})` : `Kalender Suasana Hati (${currentMonth})`}
               </h3>
             </div>
@@ -832,27 +872,27 @@ export const NotesModule: React.FC = () => {
                     className={`interactive-tile h-7 sm:h-8 w-full rounded-xl text-[11px] font-mono font-semibold flex items-center justify-center cursor-pointer tabular-nums ${
                       mObj
                         ? mObj.color
-                        : 'bg-[#EFF2EF] dark:bg-[#1E2421] text-[#707872] dark:text-[#8B958F] hover:bg-[#E9F2EC] dark:hover:bg-[#1E2A25]'
-                    } ${moodDate === d.iso ? 'ring-2 ring-[#276749] dark:ring-[#67B892] ring-offset-1 dark:ring-offset-[#171B19]' : ''}`}
+                        : 'bg-[#F3F5FF] dark:bg-[#1D223B] text-[#7C82A6] dark:text-[#858CB2] hover:bg-[#ECEAFF] dark:hover:bg-[#22244A]'
+                    } ${moodDate === d.iso ? 'ring-2 ring-[#746DF0] dark:ring-[#9C96FB] ring-offset-1 dark:ring-offset-[#161A2E]' : ''}`}
                   >
                     {d.day}
                   </button>
                 );
               })}
             </div>
-            <div className="pt-3 border-t border-[#E4EAE2] dark:border-[#292D28]">
-              <p className="text-xs font-bold text-[#141413] dark:text-[#F3F5F2] mb-1">{isEn ? 'Recent History' : 'Riwayat Terbaru'}</p>
+            <div className="pt-3 border-t border-[#DCE1F7] dark:border-[#293052]">
+              <p className="text-xs font-bold text-[#14162D] dark:text-[#F0F2FF] mb-1">{isEn ? 'Recent History' : 'Riwayat Terbaru'}</p>
               {data.wellness.length === 0 ? (
-                <p className="text-xs text-[#72776F] dark:text-[#939A90] py-2">{isEn ? 'No mood entries yet.' : 'Belum ada catatan suasana hati.'}</p>
+                <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] py-2">{isEn ? 'No mood entries yet.' : 'Belum ada catatan suasana hati.'}</p>
               ) : (
-                <div className="divide-y divide-[#E4EAE2] dark:divide-[#292D28]">
+                <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052]">
                   {data.wellness.slice(0, 5).map((w) => (
                     <div key={w.id} className="py-2 text-xs flex items-center justify-between gap-2 interactive-row px-1.5 -mx-1.5 rounded-xl">
-                      <span className="text-[#72776F] dark:text-[#939A90] tabular-nums">
+                      <span className="text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
                         {formatDate(w.date, data.settings.dateFormat, resolvedLanguage)}
                       </span>
                       <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-[#141413] dark:text-[#F3F5F2]">
+                        <span className="font-semibold text-[#14162D] dark:text-[#F0F2FF]">
                           {MOOD_OPTIONS.find((m) => m.val === w.mood)?.label} ({w.mood}/5)
                         </span>
                         <button
@@ -901,10 +941,10 @@ export const NotesModule: React.FC = () => {
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-[11px] font-semibold text-[#2563EB] dark:text-[#78B5FC]">
+                      <p className="text-[11px] font-semibold text-[#746DF0] dark:text-[#9C96FB]">
                         {translateStoredCategory(bm.category, resolvedLanguage)}
                       </p>
-                      <h3 className="font-display text-sm font-bold text-[#141413] dark:text-[#F3F5F2] mt-0.5 truncate">
+                      <h3 className="font-display text-sm font-bold text-[#14162D] dark:text-[#F0F2FF] mt-0.5 truncate">
                         {bm.title}
                       </h3>
                     </div>
@@ -956,7 +996,7 @@ export const NotesModule: React.FC = () => {
                     </div>
                   </div>
                   {bm.description && (
-                    <p className="text-xs text-[#72776F] dark:text-[#939A90] mt-2 line-clamp-2">
+                    <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] mt-2 line-clamp-2">
                       {bm.description}
                     </p>
                   )}
@@ -965,9 +1005,9 @@ export const NotesModule: React.FC = () => {
                   href={bm.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="paper-well px-3.5 py-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#141413] dark:text-[#F3F5F2] hover:underline truncate"
+                  className="paper-well px-3.5 py-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#14162D] dark:text-[#F0F2FF] hover:underline truncate"
                 >
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0 text-[#246348] dark:text-[#67C599]" />
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0 text-[#4FB4D6] dark:text-[#74D2F5]" />
                   <span className="truncate">{bm.url}</span>
                 </a>
               </div>
@@ -991,7 +1031,7 @@ export const NotesModule: React.FC = () => {
           )}
           {!editingNote && (
             <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <label htmlFor="note-template-select" className="text-xs font-semibold text-[#72776F] dark:text-[#939A90] shrink-0">
+              <label htmlFor="note-template-select" className="text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2] shrink-0">
                 {isEn ? 'Quick template' : 'Contoh cepat'}
               </label>
               <DropdownSelect
@@ -1014,7 +1054,7 @@ export const NotesModule: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Title *' : 'Judul *'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Title *' : 'Judul *'}</label>
               <input
                 type="text"
                 value={form.title}
@@ -1025,7 +1065,7 @@ export const NotesModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Type' : 'Jenis'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Type' : 'Jenis'}</label>
               <DropdownSelect
                 value={form.type}
                 onChange={(val) => setForm({ ...form, type: val as NoteItem['type'] })}
@@ -1041,8 +1081,8 @@ export const NotesModule: React.FC = () => {
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4]">{isEn ? 'Content *' : 'Isi *'}</label>
-              <span className="text-[11px] text-[#72776F] tabular-nums">{wordCount} {isEn ? 'words' : 'kata'}</span>
+              <label className="text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2]">{isEn ? 'Content *' : 'Isi *'}</label>
+              <span className="text-[11px] text-[#7C82A6] dark:text-[#858CB2] tabular-nums">{wordCount} {isEn ? 'words' : 'kata'}</span>
             </div>
             <textarea
               rows={7}
@@ -1054,13 +1094,13 @@ export const NotesModule: React.FC = () => {
             />
           </div>
 
-          <details className="rounded-2xl border border-[#E4EAE2] dark:border-[#292D28] bg-[#F6F9F5]/60 dark:bg-[#212420]/60 p-3.5 space-y-3">
-            <summary className="text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] cursor-pointer select-none">
+          <details className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF]/70 dark:bg-[#1D223B]/70 p-3.5 space-y-3">
+            <summary className="text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer select-none">
               {isEn ? 'More options (group, category, tags)' : 'Opsi tambahan (kelompok, kategori, label)'}
             </summary>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
               <div>
-                <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Group' : 'Kelompok'}</label>
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Group' : 'Kelompok'}</label>
                 <DropdownSelect
                   value={form.paraType}
                   onChange={(val) => setForm({ ...form, paraType: val as ParaType })}
@@ -1073,7 +1113,7 @@ export const NotesModule: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Category' : 'Kategori'}</label>
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Category' : 'Kategori'}</label>
                 <input
                   type="text"
                   value={form.category}
@@ -1082,7 +1122,7 @@ export const NotesModule: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Date' : 'Tanggal'}</label>
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Date' : 'Tanggal'}</label>
                 <input
                   type="date"
                   value={form.date}
@@ -1093,7 +1133,7 @@ export const NotesModule: React.FC = () => {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
               <div>
-                <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                   {isEn ? 'Tags (comma separated)' : 'Label (pisahkan dengan koma)'}
                 </label>
                 <input
@@ -1104,17 +1144,27 @@ export const NotesModule: React.FC = () => {
                   className="editorial-input w-full px-3.5 py-2 text-sm"
                 />
               </div>
-              <label className="inline-flex items-center gap-2 text-sm text-[#4B4F49] dark:text-[#C7CDC4] sm:pt-4 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-sm text-[#4B5174] dark:text-[#BFC4E2] sm:pt-4 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={form.favorite}
                   onChange={(e) => setForm({ ...form, favorite: e.target.checked })}
-                  className="rounded accent-[#141413] dark:accent-[#F3F5F2]"
+                  className="rounded accent-[#746DF0] dark:accent-[#9C96FB]"
                 />
                 <span>{isEn ? 'Mark as favorite' : 'Tandai favorit'}</span>
               </label>
             </div>
           </details>
+
+          <AttachmentManager attachments={noteAttachments} onChange={setNoteAttachments} />
+
+          <ReminderFields
+            value={noteReminder}
+            onChange={setNoteReminder}
+            lang={resolvedLanguage}
+            fallbackDate={form.date || today}
+            fallbackTime="09:00"
+          />
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
             <button
@@ -1147,19 +1197,19 @@ export const NotesModule: React.FC = () => {
             </p>
           )}
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Title *' : 'Judul *'}</label>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Title *' : 'Judul *'}</label>
             <input type="text" value={bmForm.title} onChange={(e) => setBmForm({ ...bmForm, title: e.target.value })} placeholder={isEn ? 'Site or article name' : 'Nama situs atau artikel'} className="editorial-input w-full px-3.5 py-2.5 text-sm" required />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Link URL (https://...) *' : 'Alamat Tautan (https://...) *'}</label>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Link URL (https://...) *' : 'Alamat Tautan (https://...) *'}</label>
             <input type="url" value={bmForm.url} onChange={(e) => setBmForm({ ...bmForm, url: e.target.value })} placeholder="https://example.com" className="editorial-input w-full px-3.5 py-2.5 text-sm" required />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Category' : 'Kategori'}</label>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Category' : 'Kategori'}</label>
             <input type="text" value={bmForm.category} onChange={(e) => setBmForm({ ...bmForm, category: e.target.value })} className="editorial-input w-full px-3.5 py-2.5 text-sm" />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Description (Optional)' : 'Keterangan (Opsional)'}</label>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Description (Optional)' : 'Keterangan (Opsional)'}</label>
             <input type="text" value={bmForm.description} onChange={(e) => setBmForm({ ...bmForm, description: e.target.value })} className="editorial-input w-full px-3.5 py-2.5 text-sm" />
           </div>
           <div className="flex justify-end gap-2.5 pt-2">

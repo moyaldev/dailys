@@ -19,12 +19,20 @@ import {
   restoreTrashItemIntoData,
 } from '../utils/storage';
 import { useAuth } from './AuthContext';
+import { syncMyPublicProfile } from '../lib/friendsService';
 import {
   clearWorkspaceData,
+  hasRecordDeletionsBetween,
   loadOrBootstrapWorkspace,
   replaceWorkspaceData,
   syncWorkspaceDiff,
 } from '../lib/workspaceSync';
+import {
+  evaluateScheduledReminderDue,
+  formatReminderSummary,
+  getLeadTimeLabel,
+  isReminderTimeDue,
+} from '../utils/reminders';
 import {
   AppLanguage,
   getLocalizedAppTitle,
@@ -40,6 +48,8 @@ import {
   registerNotificationServiceWorker,
   sendFocusCompleteDeviceNotification,
   sendUnifiedDeviceNotification,
+  startTimerAlarmLoop,
+  stopTimerAlarmLoop,
   unlockAlarmAudio,
   updateLiveTimerDeviceNotification,
 } from '../utils/deviceNotifications';
@@ -119,6 +129,8 @@ interface LifeSyncContextValue {
   resolvedTheme: 'light' | 'dark';
   resolvedLanguage: AppLanguage;
   focusTimer: FocusTimerState;
+  timerAlarmRinging: boolean;
+  stopTimerAlarm: () => void;
   startFocusTimer: (opts?: {
     taskId?: string;
     label?: string;
@@ -156,7 +168,7 @@ function saveWorkspaceCache(workspaceId: string, data: LifeSyncData): void {
 }
 
 export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { workspaceId, isAdmin } = useAuth();
+  const { user, accessGrant, workspaceId, isAdmin } = useAuth();
   const [data, setData] = useState<LifeSyncData>(() => createEmptyData());
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [syncingCloud, setSyncingCloud] = useState(false);
@@ -168,8 +180,12 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [weeklyReviewOpen, setWeeklyReviewOpen] = useState(false);
 
   const lastSyncedDataRef = useRef<LifeSyncData>(createEmptyData());
+  const latestDesiredDataRef = useRef<LifeSyncData>(createEmptyData());
+  const syncChainRef = useRef<Promise<void>>(Promise.resolve());
   const syncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const workspaceReadyRef = useRef(false);
+  const activeWorkspaceIdRef = useRef<string | null>(workspaceId);
+  activeWorkspaceIdRef.current = workspaceId;
   const lastNotifiedTrashIdRef = useRef<string | null>(null);
   const dispatchedDedupeKeysRef = useRef<Set<string>>(new Set());
   const dataRef = useRef<LifeSyncData>(data);
@@ -185,6 +201,7 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }));
   const focusTimerRef = useRef<FocusTimerState>(focusTimer);
   focusTimerRef.current = focusTimer;
+  const [timerAlarmRinging, setTimerAlarmRinging] = useState(false);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -203,8 +220,16 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     []
   );
 
+  const stopTimerAlarm = useCallback(() => {
+    stopTimerAlarmLoop();
+    setTimerAlarmRinging(false);
+  }, []);
+
   useEffect(() => {
     void registerNotificationServiceWorker();
+    return () => {
+      stopTimerAlarmLoop();
+    };
   }, []);
 
   // Load workspace data from Firestore when authenticated user changes
@@ -212,8 +237,10 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (!workspaceId) {
       workspaceReadyRef.current = false;
       setWorkspaceLoading(false);
-      setData(createEmptyData());
-      lastSyncedDataRef.current = createEmptyData();
+      const empty = createEmptyData();
+      setData(empty);
+      lastSyncedDataRef.current = empty;
+      latestDesiredDataRef.current = empty;
       setActiveModule('dashboard');
       return;
     }
@@ -224,11 +251,13 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     const cached = loadWorkspaceCache(workspaceId);
     setData(cached);
+    latestDesiredDataRef.current = cached;
 
     loadOrBootstrapWorkspace(workspaceId, { allowLocalMigration: isAdmin })
       .then((cloudData) => {
         if (cancelled) return;
         lastSyncedDataRef.current = cloudData;
+        latestDesiredDataRef.current = cloudData;
         setData(cloudData);
         saveWorkspaceCache(workspaceId, cloudData);
         workspaceReadyRef.current = true;
@@ -249,9 +278,36 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       cancelled = true;
       if (syncTimeoutRef.current) {
         clearTimeout(syncTimeoutRef.current);
+        syncTimeoutRef.current = null;
       }
     };
   }, [workspaceId, isAdmin, showToast]);
+
+  // Keep public friend-directory profile in sync whenever user/settings load or change
+  useEffect(() => {
+    if (!user?.uid || workspaceLoading || !workspaceReadyRef.current) return;
+    const regId = accessGrant?.registrationId || (isAdmin ? 'ADMIN' : 'USER');
+    const timer = setTimeout(() => {
+      void syncMyPublicProfile({
+        uid: user.uid,
+        registrationId: regId,
+        displayName: data.settings.userName || regId,
+        avatarType: data.settings.avatarType,
+        avatarPreset: data.settings.avatarPreset,
+        avatarPhoto: data.settings.avatarPhoto,
+      }).catch(() => {});
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [
+    user?.uid,
+    accessGrant?.registrationId,
+    isAdmin,
+    workspaceLoading,
+    data.settings.userName,
+    data.settings.avatarType,
+    data.settings.avatarPreset,
+    data.settings.avatarPhoto,
+  ]);
 
   // Guard admin-only module
   useEffect(() => {
@@ -308,19 +364,25 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     saveTimerSoundPreference(timerSoundEnabled);
   }, [timerSoundEnabled]);
 
-  const scheduleCloudDiffSync = useCallback(
-    (nextData: LifeSyncData) => {
-      if (!workspaceId || !workspaceReadyRef.current) return;
-      saveWorkspaceCache(workspaceId, nextData);
-      if (syncTimeoutRef.current) {
-        clearTimeout(syncTimeoutRef.current);
-      }
-      syncTimeoutRef.current = setTimeout(async () => {
+  const flushCloudDiffSync = useCallback(() => {
+    const targetWsId = activeWorkspaceIdRef.current;
+    if (!targetWsId || !workspaceReadyRef.current) return;
+    if (syncTimeoutRef.current) {
+      clearTimeout(syncTimeoutRef.current);
+      syncTimeoutRef.current = null;
+    }
+
+    syncChainRef.current = syncChainRef.current
+      .catch(() => undefined)
+      .then(async () => {
+        if (!workspaceReadyRef.current || activeWorkspaceIdRef.current !== targetWsId) return;
         const prevSnapshot = lastSyncedDataRef.current;
+        const targetSnapshot = latestDesiredDataRef.current;
+        if (prevSnapshot === targetSnapshot) return;
         setSyncingCloud(true);
         try {
-          await syncWorkspaceDiff(workspaceId, prevSnapshot, nextData);
-          lastSyncedDataRef.current = nextData;
+          await syncWorkspaceDiff(targetWsId, prevSnapshot, targetSnapshot);
+          lastSyncedDataRef.current = targetSnapshot;
         } catch {
           showToast(
             resolvedLanguageRef.current === 'en'
@@ -331,10 +393,52 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         } finally {
           setSyncingCloud(false);
         }
-      }, 450);
+      });
+  }, [showToast]);
+
+  const scheduleCloudDiffSync = useCallback(
+    (nextData: LifeSyncData) => {
+      if (!workspaceId || !workspaceReadyRef.current) return;
+      latestDesiredDataRef.current = nextData;
+      saveWorkspaceCache(workspaceId, nextData);
+      if (syncTimeoutRef.current) {
+        clearTimeout(syncTimeoutRef.current);
+        syncTimeoutRef.current = null;
+      }
+
+      const hasDeletion = hasRecordDeletionsBetween(lastSyncedDataRef.current, nextData);
+      if (hasDeletion) {
+        syncTimeoutRef.current = setTimeout(() => {
+          flushCloudDiffSync();
+        }, 0);
+        return;
+      }
+
+      syncTimeoutRef.current = setTimeout(() => {
+        flushCloudDiffSync();
+      }, 250);
     },
-    [workspaceId, showToast]
+    [workspaceId, flushCloudDiffSync]
   );
+
+  useEffect(() => {
+    const handleFlushOnLeave = () => {
+      if (syncTimeoutRef.current) {
+        flushCloudDiffSync();
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden' && syncTimeoutRef.current) {
+        flushCloudDiffSync();
+      }
+    };
+    window.addEventListener('pagehide', handleFlushOnLeave);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('pagehide', handleFlushOnLeave);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [flushCloudDiffSync]);
 
   const updateData = useCallback(
     (
@@ -524,11 +628,12 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return sent;
   }, [updateData]);
 
-  // Integrated multi-module reminder scanner (Calendar, Birthday, Important Dates, Tasks, Habits, Finance, Goals)
+  // Integrated multi-module reminder scanner (Custom lead-time/scheduled items + Universal daily/interval schedule)
   const scanIntegratedReminders = useCallback(() => {
     if (!workspaceReadyRef.current || !workspaceId) return;
     const curr = dataRef.current;
     const isEnLang = resolvedLanguageRef.current === 'en';
+    const lang = resolvedLanguageRef.current;
     const today = getTodayISO();
     const now = new Date();
     const nowMins = now.getHours() * 60 + now.getMinutes();
@@ -544,82 +649,80 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       candidates.push(c);
     };
 
-    // 1. Birthday from Settings
-    const bdayInfo = getBirthdayOccurrenceInfo(curr.settings.birthday, today);
-    if (bdayInfo?.isToday) {
-      const namePart = curr.settings.userName?.trim();
-      queueCandidate({
-        dedupeKey: `birthday:${today}:${curr.settings.birthday}`,
-        module: 'calendar',
-        category: 'birthday',
-        title: isEnLang
-          ? `Happy Birthday${namePart ? `, ${namePart}` : ''}!`
-          : `Selamat Ulang Tahun${namePart ? `, ${namePart}` : ''}!`,
-        body: bdayInfo.turningAge
-          ? isEnLang
-            ? `Wishing you a joyful year ahead turning ${bdayInfo.turningAge}.`
-            : `Selamat merayakan usia ke-${bdayInfo.turningAge} dengan penuh semangat!`
-          : isEnLang
-          ? 'Your birthday from Settings is highlighted on your Calendar today.'
-          : 'Hari ulang tahunmu dari Pengaturan terdeteksi di Kalender hari ini.',
-        tag: `lifesync-birthday-${today}`,
-      });
-    } else if (bdayInfo && bdayInfo.daysUntil === 1) {
-      queueCandidate({
-        dedupeKey: `birthday-eve:${today}:${curr.settings.birthday}`,
-        module: 'calendar',
-        category: 'birthday',
-        title: isEnLang ? 'Birthday Tomorrow!' : 'Ulang Tahun Besok!',
-        body: bdayInfo.turningAge
-          ? isEnLang
-            ? `Tomorrow you turn ${bdayInfo.turningAge}. Check your Calendar schedule.`
-            : `Besok usia ke-${bdayInfo.turningAge}. Siapkan rencanamu di Kalender.`
-          : isEnLang
-          ? 'Your birthday is tomorrow. Check your Calendar schedule.'
-          : 'Besok adalah hari ulang tahunmu. Cek agenda di Kalender.',
-        tag: `lifesync-birthday-eve-${today}`,
-      });
+    // Universal Notification Schedule evaluation
+    const univEnabled = curr.settings.universalReminderEnabled !== false;
+    const univInterval = Math.max(
+      1,
+      Math.min(30, Math.round(Number(curr.settings.universalReminderIntervalDays || 1)))
+    );
+    const univTime =
+      curr.settings.universalReminderTime && /^\d{2}:\d{2}$/.test(curr.settings.universalReminderTime)
+        ? curr.settings.universalReminderTime
+        : '09:00';
+    const univAnchor = curr.settings.universalReminderAnchorDate || today;
+    let univDayMatches = true;
+    if (univInterval > 1 && /^\d{4}-\d{2}-\d{2}$/.test(univAnchor)) {
+      const [ay, am, ad] = univAnchor.split('-').map(Number);
+      const [ty, tm, td] = today.split('-').map(Number);
+      const diffDays = Math.round(
+        (new Date(ty, tm - 1, td).getTime() - new Date(ay, am - 1, ad).getTime()) / 86_400_000
+      );
+      univDayMatches = diffDays >= 0 && diffDays % univInterval === 0;
     }
+    const isUniversalDue =
+      univEnabled && univDayMatches && isReminderTimeDue(univTime, nowMins, 720);
+    const univScope = `${today}:${univInterval}:${univTime}`;
 
-    // 2. Important Dates (Personal)
-    curr.personal.importantDates.forEach((d) => {
-      const matchesToday = d.recurringYearly
-        ? d.date.slice(5) === today.slice(5)
-        : d.date === today;
-      if (matchesToday) {
-        queueCandidate({
-          dedupeKey: `impdate:${today}:${d.id}`,
-          module: 'calendar',
-          category: 'calendar',
-          title: isEnLang ? `Important Date: ${d.title}` : `Tanggal Penting: ${d.title}`,
-          body: d.note?.trim() || (isEnLang ? 'Scheduled for today on your Calendar.' : 'Terjadwal hari ini di Kalender Anda.'),
-          tag: `lifesync-impdate-${d.id}`,
+    // 1. Calendar Events — Custom-configured events run independently (never follow universal schedule)
+    curr.events.forEach((ev) => {
+      if (ev.reminder?.enabled) {
+        const res = evaluateScheduledReminderDue({
+          rem: ev.reminder,
+          itemDateISO: ev.date,
+          itemTimeHHMM: ev.startTime || '09:00',
+          todayISO: today,
+          nowMins,
         });
-      }
-    });
-
-    // 3. Calendar Events today & upcoming within 15 mins
-    curr.events
-      .filter((ev) => ev.date === today)
-      .forEach((ev) => {
-        if (ev.startTime && /^\d{2}:\d{2}$/.test(ev.startTime)) {
-          const [eh, em] = ev.startTime.split(':').map(Number);
-          const evMins = eh * 60 + em;
-          if (evMins >= nowMins && evMins <= nowMins + 15) {
-            queueCandidate({
-              dedupeKey: `event-time:${today}:${ev.id}:${ev.startTime}`,
-              module: 'calendar',
-              category: 'calendar',
-              title: isEnLang ? `Starting Soon: ${ev.title}` : `Segera Dimulai: ${ev.title}`,
-              body: `${ev.startTime}${ev.endTime ? ` – ${ev.endTime}` : ''}${ev.category ? ` · ${ev.category}` : ''}`,
-              tag: `lifesync-event-time-${ev.id}`,
-              requireInteraction: true,
-            });
-            return;
-          }
+        if (res.due) {
+          const lead = ev.reminder.leadTime || 'at_time';
+          const leadPrefix =
+            lead !== 'at_time' && lead !== 'custom' ? `${getLeadTimeLabel(lead, lang)}: ` : '';
+          queueCandidate({
+            dedupeKey: `sched:event:${ev.id}:${res.triggerDateISO}:${res.triggerTimeHHMM}`,
+            module: 'calendar',
+            category: 'calendar',
+            title: isEnLang
+              ? `${leadPrefix}${ev.title}`
+              : `${leadPrefix}${ev.title}`,
+            body: `${res.occurrenceDateISO}${ev.startTime ? ` · ${ev.startTime}` : ''}${ev.category ? ` · ${ev.category}` : ''}`,
+            tag: `lifesync-event-sched-${ev.id}`,
+            requireInteraction: true,
+          });
         }
+        return;
+      }
+
+      // Events without custom calendar schedule still alert 15m before start time OR via universal schedule
+      if (ev.date === today && ev.startTime && /^\d{2}:\d{2}$/.test(ev.startTime)) {
+        const [eh, em] = ev.startTime.split(':').map(Number);
+        const evMins = eh * 60 + em;
+        if (evMins >= nowMins && evMins <= nowMins + 15) {
+          queueCandidate({
+            dedupeKey: `event-time:${today}:${ev.id}:${ev.startTime}`,
+            module: 'calendar',
+            category: 'calendar',
+            title: isEnLang ? `Starting Soon: ${ev.title}` : `Segera Dimulai: ${ev.title}`,
+            body: `${ev.startTime}${ev.endTime ? ` – ${ev.endTime}` : ''}${ev.category ? ` · ${ev.category}` : ''}`,
+            tag: `lifesync-event-time-${ev.id}`,
+            requireInteraction: true,
+          });
+          return;
+        }
+      }
+
+      if (isUniversalDue && ev.date === today) {
         queueCandidate({
-          dedupeKey: `event-day:${today}:${ev.id}`,
+          dedupeKey: `univ:event:${ev.id}:${univScope}`,
           module: 'calendar',
           category: 'calendar',
           title: isEnLang ? `Calendar Today: ${ev.title}` : `Agenda Hari Ini: ${ev.title}`,
@@ -630,13 +733,75 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             : 'Agenda kalender sepanjang hari',
           tag: `lifesync-event-day-${ev.id}`,
         });
-      });
+      }
+    });
 
-    // 4. Tasks: exact deadlineTime within 15m + daily summary
+    // 2. Important Dates (Personal) — Custom-configured dates ignore universal schedule
+    curr.personal.importantDates.forEach((d) => {
+      if (d.reminder?.enabled) {
+        const res = evaluateScheduledReminderDue({
+          rem: d.reminder,
+          itemDateISO: d.date,
+          itemTimeHHMM: '09:00',
+          todayISO: today,
+          nowMins,
+        });
+        if (res.due) {
+          const lead = d.reminder.leadTime || 'at_time';
+          const leadPrefix =
+            lead !== 'at_time' && lead !== 'custom' ? `${getLeadTimeLabel(lead, lang)} · ` : '';
+          queueCandidate({
+            dedupeKey: `sched:impdate:${d.id}:${res.triggerDateISO}:${res.triggerTimeHHMM}`,
+            module: 'calendar',
+            category: 'calendar',
+            title: isEnLang ? `Important Date: ${d.title}` : `Tanggal Penting: ${d.title}`,
+            body: `${leadPrefix}${res.occurrenceDateISO}${d.note?.trim() ? ` · ${d.note.trim()}` : ''}`,
+            tag: `lifesync-impdate-${d.id}`,
+            requireInteraction: true,
+          });
+        }
+        return;
+      }
+
+      if (!isUniversalDue) return;
+      const matchesToday = d.recurringYearly
+        ? d.date.slice(5) === today.slice(5)
+        : d.date === today;
+      if (matchesToday) {
+        queueCandidate({
+          dedupeKey: `univ:impdate:${d.id}:${univScope}`,
+          module: 'calendar',
+          category: 'calendar',
+          title: isEnLang ? `Important Date: ${d.title}` : `Tanggal Penting: ${d.title}`,
+          body: d.note?.trim() || (isEnLang ? 'Scheduled for today on your Calendar.' : 'Terjadwal hari ini di Kalender Anda.'),
+          tag: `lifesync-impdate-${d.id}`,
+        });
+      }
+    });
+
+    // 3. Tasks — custom schedule + deadlineTime + universal summary
     const pendingTasks = curr.tasks.filter((t) => t.status !== 'selesai');
-    pendingTasks
-      .filter((t) => t.deadlineDate === today && t.deadlineTime && /^\d{2}:\d{2}$/.test(t.deadlineTime))
-      .forEach((t) => {
+    pendingTasks.forEach((t) => {
+      if (t.reminder?.enabled) {
+        const res = evaluateScheduledReminderDue({
+          rem: t.reminder,
+          itemDateISO: t.deadlineDate || today,
+          itemTimeHHMM: t.deadlineTime || '09:00',
+          todayISO: today,
+          nowMins,
+        });
+        if (res.due) {
+          queueCandidate({
+            dedupeKey: `sched:task:${t.id}:${res.triggerDateISO}:${res.triggerTimeHHMM}`,
+            module: 'tasks',
+            category: 'task',
+            title: isEnLang ? `Task Reminder: ${t.title}` : `Pengingat Tugas: ${t.title}`,
+            body: formatReminderSummary(t.reminder, lang),
+            tag: `lifesync-task-sched-${t.id}`,
+            requireInteraction: true,
+          });
+        }
+      } else if (t.deadlineDate === today && t.deadlineTime && /^\d{2}:\d{2}$/.test(t.deadlineTime)) {
         const [th, tm] = t.deadlineTime.split(':').map(Number);
         const tMins = th * 60 + tm;
         if (tMins >= nowMins && tMins <= nowMins + 15) {
@@ -650,83 +815,337 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             requireInteraction: true,
           });
         }
+      }
+    });
+
+    // 4. Habits — custom schedule runs independently
+    curr.habits
+      .filter((h) => h.reminder?.enabled && !h.completedDates.includes(today))
+      .forEach((h) => {
+        if (!h.reminder) return;
+        const anchor = h.reminder.date || h.createdAt?.slice(0, 10) || today;
+        const res = evaluateScheduledReminderDue({
+          rem: h.reminder,
+          itemDateISO: anchor,
+          itemTimeHHMM: h.reminder.time || '08:00',
+          todayISO: today,
+          nowMins,
+        });
+        if (res.due) {
+          queueCandidate({
+            dedupeKey: `sched:habit:${h.id}:${res.triggerDateISO}:${res.triggerTimeHHMM}`,
+            module: 'habits',
+            category: 'habit',
+            title: isEnLang ? `Habit Time: ${h.name}` : `Waktunya Kebiasaan: ${h.name}`,
+            body: `${formatReminderSummary(h.reminder, lang)}${h.cue ? ` · ${h.cue}` : ''}`,
+            tag: `lifesync-habit-sched-${h.id}`,
+            requireInteraction: true,
+          });
+        }
       });
 
-    const dueTodayTasks = pendingTasks.filter((t) => t.deadlineDate === today).length;
-    const overdueTasks = pendingTasks.filter((t) => t.deadlineDate && t.deadlineDate < today).length;
-    if (dueTodayTasks + overdueTasks > 0) {
-      queueCandidate({
-        dedupeKey: `tasks-due:${today}`,
-        module: 'tasks',
-        category: 'task',
-        title: isEnLang ? 'Task Reminder' : 'Pengingat Tugas',
-        body: isEnLang
-          ? `${dueTodayTasks} due today, ${overdueTasks} overdue.`
-          : `${dueTodayTasks} tugas hari ini, ${overdueTasks} terlewat.`,
-        tag: `lifesync-tasks-due-${today}`,
+    // 5. Notes & Journals — custom schedule runs independently
+    curr.notes
+      .filter((n) => n.reminder?.enabled)
+      .forEach((n) => {
+        if (!n.reminder) return;
+        const res = evaluateScheduledReminderDue({
+          rem: n.reminder,
+          itemDateISO: n.date || today,
+          itemTimeHHMM: n.reminder.time || '09:00',
+          todayISO: today,
+          nowMins,
+        });
+        if (res.due) {
+          queueCandidate({
+            dedupeKey: `sched:note:${n.id}:${res.triggerDateISO}:${res.triggerTimeHHMM}`,
+            module: 'notes',
+            category: 'note',
+            title: isEnLang ? `Note Reminder: ${n.title}` : `Pengingat Catatan: ${n.title}`,
+            body: formatReminderSummary(n.reminder, lang),
+            tag: `lifesync-note-sched-${n.id}`,
+            requireInteraction: true,
+          });
+        }
       });
-    }
 
-    // 5. Habits due today
-    const pendingHabits = curr.habits.filter(
-      (h) => isHabitDueOnDate(h, today) && !h.completedDates.includes(today)
-    );
-    if (pendingHabits.length > 0) {
-      queueCandidate({
-        dedupeKey: `habits-due:${today}`,
-        module: 'habits',
-        category: 'habit',
-        title: isEnLang ? 'Daily Habits Waiting' : 'Kebiasaan Hari Ini Menunggu',
-        body: isEnLang
-          ? `${pendingHabits.length} habits scheduled today to keep your streak.`
-          : `${pendingHabits.length} kebiasaan dijadwalkan hari ini untuk menjaga streak.`,
-        tag: `lifesync-habits-due-${today}`,
-      });
-    }
-
-    // 6. Finance subscriptions (0-2 days) & unpaid debts due today/overdue
+    // 6. Finance subscriptions & unpaid debts — custom schedule runs independently
     const soonDate = addDaysISO(today, 2);
     curr.finance.subscriptions
-      .filter((s) => s.status === 'aktif' && s.nextDate && s.nextDate >= today && s.nextDate <= soonDate)
+      .filter((s) => s.status === 'aktif')
       .forEach((s) => {
-        queueCandidate({
-          dedupeKey: `sub-due:${s.id}:${s.nextDate}`,
-          module: 'finance',
-          category: 'finance',
-          title: isEnLang ? `Subscription Due: ${s.name}` : `Tagihan Langganan: ${s.name}`,
-          body: `${formatCurrency(s.amount)} · ${s.nextDate === today ? (isEnLang ? 'Due today' : 'Jatuh tempo hari ini') : s.nextDate}`,
-          tag: `lifesync-sub-${s.id}`,
-        });
+        if (s.reminder?.enabled) {
+          const res = evaluateScheduledReminderDue({
+            rem: s.reminder,
+            itemDateISO: s.nextDate || today,
+            itemTimeHHMM: s.reminder.time || '09:00',
+            todayISO: today,
+            nowMins,
+          });
+          if (res.due) {
+            queueCandidate({
+              dedupeKey: `sched:sub:${s.id}:${res.triggerDateISO}:${res.triggerTimeHHMM}`,
+              module: 'finance',
+              category: 'finance',
+              title: isEnLang ? `Bill Reminder: ${s.name}` : `Pengingat Tagihan: ${s.name}`,
+              body: `${formatCurrency(s.amount)} · ${formatReminderSummary(s.reminder, lang)}`,
+              tag: `lifesync-sub-sched-${s.id}`,
+              requireInteraction: true,
+            });
+          }
+          return;
+        }
+        if (isUniversalDue && s.nextDate && s.nextDate >= today && s.nextDate <= soonDate) {
+          queueCandidate({
+            dedupeKey: `univ:sub-due:${s.id}:${s.nextDate}:${univScope}`,
+            module: 'finance',
+            category: 'finance',
+            title: isEnLang ? `Subscription Due: ${s.name}` : `Tagihan Langganan: ${s.name}`,
+            body: `${formatCurrency(s.amount)} · ${s.nextDate === today ? (isEnLang ? 'Due today' : 'Jatuh tempo hari ini') : s.nextDate}`,
+            tag: `lifesync-sub-${s.id}`,
+          });
+        }
       });
 
     curr.finance.debts
-      .filter((d) => !d.isPaid && d.dueDate && d.dueDate <= today)
+      .filter((d) => !d.isPaid)
       .forEach((d) => {
-        queueCandidate({
-          dedupeKey: `debt-due:${d.id}:${today}`,
-          module: 'finance',
-          category: 'finance',
-          title: isEnLang
-            ? `${d.type === 'utang' ? 'Debt Due' : 'Receivable Due'}: ${d.person}`
-            : `${d.type === 'utang' ? 'Utang Jatuh Tempo' : 'Piutang Jatuh Tempo'}: ${d.person}`,
-          body: `${formatCurrency(d.amount)} · ${d.dueDate}`,
-          tag: `lifesync-debt-${d.id}`,
-        });
+        if (d.reminder?.enabled) {
+          const res = evaluateScheduledReminderDue({
+            rem: d.reminder,
+            itemDateISO: d.dueDate || today,
+            itemTimeHHMM: d.reminder.time || '09:00',
+            todayISO: today,
+            nowMins,
+          });
+          if (res.due) {
+            queueCandidate({
+              dedupeKey: `sched:debt:${d.id}:${res.triggerDateISO}:${res.triggerTimeHHMM}`,
+              module: 'finance',
+              category: 'finance',
+              title: isEnLang
+                ? `${d.type === 'utang' ? 'Debt Reminder' : 'Receivable Reminder'}: ${d.person}`
+                : `${d.type === 'utang' ? 'Pengingat Utang' : 'Pengingat Piutang'}: ${d.person}`,
+              body: `${formatCurrency(d.amount)} · ${formatReminderSummary(d.reminder, lang)}`,
+              tag: `lifesync-debt-sched-${d.id}`,
+              requireInteraction: true,
+            });
+          }
+          return;
+        }
+        if (isUniversalDue && d.dueDate && d.dueDate <= today) {
+          queueCandidate({
+            dedupeKey: `univ:debt-due:${d.id}:${univScope}`,
+            module: 'finance',
+            category: 'finance',
+            title: isEnLang
+              ? `${d.type === 'utang' ? 'Debt Due' : 'Receivable Due'}: ${d.person}`
+              : `${d.type === 'utang' ? 'Utang Jatuh Tempo' : 'Piutang Jatuh Tempo'}: ${d.person}`,
+            body: `${formatCurrency(d.amount)} · ${d.dueDate}`,
+            tag: `lifesync-debt-${d.id}`,
+          });
+        }
       });
 
-    // 7. Active Goals target date today
+    // 7. Active Goals — custom schedule runs independently
     curr.goals
-      .filter((g) => g.status === 'aktif' && g.targetDate === today)
+      .filter((g) => g.status === 'aktif')
       .forEach((g) => {
+        if (g.reminder?.enabled) {
+          const res = evaluateScheduledReminderDue({
+            rem: g.reminder,
+            itemDateISO: g.targetDate || g.createdAt?.slice(0, 10) || today,
+            itemTimeHHMM: g.reminder.time || '09:00',
+            todayISO: today,
+            nowMins,
+          });
+          if (res.due) {
+            queueCandidate({
+              dedupeKey: `sched:goal:${g.id}:${res.triggerDateISO}:${res.triggerTimeHHMM}`,
+              module: 'goals',
+              category: 'goal',
+              title: isEnLang ? `Goal Reminder: ${g.title}` : `Pengingat Tujuan: ${g.title}`,
+              body: `${g.progress}% · ${formatReminderSummary(g.reminder, lang)}`,
+              tag: `lifesync-goal-sched-${g.id}`,
+              requireInteraction: true,
+            });
+          }
+          return;
+        }
+        if (isUniversalDue && g.targetDate === today) {
+          queueCandidate({
+            dedupeKey: `univ:goal-due:${g.id}:${univScope}`,
+            module: 'goals',
+            category: 'goal',
+            title: isEnLang ? `Goal Target Today: ${g.title}` : `Target Tujuan Hari Ini: ${g.title}`,
+            body: isEnLang ? `Current progress: ${g.progress}%` : `Progres saat ini: ${g.progress}%`,
+            tag: `lifesync-goal-${g.id}`,
+          });
+        }
+      });
+
+    // 8. Universal Daily / Interval Reminders across ALL LifeSync features
+    if (isUniversalDue) {
+      // 8a. Birthday check
+      const bdayInfo = getBirthdayOccurrenceInfo(curr.settings.birthday, today);
+      if (bdayInfo?.isToday) {
+        const namePart = curr.settings.userName?.trim();
         queueCandidate({
-          dedupeKey: `goal-due:${g.id}:${today}`,
+          dedupeKey: `univ:birthday:${today}:${curr.settings.birthday}`,
+          module: 'calendar',
+          category: 'birthday',
+          title: isEnLang
+            ? `Happy Birthday${namePart ? `, ${namePart}` : ''}!`
+            : `Selamat Ulang Tahun${namePart ? `, ${namePart}` : ''}!`,
+          body: bdayInfo.turningAge
+            ? isEnLang
+              ? `Wishing you a joyful year ahead turning ${bdayInfo.turningAge}.`
+              : `Selamat merayakan usia ke-${bdayInfo.turningAge} dengan penuh semangat!`
+            : isEnLang
+            ? 'Your birthday from Settings is highlighted on your Calendar today.'
+            : 'Hari ulang tahunmu terdeteksi di Kalender hari ini.',
+          tag: `lifesync-birthday-${today}`,
+        });
+      } else if (bdayInfo && bdayInfo.daysUntil === 1) {
+        queueCandidate({
+          dedupeKey: `univ:birthday-eve:${today}:${curr.settings.birthday}`,
+          module: 'calendar',
+          category: 'birthday',
+          title: isEnLang ? 'Birthday Tomorrow!' : 'Ulang Tahun Besok!',
+          body: bdayInfo.turningAge
+            ? isEnLang
+              ? `Tomorrow you turn ${bdayInfo.turningAge}. Check your Calendar schedule.`
+              : `Besok usia ke-${bdayInfo.turningAge}. Siapkan rencanamu di Kalender.`
+            : isEnLang
+            ? 'Your birthday is tomorrow. Check your Calendar schedule.'
+            : 'Besok adalah hari ulang tahunmu. Cek agenda di Kalender.',
+          tag: `lifesync-birthday-eve-${today}`,
+        });
+      }
+
+      // 8b. Tasks universal check-in
+      const dueTodayTasks = pendingTasks.filter((t) => t.deadlineDate === today).length;
+      const overdueTasks = pendingTasks.filter((t) => t.deadlineDate && t.deadlineDate < today).length;
+      if (dueTodayTasks + overdueTasks > 0) {
+        queueCandidate({
+          dedupeKey: `univ:tasks-due:${univScope}`,
+          module: 'tasks',
+          category: 'task',
+          title: isEnLang ? 'Tasks Check-in' : 'Pengingat Tugas',
+          body: isEnLang
+            ? `${dueTodayTasks} due today, ${overdueTasks} overdue.`
+            : `${dueTodayTasks} tugas hari ini, ${overdueTasks} terlewat.`,
+          tag: `lifesync-tasks-due-${today}`,
+        });
+      } else if (pendingTasks.length === 0) {
+        queueCandidate({
+          dedupeKey: `univ:tasks-plan:${univScope}`,
+          module: 'tasks',
+          category: 'task',
+          title: isEnLang ? 'Daily Task Check-in' : 'Pengingat Isi Tugas',
+          body: isEnLang
+            ? 'Add or review your priority tasks for today.'
+            : 'Jangan lupa catat rencana atau tugas prioritasmu hari ini.',
+          tag: `lifesync-tasks-plan-${today}`,
+        });
+      }
+
+      // 8c. Finance universal check-in (catat transaksi uang)
+      const hasTxToday = curr.finance.transactions.some((tx) => tx.date === today);
+      if (!hasTxToday) {
+        queueCandidate({
+          dedupeKey: `univ:finance-checkin:${univScope}`,
+          module: 'finance',
+          category: 'finance',
+          title: isEnLang ? 'Finance Check-in' : 'Pengingat Catat Keuangan',
+          body: isEnLang
+            ? "Don't forget to log today's income & expenses in Finance."
+            : 'Jangan lupa catat pemasukan atau pengeluaran uang hari ini di menu Keuangan.',
+          tag: `lifesync-finance-checkin-${today}`,
+        });
+      }
+
+      // 8d. Notes & Journal universal check-in (isi catatan / refleksi)
+      const hasNoteOrMoodToday =
+        curr.notes.some((n) => n.date === today) || curr.wellness.some((w) => w.date === today);
+      if (!hasNoteOrMoodToday) {
+        queueCandidate({
+          dedupeKey: `univ:notes-checkin:${univScope}`,
+          module: 'notes',
+          category: 'note',
+          title: isEnLang ? 'Journal & Notes Check-in' : 'Pengingat Isi Catatan',
+          body: isEnLang
+            ? 'Take a moment to write a note, journal, or daily mood reflection.'
+            : 'Luangkan waktu untuk mengisi catatan, jurnal, atau suasana hatimu hari ini.',
+          tag: `lifesync-notes-checkin-${today}`,
+        });
+      }
+
+      // 8e. Habits & Health universal check-in (kebiasaan + air/tidur/olahraga)
+      const pendingHabits = curr.habits.filter(
+        (h) => isHabitDueOnDate(h, today) && !h.completedDates.includes(today)
+      );
+      if (pendingHabits.length > 0) {
+        queueCandidate({
+          dedupeKey: `univ:habits-due:${univScope}`,
+          module: 'habits',
+          category: 'habit',
+          title: isEnLang ? 'Daily Habits Waiting' : 'Pengingat Kebiasaan Hari Ini',
+          body: isEnLang
+            ? `${pendingHabits.length} habits scheduled today to keep your streak.`
+            : `${pendingHabits.length} kebiasaan dijadwalkan hari ini untuk menjaga streak.`,
+          tag: `lifesync-habits-due-${today}`,
+        });
+      }
+
+      const hasHealthToday =
+        curr.health.waterLogs.some((w) => w.date === today) ||
+        curr.health.sleepLogs.some((s) => s.date === today) ||
+        curr.health.exerciseLogs.some((x) => x.date === today);
+      if (!hasHealthToday) {
+        queueCandidate({
+          dedupeKey: `univ:health-checkin:${univScope}`,
+          module: 'habits',
+          category: 'health',
+          title: isEnLang ? 'Health Tracking Reminder' : 'Pengingat Catat Kesehatan',
+          body: isEnLang
+            ? 'Log your water intake, sleep hours, or exercise today.'
+            : 'Jangan lupa catat minum air, durasi tidur, atau olahragamu hari ini.',
+          tag: `lifesync-health-checkin-${today}`,
+        });
+      }
+
+      // 8f. Active Goals universal check-in
+      const activeGoalsCount = curr.goals.filter((g) => g.status === 'aktif').length;
+      if (activeGoalsCount > 0) {
+        queueCandidate({
+          dedupeKey: `univ:goals-checkin:${univScope}`,
           module: 'goals',
           category: 'goal',
-          title: isEnLang ? `Goal Target Today: ${g.title}` : `Target Tujuan Hari Ini: ${g.title}`,
-          body: isEnLang ? `Current progress: ${g.progress}%` : `Progres saat ini: ${g.progress}%`,
-          tag: `lifesync-goal-${g.id}`,
+          title: isEnLang ? 'Goals Progress Check-in' : 'Pengingat Progres Tujuan',
+          body: isEnLang
+            ? `Review or update progress on your ${activeGoalsCount} active goal(s).`
+            : `Tinjau atau perbarui progres dari ${activeGoalsCount} tujuan aktifmu.`,
+          tag: `lifesync-goals-checkin-${today}`,
         });
-      });
+      }
+
+      // 8g. Shopping & Chores universal check-in
+      const openShopping = curr.personal.shopping.filter((s) => !s.purchased).length;
+      const openChores = curr.personal.chores.filter((c) => !c.done).length;
+      if (openShopping + openChores > 0) {
+        queueCandidate({
+          dedupeKey: `univ:home-checkin:${univScope}`,
+          module: 'tasks',
+          category: 'task',
+          title: isEnLang ? 'Shopping & Home Chores' : 'Pengingat Belanja & Rumah',
+          body: isEnLang
+            ? `${openShopping} shopping item(s) and ${openChores} home chore(s) waiting.`
+            : `${openShopping} daftar belanja dan ${openChores} rutinitas rumah menunggu.`,
+          tag: `lifesync-home-checkin-${today}`,
+        });
+      }
+    }
 
     if (candidates.length === 0) return;
 
@@ -782,10 +1201,23 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     workspaceId,
     resolvedLanguage,
     data.settings.birthday,
+    data.settings.deviceNotifications,
+    data.settings.universalReminderEnabled,
+    data.settings.universalReminderIntervalDays,
+    data.settings.universalReminderTime,
+    data.settings.universalReminderAnchorDate,
     data.personal.importantDates,
+    data.personal.shopping,
+    data.personal.chores,
     data.events,
     data.tasks,
     data.habits,
+    data.notes,
+    data.wellness,
+    data.health.waterLogs,
+    data.health.sleepLogs,
+    data.health.exerciseLogs,
+    data.finance.transactions,
     data.finance.subscriptions,
     data.finance.debts,
     data.goals,
@@ -796,8 +1228,19 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (workspaceLoading || !workspaceId) return;
     const interval = setInterval(() => {
       scanIntegratedReminders();
-    }, 60000);
-    return () => clearInterval(interval);
+    }, 15000);
+    const handleWake = () => {
+      if (document.visibilityState !== 'hidden') {
+        scanIntegratedReminders();
+      }
+    };
+    window.addEventListener('focus', handleWake);
+    document.addEventListener('visibilitychange', handleWake);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', handleWake);
+      document.removeEventListener('visibilitychange', handleWake);
+    };
   }, [workspaceLoading, workspaceId, scanIntegratedReminders]);
 
   // Sync live countdown notification while timer is running
@@ -838,7 +1281,8 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         void clearLiveTimerDeviceNotification();
 
         if (timerSoundEnabledRef.current) {
-          playTimerAlarmChime();
+          setTimerAlarmRinging(true);
+          startTimerAlarmLoop(30_000, () => setTimerAlarmRinging(false));
         }
         const canPushDevice =
           deviceNotifEnabledRef.current && getDeviceNotificationPermission() === 'granted';
@@ -874,6 +1318,18 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           sentToDevice: canPushDevice,
         };
 
+        const alarmToastOpts: ShowToastOptions | undefined = timerSoundEnabledRef.current
+          ? {
+              durationMs: 30_000,
+              action: {
+                label: isEnLang ? 'Stop Alarm' : 'Matikan Suara',
+                onClick: () => {
+                  stopTimerAlarm();
+                },
+              },
+            }
+          : undefined;
+
         if (curr.mode !== 'break') {
           const session: FocusSession = {
             id: generateId(),
@@ -900,7 +1356,9 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           showToast(
             isEnLang
               ? `${mins}-minute focus session completed & logged!`
-              : `Sesi fokus ${mins} menit selesai dan tercatat!`
+              : `Sesi fokus ${mins} menit selesai dan tercatat!`,
+            'success',
+            alarmToastOpts
           );
         } else {
           updateData((d) => ({
@@ -909,7 +1367,8 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           }));
           showToast(
             isEnLang ? 'Break finished! Ready to focus again.' : 'Waktu istirahat selesai! Siap lanjut fokus.',
-            'info'
+            'info',
+            alarmToastOpts
           );
         }
         return;
@@ -920,7 +1379,7 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       );
     }, 1000);
     return () => clearInterval(timer);
-  }, [focusTimer.running, updateData, showToast]);
+  }, [focusTimer.running, updateData, showToast, stopTimerAlarm]);
 
   const startFocusTimer = useCallback(
     (opts?: {
@@ -929,6 +1388,7 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       minutes?: number;
       mode?: FocusTimerState['mode'];
     }) => {
+      stopTimerAlarm();
       unlockAlarmAudio();
       const mode = opts?.mode ?? 'focus';
       const mins = Math.max(
@@ -954,21 +1414,24 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         mode,
       });
     },
-    []
+    [stopTimerAlarm]
   );
 
   const pauseFocusTimer = useCallback(() => {
+    stopTimerAlarm();
     setFocusTimer((prev) => ({ ...prev, running: false }));
     void clearLiveTimerDeviceNotification();
-  }, []);
+  }, [stopTimerAlarm]);
 
   const resumeFocusTimer = useCallback(() => {
+    stopTimerAlarm();
     unlockAlarmAudio();
     setFocusTimer((prev) => ({ ...prev, running: true }));
-  }, []);
+  }, [stopTimerAlarm]);
 
   const resetFocusTimer = useCallback(
     (minutes?: number, mode?: FocusTimerState['mode'], label?: string) => {
+      stopTimerAlarm();
       const isEnLang = resolvedLanguageRef.current === 'en';
       void clearLiveTimerDeviceNotification();
       setFocusTimer((prev) => {
@@ -998,17 +1461,18 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         };
       });
     },
-    []
+    [stopTimerAlarm]
   );
 
   const completeFocusNow = useCallback(() => {
+    stopTimerAlarm();
     const curr = focusTimerRef.current;
     const elapsedMins = Math.max(1, Math.round((curr.totalSeconds - curr.secondsLeft) / 60));
     const isEnLang = resolvedLanguageRef.current === 'en';
     setFocusTimer((prev) => ({ ...prev, running: false, secondsLeft: prev.totalSeconds }));
     void clearLiveTimerDeviceNotification();
     if (timerSoundEnabledRef.current) {
-      playTimerAlarmChime();
+      playTimerAlarmChime(2400);
     }
     const canPushDevice =
       deviceNotifEnabledRef.current && getDeviceNotificationPermission() === 'granted';
@@ -1075,45 +1539,63 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const replaceAllData = useCallback(
     (nextData: LifeSyncData) => {
-      const prevSnapshot = lastSyncedDataRef.current;
+      if (syncTimeoutRef.current) {
+        clearTimeout(syncTimeoutRef.current);
+        syncTimeoutRef.current = null;
+      }
+      latestDesiredDataRef.current = nextData;
       setData(nextData);
       if (!workspaceId) return;
       saveWorkspaceCache(workspaceId, nextData);
-      setSyncingCloud(true);
-      replaceWorkspaceData(workspaceId, prevSnapshot, nextData)
-        .then(() => {
-          lastSyncedDataRef.current = nextData;
-        })
-        .catch(() => {
-          showToast(
-            getStoredUiLanguage() === 'en'
-              ? 'Failed to save imported data.'
-              : 'Gagal menyimpan data impor.',
-            'error'
-          );
-        })
-        .finally(() => setSyncingCloud(false));
+      syncChainRef.current = syncChainRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          const prevSnapshot = lastSyncedDataRef.current;
+          setSyncingCloud(true);
+          try {
+            await replaceWorkspaceData(workspaceId, prevSnapshot, nextData);
+            lastSyncedDataRef.current = nextData;
+          } catch {
+            showToast(
+              getStoredUiLanguage() === 'en'
+                ? 'Failed to save imported data.'
+                : 'Gagal menyimpan data impor.',
+              'error'
+            );
+          } finally {
+            setSyncingCloud(false);
+          }
+        });
     },
     [workspaceId, showToast]
   );
 
   const resetAllData = useCallback(() => {
+    if (syncTimeoutRef.current) {
+      clearTimeout(syncTimeoutRef.current);
+      syncTimeoutRef.current = null;
+    }
     const fresh = createEmptyData();
+    latestDesiredDataRef.current = fresh;
     setData(fresh);
     if (!workspaceId) return;
     saveWorkspaceCache(workspaceId, fresh);
-    setSyncingCloud(true);
-    clearWorkspaceData(workspaceId)
-      .then(() => {
-        lastSyncedDataRef.current = fresh;
-      })
-      .catch(() => {
-        showToast(
-          getStoredUiLanguage() === 'en' ? 'Failed to reset workspace data.' : 'Gagal mengatur ulang data.',
-          'error'
-        );
-      })
-      .finally(() => setSyncingCloud(false));
+    syncChainRef.current = syncChainRef.current
+      .catch(() => undefined)
+      .then(async () => {
+        setSyncingCloud(true);
+        try {
+          await clearWorkspaceData(workspaceId);
+          lastSyncedDataRef.current = fresh;
+        } catch {
+          showToast(
+            getStoredUiLanguage() === 'en' ? 'Failed to reset workspace data.' : 'Gagal mengatur ulang data.',
+            'error'
+          );
+        } finally {
+          setSyncingCloud(false);
+        }
+      });
   }, [workspaceId, showToast]);
 
   const requestConfirm = useCallback((options: ConfirmOptions) => setConfirmState(options), []);
@@ -1145,6 +1627,8 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         resolvedTheme,
         resolvedLanguage,
         focusTimer,
+        timerAlarmRinging,
+        stopTimerAlarm,
         startFocusTimer,
         pauseFocusTimer,
         resumeFocusTimer,

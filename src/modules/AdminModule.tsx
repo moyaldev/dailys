@@ -221,8 +221,8 @@ export const AdminModule: React.FC = () => {
     requestConfirm({
       title: isEn ? `Permanently Delete ${reg.registrationId}` : `Hapus Permanen ${reg.registrationId}`,
       message: isEn
-        ? 'This Registration ID and related access permissions will be permanently deleted. The buyer will no longer be able to sign in with this ID.'
-        : 'ID Registrasi dan izin akses terkait akan dihapus permanen. Pembeli tidak akan bisa masuk lagi dengan ID ini.',
+        ? 'This Registration ID, related access permissions, and all workspace data linked to it will be permanently deleted from the database. The buyer will no longer be able to sign in with this ID.'
+        : 'ID Registrasi, izin akses terkait, serta seluruh data ruang kerja pemilik ID ini akan dihapus permanen dari database. Pembeli tidak akan bisa masuk lagi dengan ID ini.',
       confirmLabel: isEn ? 'Permanently Delete' : 'Hapus Permanen',
       danger: true,
       onConfirm: async () => {
@@ -322,9 +322,9 @@ export const AdminModule: React.FC = () => {
   if (!isAdmin) {
     return (
       <div className="paper-card p-6 text-center space-y-2">
-        <ShieldAlert className="w-8 h-8 text-[#B53742] mx-auto" />
-        <h2 className="font-display text-lg font-bold">{isEn ? 'Restricted Access' : 'Akses Terbatas'}</h2>
-        <p className="text-xs text-[#707872]">
+        <ShieldAlert className="w-8 h-8 text-[#E24A72] mx-auto" />
+        <h2 className="font-display text-lg font-bold text-[#14162D] dark:text-[#F0F2FF]">{isEn ? 'Restricted Access' : 'Akses Terbatas'}</h2>
+        <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
           {isEn ? 'This page is available for license managers only.' : 'Halaman ini hanya tersedia untuk pengelola lisensi.'}
         </p>
       </div>
@@ -336,10 +336,10 @@ export const AdminModule: React.FC = () => {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#161A18] dark:text-[#EEF1EF] tracking-tight">
+          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF] tracking-tight">
             {isEn ? 'Registration ID Management' : 'Manajemen ID Registrasi'}
           </h2>
-          <p className="text-xs text-[#707872] dark:text-[#8B958F]">
+          <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
             {isEn
               ? 'Create, monitor, disable, or reset LifeSync Pro buyer access directly.'
               : 'Buat, pantau, nonaktifkan, atau reset akses pembeli LifeSync Pro secara langsung.'}
@@ -387,37 +387,37 @@ export const AdminModule: React.FC = () => {
       {/* 4 KPI Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
         <div className="paper-card p-4 sm:p-5">
-          <p className="text-[11px] font-semibold text-[#707872] dark:text-[#8B958F]">
+          <p className="text-[11px] font-semibold text-[#7C82A6] dark:text-[#858CB2]">
             {isEn ? 'Total IDs' : 'Total ID'}
           </p>
-          <p className="font-mono text-xl sm:text-2xl font-bold text-[#161A18] dark:text-[#EEF1EF] tabular-nums mt-1">
+          <p className="font-mono text-xl sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF] tabular-nums mt-1">
             {stats.total}
           </p>
         </div>
         <div className="paper-card p-4 sm:p-5">
-          <p className="text-[11px] font-semibold text-[#9A671A] dark:text-[#DFB570]">
+          <p className="text-[11px] font-semibold text-[#B56E18] dark:text-[#F2C179]">
             {isEn ? 'Pending' : 'Belum Aktif'}
           </p>
-          <p className="font-mono text-xl sm:text-2xl font-bold text-[#9A671A] dark:text-[#DFB570] tabular-nums mt-1">
+          <p className="font-mono text-xl sm:text-2xl font-bold text-[#B56E18] dark:text-[#F2C179] tabular-nums mt-1">
             {stats.pending}
           </p>
-          <p className="text-[10px] text-[#707872] dark:text-[#8B958F] mt-0.5">
+          <p className="text-[10px] text-[#7C82A6] dark:text-[#858CB2] mt-0.5">
             {isEn ? "User hasn't set password" : 'Belum buat password'}
           </p>
         </div>
         <div className="paper-card p-4 sm:p-5">
-          <p className="text-[11px] font-semibold text-[#276749] dark:text-[#6EC29B]">
+          <p className="text-[11px] font-semibold text-[#0D9D8E] dark:text-[#6DE2D5]">
             {isEn ? 'Active' : 'Aktif'}
           </p>
-          <p className="font-mono text-xl sm:text-2xl font-bold text-[#276749] dark:text-[#6EC29B] tabular-nums mt-1">
+          <p className="font-mono text-xl sm:text-2xl font-bold text-[#0D9D8E] dark:text-[#6DE2D5] tabular-nums mt-1">
             {stats.active}
           </p>
         </div>
         <div className="paper-card p-4 sm:p-5">
-          <p className="text-[11px] font-semibold text-[#992A34] dark:text-[#EA99A0]">
+          <p className="text-[11px] font-semibold text-[#B83259] dark:text-[#F69AB6]">
             {isEn ? 'Disabled' : 'Dinonaktifkan'}
           </p>
-          <p className="font-mono text-xl sm:text-2xl font-bold text-[#992A34] dark:text-[#EA99A0] tabular-nums mt-1">
+          <p className="font-mono text-xl sm:text-2xl font-bold text-[#B83259] dark:text-[#F69AB6] tabular-nums mt-1">
             {stats.revoked}
           </p>
         </div>
@@ -430,16 +430,16 @@ export const AdminModule: React.FC = () => {
           className="lg:col-span-4 paper-card p-5 sm:p-6 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-sm sm:text-base font-bold text-[#161A18] dark:text-[#EEF1EF]">
+            <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
               {isEn ? 'Create New Registration ID' : 'Buat ID Registrasi Baru'}
             </h3>
-            <span className="text-[11px] font-bold text-[#1B7A56] dark:text-[#5AC89C]">
+            <span className="text-[11px] font-bold text-[#746DF0] dark:text-[#9C96FB]">
               {isEn ? 'Pro Plan' : 'Paket Pro'}
             </span>
           </div>
 
           <div>
-            <label htmlFor="admin-create-mode" className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2] mb-1">
+            <label htmlFor="admin-create-mode" className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Creation Mode' : 'Metode Pembuatan'}
             </label>
             <DropdownSelect
@@ -458,7 +458,7 @@ export const AdminModule: React.FC = () => {
           {createMode === 'bulk' ? (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2] mb-1">
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                   {isEn ? 'Count (1–50)' : 'Jumlah (1–50)'}
                 </label>
                 <input
@@ -471,7 +471,7 @@ export const AdminModule: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2] mb-1">
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                   Prefix
                 </label>
                 <input
@@ -486,7 +486,7 @@ export const AdminModule: React.FC = () => {
             </div>
           ) : (
             <div>
-              <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Custom Registration ID' : 'ID Registrasi Kustom'}
               </label>
               <input
@@ -498,7 +498,7 @@ export const AdminModule: React.FC = () => {
                 placeholder={isEn ? 'e.g., VIP-ALEX-2026' : 'Contoh: VIP-BUDI-2026'}
                 className="editorial-input w-full px-3 py-2 text-sm font-mono uppercase"
               />
-              <p className="text-[11px] text-[#707872] dark:text-[#8B958F] mt-1">
+              <p className="text-[11px] text-[#7C82A6] dark:text-[#858CB2] mt-1">
                 {isEn
                   ? '4–64 uppercase letters A–Z, numbers, or hyphens (-).'
                   : '4–64 karakter huruf kapital A–Z, angka, atau tanda hubung (-).'}
@@ -506,17 +506,17 @@ export const AdminModule: React.FC = () => {
             </div>
           )}
 
-          <div className="rounded-xl border border-[#C8E0D2] dark:border-[#274636] bg-[#F2FBF5] dark:bg-[#14231B] px-3 py-2 text-xs flex items-center justify-between">
-            <span className="text-[#3E5249] dark:text-[#BDCCC4] font-medium">
+          <div className="rounded-xl border border-[#DCE1F7] dark:border-[#2E3460] bg-[#ECEAFF]/70 dark:bg-[#1E2142] px-3 py-2 text-xs flex items-center justify-between">
+            <span className="text-[#4B5174] dark:text-[#BFC4E2] font-medium">
               {isEn ? 'License Plan' : 'Paket Lisensi'}
             </span>
-            <span className="font-bold text-[#1B7A56] dark:text-[#5AC89C]">
+            <span className="font-bold text-[#5B52D6] dark:text-[#B4AFFD]">
               {isEn ? 'Pro Plan (Automatic)' : 'Paket Pro (Otomatis)'}
             </span>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#4B534E] dark:text-[#BFC7C2] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Buyer Label / Note (Optional)' : 'Label Pembeli / Catatan (Opsional)'}
             </label>
             <input
@@ -549,7 +549,7 @@ export const AdminModule: React.FC = () => {
           {recentlyCreated.length > 0 && (
             <div className="paper-well p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-[#276749] dark:text-[#6EC29B]">
+                <span className="text-[11px] font-bold text-[#746DF0] dark:text-[#9C96FB]">
                   {isEn
                     ? `New IDs Ready to Send (${recentlyCreated.length})`
                     : `ID Baru Siap Dikirim (${recentlyCreated.length})`}
@@ -563,7 +563,7 @@ export const AdminModule: React.FC = () => {
                       isEn ? 'All new IDs copied.' : 'Semua ID baru disalin.'
                     )
                   }
-                  className="text-[11px] font-semibold text-[#326094] dark:text-[#7FB0E3] hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[#285B8E] dark:text-[#87BAFA] hover:underline cursor-pointer"
                 >
                   {isEn ? 'Copy All' : 'Salin Semua'}
                 </button>
@@ -572,17 +572,17 @@ export const AdminModule: React.FC = () => {
                 {recentlyCreated.map((id) => (
                   <div
                     key={id}
-                    className="flex items-center justify-between text-xs font-mono bg-white dark:bg-[#171B19] px-2.5 py-1 rounded-lg border border-[#DDE2DC] dark:border-[#29312D]"
+                    className="flex items-center justify-between text-xs font-mono bg-white dark:bg-[#161A2E] px-2.5 py-1 rounded-lg border border-[#DCE1F7] dark:border-[#293052]"
                   >
                     <span>{id}</span>
                     <button
                       type="button"
                       onClick={() => void handleCopyText(id, `rec-${id}`, isEn ? `ID ${id} copied.` : `ID ${id} disalin.`)}
-                      className="text-[#707872] hover:text-[#276749] cursor-pointer"
+                      className="text-[#7C82A6] hover:text-[#746DF0] cursor-pointer"
                       aria-label={isEn ? `Copy ${id}` : `Salin ${id}`}
                     >
                       {copiedId === `rec-${id}` ? (
-                        <Check className="w-3.5 h-3.5 text-[#276749]" />
+                        <Check className="w-3.5 h-3.5 text-[#746DF0]" />
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}
@@ -598,7 +598,7 @@ export const AdminModule: React.FC = () => {
         <div className="lg:col-span-8 paper-card p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#707872] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#7C82A6] dark:text-[#858CB2] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
@@ -623,13 +623,13 @@ export const AdminModule: React.FC = () => {
           </div>
 
           {loadingList ? (
-            <div className="py-10 text-center text-xs text-[#707872]">
+            <div className="py-10 text-center text-xs text-[#7C82A6] dark:text-[#858CB2]">
               {isEn ? 'Loading Registration IDs...' : 'Memuat daftar ID Registrasi...'}
             </div>
           ) : filtered.length === 0 ? (
             <div className="py-10 text-center space-y-2">
-              <KeyRound className="w-8 h-8 text-[#9CA69F] mx-auto" />
-              <p className="text-sm font-semibold text-[#161A18] dark:text-[#EEF1EF]">
+              <KeyRound className="w-8 h-8 text-[#7C82A6] dark:text-[#858CB2] mx-auto" />
+              <p className="text-sm font-semibold text-[#14162D] dark:text-[#F0F2FF]">
                 {registrations.length === 0
                   ? isEn
                     ? 'No Registration IDs created yet'
@@ -638,7 +638,7 @@ export const AdminModule: React.FC = () => {
                   ? 'No matching IDs found'
                   : 'Tidak ada ID yang cocok dengan pencarian'}
               </p>
-              <p className="text-xs text-[#707872] dark:text-[#8B958F]">
+              <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
                 {isEn
                   ? 'Create Registration IDs in the left panel to share with your buyers.'
                   : 'Buat ID Registrasi di panel sebelah kiri untuk diberikan kepada pembeli Anda.'}
@@ -649,10 +649,10 @@ export const AdminModule: React.FC = () => {
               {filtered.map((reg) => {
                 const statusBadge =
                   reg.status === 'active'
-                    ? 'bg-[#E9F2EC] text-[#276749] dark:bg-[#1E3328] dark:text-[#6EC29B]'
+                    ? 'bg-[#DFF8F2] text-[#0D9D8E] dark:bg-[#14302D] dark:text-[#6DE2D5]'
                     : reg.status === 'revoked'
-                    ? 'bg-[#FBF1F2] text-[#992A34] dark:bg-[#2E191C] dark:text-[#EA99A0]'
-                    : 'bg-[#FDF5E6] text-[#9A671A] dark:bg-[#2F2514] dark:text-[#DFB570]';
+                    ? 'bg-[#FFE6EE] text-[#B83259] dark:bg-[#311A28] dark:text-[#F69AB6]'
+                    : 'bg-[#FFF4DF] text-[#B56E18] dark:bg-[#2E2414] dark:text-[#F2C179]';
 
                 const statusText =
                   reg.status === 'active'
@@ -670,22 +670,22 @@ export const AdminModule: React.FC = () => {
                 return (
                   <div
                     key={reg.registrationId}
-                    className="rounded-2xl border border-[#DDE2DC] dark:border-[#29312D] bg-[#FAFBFA] dark:bg-[#141816] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
+                    className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-[#F8F9FF] dark:bg-[#191E36] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-bold text-[#161A18] dark:text-[#EEF1EF] tracking-wide">
+                        <span className="font-mono text-sm font-bold text-[#14162D] dark:text-[#F0F2FF] tracking-wide">
                           {reg.registrationId}
                         </span>
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadge}`}>
                           {statusText}
                         </span>
-                        <span className="text-[10px] font-bold text-[#2563EB] dark:text-[#7FB0E3] uppercase">
+                        <span className="text-[10px] font-bold text-[#3B9EE8] dark:text-[#87BAFA] uppercase">
                           PRO
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#707872] dark:text-[#8B958F]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
                         <span>{reg.buyerLabel || (isEn ? 'No buyer label' : 'Tanpa label pembeli')}</span>
                         <span>&middot;</span>
                         <span>
@@ -701,7 +701,7 @@ export const AdminModule: React.FC = () => {
                         ) : reg.status === 'pending' ? (
                           <>
                             <span>&middot;</span>
-                            <span className="text-[#9A671A] dark:text-[#DFB570] font-medium">
+                            <span className="text-[#B56E18] dark:text-[#F2C179] font-medium">
                               {isEn ? 'Waiting for user to create password' : 'Menunggu pengguna membuat password'}
                             </span>
                           </>
@@ -723,7 +723,7 @@ export const AdminModule: React.FC = () => {
                         title={isEn ? 'Copy Registration ID' : 'Salin ID Registrasi'}
                       >
                         {copiedId === `id-${reg.registrationId}` ? (
-                          <Check className="w-3.5 h-3.5 text-[#276749]" />
+                          <Check className="w-3.5 h-3.5 text-[#746DF0]" />
                         ) : (
                           <Copy className="w-3.5 h-3.5" />
                         )}

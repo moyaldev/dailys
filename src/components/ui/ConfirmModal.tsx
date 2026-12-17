@@ -10,7 +10,7 @@ export const ConfirmModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-5 bg-[#141413]/45 backdrop-blur-[3px]"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-5 bg-[#14162D]/45 backdrop-blur-[4px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) closeConfirm();
       }}
@@ -22,17 +22,17 @@ export const ConfirmModal: React.FC = () => {
           <div
             className={`w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shrink-0 ${
               confirmState.danger !== false
-                ? 'bg-[#FAEAEC] text-[#992A34] dark:bg-[#31181B] dark:text-[#EA99A0]'
-                : 'bg-[#E9F2EC] text-[#276749] dark:bg-[#172B22] dark:text-[#76CEAA]'
+                ? 'bg-[#FFEBF1] text-[#C9355C] dark:bg-[#341825] dark:text-[#F69AB6]'
+                : 'bg-[#ECEBFF] text-[#746DF0] dark:bg-[#222449] dark:text-[#9C96FB]'
             }`}
           >
             <AlertTriangle className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="font-display text-sm sm:text-base font-bold text-[#161A18] dark:text-[#EEF1EF]">
+            <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
               {confirmState.title}
             </h3>
-            <p className="text-xs sm:text-sm text-[#707872] dark:text-[#8B958F] mt-1 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] mt-1 leading-relaxed">
               {confirmState.message}
             </p>
           </div>

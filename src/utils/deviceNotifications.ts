@@ -2,10 +2,16 @@ import { AppLanguage } from './i18n';
 
 const TIMER_NOTIF_TAG = 'lifesync-focus-timer';
 const COMPLETE_NOTIF_TAG = 'lifesync-focus-complete';
+const ALARM_DURATION_MS = 30_000;
+const ALARM_PULSE_INTERVAL_MS = 1_150;
 
 let swRegisterPromise: Promise<ServiceWorkerRegistration | null> | null = null;
 let sharedAudioCtx: AudioContext | null = null;
 let fallbackLiveNotif: Notification | null = null;
+let activeAlarmInterval: ReturnType<typeof setInterval> | null = null;
+let activeAlarmTimeout: ReturnType<typeof setTimeout> | null = null;
+let activeAudioEl: HTMLAudioElement | null = null;
+let cachedAlarmWavUrl: string | null = null;
 
 export function isDeviceNotificationSupported(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window;
@@ -25,6 +31,33 @@ function resolveAppUrl(relativePath: string): string {
   }
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const t = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(fallback);
+      }
+    }, ms);
+    promise
+      .then((val) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(t);
+          resolve(val);
+        }
+      })
+      .catch(() => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(t);
+          resolve(fallback);
+        }
+      });
+  });
+}
+
 export function registerNotificationServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
     return Promise.resolve(null);
@@ -32,12 +65,14 @@ export function registerNotificationServiceWorker(): Promise<ServiceWorkerRegist
   if (!swRegisterPromise) {
     swRegisterPromise = navigator.serviceWorker
       .register(resolveAppUrl('sw.js'))
-      .then(async () => {
-        try {
-          return await navigator.serviceWorker.ready;
-        } catch {
-          return null;
-        }
+      .then(async (reg) => {
+        if (reg.active) return reg;
+        const readyReg = await withTimeout<ServiceWorkerRegistration | null>(
+          navigator.serviceWorker.ready,
+          1200,
+          reg
+        );
+        return readyReg || reg;
       })
       .catch(() => null);
   }
@@ -47,7 +82,7 @@ export function registerNotificationServiceWorker(): Promise<ServiceWorkerRegist
 export async function requestDeviceNotificationPermission(): Promise<NotificationPermission | 'unsupported'> {
   if (!isDeviceNotificationSupported()) return 'unsupported';
   try {
-    await registerNotificationServiceWorker();
+    void registerNotificationServiceWorker();
     const res = await Notification.requestPermission();
     return res;
   } catch {
@@ -71,89 +106,258 @@ function getAudioContext(): AudioContext | null {
   return sharedAudioCtx;
 }
 
-export function unlockAlarmAudio(): void {
-  const ctx = getAudioContext();
-  if (!ctx) return;
+function getLoudAlarmWavUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  if (cachedAlarmWavUrl) return cachedAlarmWavUrl;
   try {
-    if (ctx.state === 'suspended') {
-      void ctx.resume();
+    const sampleRate = 22050;
+    const durationSec = 0.85;
+    const totalSamples = Math.floor(sampleRate * durationSec);
+    const buffer = new ArrayBuffer(44 + totalSamples * 2);
+    const view = new DataView(buffer);
+
+    const writeStr = (offset: number, s: string) => {
+      for (let i = 0; i < s.length; i++) {
+        view.setUint8(offset + i, s.charCodeAt(i));
+      }
+    };
+
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + totalSamples * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, totalSamples * 2, true);
+
+    // Dual crisp alarm beeps at near full scale amplitude for high speaker loudness
+    for (let i = 0; i < totalSamples; i++) {
+      const t = i / sampleRate;
+      let amp = 0;
+      const inBeep1 = t >= 0.0 && t <= 0.16;
+      const inBeep2 = t >= 0.22 && t <= 0.38;
+      const inBeep3 = t >= 0.44 && t <= 0.72;
+      if (inBeep1 || inBeep2 || inBeep3) {
+        const f1 = inBeep3 ? 1318.5 : 987.77;
+        const f2 = inBeep3 ? 1975.5 : 1479.98;
+        const raw =
+          Math.sin(2 * Math.PI * f1 * t) * 0.6 +
+          Math.sin(2 * Math.PI * f2 * t) * 0.4 +
+          (Math.sin(2 * Math.PI * f1 * 2 * t) > 0 ? 0.25 : -0.25);
+        amp = Math.max(-0.98, Math.min(0.98, raw));
+      }
+      view.setInt16(44 + i * 2, Math.round(amp * 32760), true);
     }
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(ctx.currentTime);
-    osc.stop(ctx.currentTime + 0.02);
+
+    const blob = new Blob([buffer], { type: 'audio/wav' });
+    cachedAlarmWavUrl = URL.createObjectURL(blob);
+    return cachedAlarmWavUrl;
   } catch {
-    // ignore audio unlock errors
+    return null;
   }
 }
 
-export function playTimerAlarmChime(): void {
+export function unlockAlarmAudio(): void {
+  const ctx = getAudioContext();
+  if (ctx) {
+    try {
+      if (ctx.state === 'suspended') {
+        void ctx.resume();
+      }
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.02);
+    } catch {
+      // ignore audio unlock errors
+    }
+  }
+  const wavUrl = getLoudAlarmWavUrl();
+  if (wavUrl && !activeAudioEl) {
+    try {
+      const el = new Audio(wavUrl);
+      el.volume = 0.01;
+      el.preload = 'auto';
+      void el
+        .play()
+        .then(() => {
+          el.pause();
+          el.currentTime = 0;
+          el.volume = 1.0;
+        })
+        .catch(() => {
+          el.volume = 1.0;
+        });
+      activeAudioEl = el;
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function playLoudAlarmBurst(): void {
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
     try {
-      navigator.vibrate([220, 120, 220, 120, 360]);
+      navigator.vibrate([350, 120, 350, 120, 450]);
     } catch {
       // ignore vibration errors
     }
   }
+
+  let playedWebAudio = false;
   const ctx = getAudioContext();
-  if (!ctx) return;
-  try {
-    if (ctx.state === 'suspended') {
-      void ctx.resume();
+  if (ctx) {
+    try {
+      if (ctx.state === 'suspended') {
+        void ctx.resume();
+      }
+      const now = ctx.currentTime + 0.015;
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-10, now);
+      compressor.knee.setValueAtTime(8, now);
+      compressor.ratio.setValueAtTime(6, now);
+      compressor.attack.setValueAtTime(0.002, now);
+      compressor.release.setValueAtTime(0.12, now);
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.95, now);
+      compressor.connect(master);
+      master.connect(ctx.destination);
+
+      const pulses = [
+        { offset: 0.0, freqs: [880, 1318.5, 1760], duration: 0.19 },
+        { offset: 0.24, freqs: [987.77, 1479.98, 1975.53], duration: 0.19 },
+        { offset: 0.48, freqs: [1174.66, 1760, 2349.32], duration: 0.36 },
+      ];
+
+      for (const p of pulses) {
+        for (const freq of p.freqs) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = freq > 1500 ? 'square' : 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now + p.offset);
+
+          gain.gain.setValueAtTime(0.001, now + p.offset);
+          gain.gain.exponentialRampToValueAtTime(0.45, now + p.offset + 0.015);
+          gain.gain.setValueAtTime(0.42, now + p.offset + Math.max(0.03, p.duration - 0.03));
+          gain.gain.exponentialRampToValueAtTime(0.001, now + p.offset + p.duration);
+
+          osc.connect(gain);
+          gain.connect(compressor);
+          osc.start(now + p.offset);
+          osc.stop(now + p.offset + p.duration + 0.02);
+        }
+      }
+      playedWebAudio = ctx.state === 'running';
+    } catch {
+      // fallback to HTMLAudio below
     }
-    const now = ctx.currentTime + 0.03;
-    // Clear, harmonious 3-pulse bell chime (C5 -> E5 -> G5 -> C6)
-    const pulses = [
-      { offset: 0, freqs: [523.25, 659.25], duration: 0.45 },
-      { offset: 0.36, freqs: [659.25, 783.99], duration: 0.45 },
-      { offset: 0.72, freqs: [783.99, 1046.5], duration: 0.75 },
-    ];
-    for (const p of pulses) {
-      for (const freq of p.freqs) {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, now + p.offset);
+  }
 
-        gain.gain.setValueAtTime(0.0001, now + p.offset);
-        gain.gain.exponentialRampToValueAtTime(0.2, now + p.offset + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + p.offset + p.duration);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + p.offset);
-        osc.stop(now + p.offset + p.duration + 0.02);
+  if (!playedWebAudio) {
+    const wavUrl = getLoudAlarmWavUrl();
+    if (wavUrl) {
+      try {
+        const el = activeAudioEl || new Audio(wavUrl);
+        activeAudioEl = el;
+        el.volume = 1.0;
+        el.currentTime = 0;
+        void el.play().catch(() => {});
+      } catch {
+        // ignore audio error
       }
     }
-  } catch {
-    // ignore Web Audio playback errors
   }
+}
+
+export function stopTimerAlarmLoop(): void {
+  if (activeAlarmInterval) {
+    clearInterval(activeAlarmInterval);
+    activeAlarmInterval = null;
+  }
+  if (activeAlarmTimeout) {
+    clearTimeout(activeAlarmTimeout);
+    activeAlarmTimeout = null;
+  }
+  if (activeAudioEl) {
+    try {
+      activeAudioEl.pause();
+      activeAudioEl.currentTime = 0;
+    } catch {
+      // ignore
+    }
+  }
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    try {
+      navigator.vibrate(0);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export function startTimerAlarmLoop(
+  durationMs = ALARM_DURATION_MS,
+  onStopped?: () => void
+): void {
+  stopTimerAlarmLoop();
+  playLoudAlarmBurst();
+  activeAlarmInterval = setInterval(() => {
+    playLoudAlarmBurst();
+  }, ALARM_PULSE_INTERVAL_MS);
+
+  activeAlarmTimeout = setTimeout(() => {
+    stopTimerAlarmLoop();
+    onStopped?.();
+  }, Math.max(2000, durationMs));
+}
+
+export function playTimerAlarmChime(durationMs = 2400): void {
+  startTimerAlarmLoop(durationMs);
 }
 
 async function dispatchDeviceNotification(
   title: string,
-  options: NotificationOptions,
+  options: NotificationOptions & { renotify?: boolean },
   isLiveTimer = false
 ): Promise<boolean> {
   if (!isDeviceNotificationSupported() || Notification.permission !== 'granted') {
     return false;
   }
   const iconUrl = resolveAppUrl('favicon.svg');
+
   try {
-    const reg = await registerNotificationServiceWorker();
-    if (reg && typeof reg.showNotification === 'function') {
-      await reg.showNotification(title, {
-        icon: iconUrl,
-        badge: iconUrl,
-        ...options,
-      });
-      return true;
+    const reg = await withTimeout<ServiceWorkerRegistration | null>(
+      registerNotificationServiceWorker(),
+      1000,
+      null
+    );
+    if (reg && reg.active && typeof reg.showNotification === 'function') {
+      const shown = await withTimeout<boolean>(
+        reg
+          .showNotification(title, {
+            icon: iconUrl,
+            badge: iconUrl,
+            ...options,
+          })
+          .then(() => true)
+          .catch(() => false),
+        1200,
+        false
+      );
+      if (shown) return true;
     }
   } catch {
-    // fallback to window Notification API below
+    // fall through to window Notification API
   }
 
   try {
@@ -198,15 +402,14 @@ export async function updateLiveTimerDeviceNotification(params: {
   const clock = fmtClock(params.secondsLeft);
   const total = Math.max(1, params.totalSeconds);
   const pct = Math.min(100, Math.max(0, Math.round(((total - params.secondsLeft) / total) * 100)));
-  const cleanLabel = params.label || (isBreak ? (isEn ? 'Short Break' : 'Istirahat Singkat') : isEn ? 'Focus Session' : 'Sesi Fokus');
+  const cleanLabel =
+    params.label || (isBreak ? (isEn ? 'Short Break' : 'Istirahat Singkat') : isEn ? 'Focus Session' : 'Sesi Fokus');
 
   const title = isBreak
     ? `LifeSync · ${isEn ? 'Break' : 'Istirahat'} ${clock}`
     : `LifeSync · ${isEn ? 'Focus' : 'Fokus'} ${clock}`;
 
-  const body = isEn
-    ? `${cleanLabel} · ${pct}% complete`
-    : `${cleanLabel} · ${pct}% selesai`;
+  const body = isEn ? `${cleanLabel} · ${pct}% complete` : `${cleanLabel} · ${pct}% selesai`;
 
   await dispatchDeviceNotification(
     title,
@@ -246,8 +449,8 @@ export async function sendFocusCompleteDeviceNotification(params: {
   minutes: number;
   mode: string;
   lang: AppLanguage;
-}): Promise<void> {
-  if (!isDeviceNotificationSupported() || Notification.permission !== 'granted') return;
+}): Promise<boolean> {
+  if (!isDeviceNotificationSupported() || Notification.permission !== 'granted') return false;
   const isEn = params.lang === 'en';
   const isBreak = params.mode === 'break';
   const cleanLabel = params.label || (isEn ? 'Focus Session' : 'Sesi Fokus');
@@ -268,11 +471,12 @@ export async function sendFocusCompleteDeviceNotification(params: {
     ? `${cleanLabel} (${params.minutes} min) completed and saved.`
     : `${cleanLabel} (${params.minutes} menit) selesai dan tercatat.`;
 
-  await dispatchDeviceNotification(title, {
+  return dispatchDeviceNotification(title, {
     body,
     tag: COMPLETE_NOTIF_TAG,
     silent: false,
     requireInteraction: true,
+    renotify: true,
   });
 }
 
@@ -288,6 +492,7 @@ export async function sendUnifiedDeviceNotification(params: {
     tag: params.tag || `lifesync-alert-${Date.now()}`,
     silent: params.silent ?? false,
     requireInteraction: params.requireInteraction ?? false,
+    renotify: !(params.silent ?? false),
   });
 }
 

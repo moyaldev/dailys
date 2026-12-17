@@ -23,6 +23,8 @@ export function getNavLabel(id: ModuleId, lang: AppLanguage = 'id'): { label: st
       return { label: isEn ? 'Journal & Notes' : 'Jurnal & Catatan', shortLabel: isEn ? 'Notes' : 'Catatan' };
     case 'finance':
       return { label: isEn ? 'Finance' : 'Keuangan', shortLabel: isEn ? 'Finance' : 'Keuangan' };
+    case 'friends':
+      return { label: isEn ? 'Friends & Chat' : 'Teman & Chat', shortLabel: isEn ? 'Friends' : 'Teman' };
     case 'analytics':
       return { label: isEn ? 'Progress' : 'Perkembangan', shortLabel: isEn ? 'Progress' : 'Progres' };
     case 'trash':

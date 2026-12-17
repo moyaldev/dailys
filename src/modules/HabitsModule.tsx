@@ -15,8 +15,11 @@ import { useLifeSync } from '../context/LifeSyncContext';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
 import { DropdownSelect } from '../components/ui/DropdownSelect';
-import { ExerciseLog, Habit, SleepLog, WaterLog } from '../types/lifesync';
+import { ReminderFields } from '../components/ui/ReminderFields';
+import { AttachmentListPreview, AttachmentManager } from '../components/ui/AttachmentManager';
+import { AttachmentItem, ExerciseLog, Habit, ReminderConfig, SleepLog, WaterLog } from '../types/lifesync';
 import { translateStoredCategory } from '../utils/activitySync';
+import { createDefaultReminder, normalizeReminderForSave } from '../utils/reminders';
 import {
   addDaysISO,
   calculateHabitCompletionRate,
@@ -69,6 +72,10 @@ export const HabitsModule: React.FC = () => {
     targetCount: '3',
     activeDays: [1, 2, 3, 4, 5, 6, 0] as number[],
   });
+  const [habitReminder, setHabitReminder] = useState<ReminderConfig>(() =>
+    createDefaultReminder(today, '08:00', 'daily', false)
+  );
+  const [habitAttachments, setHabitAttachments] = useState<AttachmentItem[]>([]);
   const [formError, setFormError] = useState('');
 
   const [targetModal, setTargetModal] = useState(false);
@@ -122,6 +129,8 @@ export const HabitsModule: React.FC = () => {
       targetCount: '3',
       activeDays: [1, 2, 3, 4, 5, 6, 0],
     });
+    setHabitReminder(createDefaultReminder(today, '08:00', 'daily', false));
+    setHabitAttachments([]);
     setFormError('');
     setModalOpen(true);
   };
@@ -137,6 +146,20 @@ export const HabitsModule: React.FC = () => {
       targetCount: String(h.targetCount || 1),
       activeDays: h.activeDays?.length ? h.activeDays : [1, 2, 3, 4, 5, 6, 0],
     });
+    setHabitReminder(
+      h.reminder
+        ? { ...h.reminder }
+        : createDefaultReminder(
+            today,
+            '08:00',
+            h.frequency === 'mingguan' || (h.activeDays?.length && h.activeDays.length < 7)
+              ? 'weekly'
+              : 'daily',
+            false,
+            h.activeDays
+          )
+    );
+    setHabitAttachments(h.attachments ? [...h.attachments] : []);
     setFormError('');
     setModalOpen(true);
   };
@@ -249,6 +272,7 @@ export const HabitsModule: React.FC = () => {
     }
     const targetCount = Math.max(1, Number(form.targetCount) || 1);
     const now = new Date().toISOString();
+    const normalizedReminder = normalizeReminderForSave(habitReminder, today, '08:00');
 
     if (editingHabit) {
       const nextName = form.name.trim();
@@ -266,6 +290,8 @@ export const HabitsModule: React.FC = () => {
                   frequency: form.frequency,
                   targetCount: form.frequency === 'harian' ? 1 : targetCount,
                   activeDays: form.activeDays,
+                  attachments: habitAttachments,
+                  reminder: normalizedReminder,
                   updatedAt: now,
                 }
               : h
@@ -286,6 +312,8 @@ export const HabitsModule: React.FC = () => {
         targetCount: form.frequency === 'harian' ? 1 : targetCount,
         activeDays: form.activeDays,
         completedDates: [],
+        attachments: habitAttachments,
+        reminder: normalizedReminder,
         createdAt: now,
         updatedAt: now,
       };
@@ -712,13 +740,13 @@ export const HabitsModule: React.FC = () => {
     .reduce((a, ex) => a + ex.durationMinutes, 0);
 
   return (
-    <div className="space-y-5 sm:space-y-7">
+    <div className="space-y-6 sm:space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
         <div>
-          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#141413] dark:text-[#F3F5F2]">
+          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF]">
             {isEn ? 'Habits' : 'Kebiasaan'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#72776F] dark:text-[#939A90] mt-0.5 sm:mt-1 tabular-nums">
+          <p className="text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] mt-0.5 sm:mt-1 tabular-nums">
             {overallTodayDone}/{overallTodayDue} {isEn ? 'done' : 'selesai'} · {waterSelected} ml {isEn ? 'water' : 'air'}
           </p>
         </div>
@@ -764,7 +792,7 @@ export const HabitsModule: React.FC = () => {
       {/* Sub-tabs */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex items-center gap-2">
-          <label htmlFor="habits-tab-select" className="text-xs font-semibold text-[#72776F] dark:text-[#939A90]">
+          <label htmlFor="habits-tab-select" className="text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2]">
             {isEn ? 'Section' : 'Bagian'}
           </label>
           <DropdownSelect
@@ -842,38 +870,39 @@ export const HabitsModule: React.FC = () => {
                             onClick={() => toggleDateCompletion(habit, selectedDate)}
                             className={`mt-0.5 w-6 h-6 rounded-full border-[1.5px] flex items-center justify-center shrink-0 transition-all active:scale-90 cursor-pointer ${
                               isDone
-                                ? 'bg-[#276749] border-transparent text-white shadow-xs'
-                                : 'border-[#C5CDC4] dark:border-[#39443F] hover:border-[#276749] dark:hover:border-[#67B892]'
+                                ? 'bg-gradient-to-br from-[#746DF0] to-[#4FB4D6] border-transparent text-white shadow-xs'
+                                : 'border-[#BFC7EC] dark:border-[#3B4470] hover:border-[#746DF0] dark:hover:border-[#9C96FB]'
                             }`}
                             aria-label={isEn ? `Mark ${habit.name}` : `Tandai ${habit.name}`}
                           >
                             {isDone ? (
                               <Check className="w-3.5 h-3.5" />
                             ) : (
-                              <span className="w-2 h-2 rounded-full bg-[#C5CDC4] dark:bg-[#39443F]" />
+                              <span className="w-2 h-2 rounded-full bg-[#BFC7EC] dark:bg-[#3B4470]" />
                             )}
                           </button>
                           <div className="min-w-0">
-                            <h3 className="font-display text-sm sm:text-base font-bold text-[#161A18] dark:text-[#EEF1EF] truncate">
+                            <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF] truncate">
                               {habit.name}
                             </h3>
-                            <p className="text-xs text-[#707872] dark:text-[#8B958F] mt-0.5">
+                            <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] mt-0.5">
                               {translateStoredCategory(habit.category, resolvedLanguage)} ·{' '}
                               {habit.frequency === 'harian'
                                 ? isEn ? 'Daily' : 'Harian'
                                 : isEn ? `Weekly (${habit.targetCount}x/wk)` : `Mingguan (${habit.targetCount}x/mgg)`}
-                              {!dueSelected && (isEn ? ' · Not scheduled today' : ' · Tidak terjadwal hari ini')}
+                              {!dueSelected && (isEn ? ' · Off today' : ' · Libur hari ini')}
                             </p>
                             {habit.cue && (
-                              <p className="text-xs font-medium text-[#276749] dark:text-[#76CEAA] mt-1">
+                              <p className="text-xs font-medium text-[#746DF0] dark:text-[#9C96FB] mt-1">
                                 {isEn ? 'Cue' : 'Pemicu'}: {habit.cue}
                               </p>
                             )}
                             {habit.description && (
-                              <p className="text-xs text-[#4B534E] dark:text-[#BFC7C2] mt-1">
+                              <p className="text-xs text-[#4B5174] dark:text-[#BFC4E2] mt-1">
                                 {habit.description}
                               </p>
                             )}
+                            <AttachmentListPreview attachments={habit.attachments} compact />
                           </div>
                         </div>
 
@@ -899,21 +928,21 @@ export const HabitsModule: React.FC = () => {
 
                       {/* 66-Day Habit Formation Progress */}
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[11px] text-[#707872] dark:text-[#8B958F] tabular-nums">
-                          <span>{isEn ? '66-day practice' : 'Latihan 66 hari'}</span>
-                          <span className="font-mono font-semibold text-[#161A18] dark:text-[#EEF1EF]">
+                        <div className="flex items-center justify-between text-[11px] text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
+                          <span>{isEn ? '66-day target' : 'Target 66 hari'}</span>
+                          <span className="font-mono font-semibold text-[#14162D] dark:text-[#F0F2FF]">
                             {Math.min(66, totalCompleted)}/66 ({auto66Pct}%)
                           </span>
                         </div>
-                        <div className="w-full h-2 bg-[#EFF2EF] dark:bg-[#1E2421] rounded-full overflow-hidden">
+                        <div className="w-full h-2 bg-[#F3F5FF] dark:bg-[#1D223B] rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-[#2E6F54] dark:bg-[#4A9E76] rounded-full transition-all duration-300"
+                            className="h-full bg-gradient-to-r from-[#746DF0] to-[#4FB4D6] rounded-full transition-all duration-300"
                             style={{ width: `${auto66Pct}%` }}
                           />
                         </div>
                       </div>
 
-                      <div className="pt-3 sm:pt-4 border-t border-[#DDE2DC] dark:border-[#29312D] flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+                      <div className="pt-3 sm:pt-4 border-t border-[#DCE1F7] dark:border-[#293052] flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
                         <div className="flex items-center gap-1 sm:gap-1.5">
                           {last7.map((dISO) => {
                             const checked = habit.completedDates.includes(dISO);
@@ -928,8 +957,8 @@ export const HabitsModule: React.FC = () => {
                                 title={formatDate(dISO, data.settings.dateFormat, resolvedLanguage)}
                                 className={`w-7 h-7 rounded-full text-[11px] font-semibold flex items-center justify-center transition-all hover:scale-105 active:scale-90 cursor-pointer ${
                                   checked
-                                    ? 'bg-[#276749] text-white shadow-xs'
-                                    : 'bg-[#EFF2EF] dark:bg-[#1E2421] text-[#707872] dark:text-[#8B958F] hover:bg-[#E2E8E2] dark:hover:bg-[#27302C]'
+                                    ? 'bg-gradient-to-br from-[#746DF0] to-[#4FB4D6] text-white shadow-xs'
+                                    : 'bg-[#F3F5FF] dark:bg-[#1D223B] text-[#7C82A6] dark:text-[#858CB2] hover:bg-[#ECEAFF] dark:hover:bg-[#22244A]'
                                 }`}
                               >
                                 {dayLetter}
@@ -939,11 +968,11 @@ export const HabitsModule: React.FC = () => {
                         </div>
 
                         <div className="flex items-center gap-2.5 sm:gap-3 text-xs tabular-nums">
-                          <span className="inline-flex items-center gap-1 font-semibold text-[#9B611B] dark:text-[#DFB570]">
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#E08724] dark:text-[#F2C179]">
                             <Flame className="w-3.5 h-3.5" />
                             {streak}{isEn ? 'd' : 'h'}
                           </span>
-                          <span className="font-mono text-[#4B534E] dark:text-[#BFC7C2]">
+                          <span className="font-mono text-[#4B5174] dark:text-[#BFC4E2]">
                             {rate30}%
                           </span>
                         </div>
@@ -954,8 +983,8 @@ export const HabitsModule: React.FC = () => {
               </div>
 
               {/* Kalender Konsistensi 30 Hari */}
-              <div className="paper-card p-4 sm:p-6">
-                <h3 className="font-display text-sm sm:text-base font-bold text-[#161A18] dark:text-[#EEF1EF] mb-3.5 sm:mb-4">
+              <div className="card-habits-vibrant p-5 sm:p-6">
+                <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF] mb-3.5 sm:mb-4">
                   {isEn ? '30-Day Consistency' : 'Konsistensi 30 Hari'}
                 </h3>
                 <div className="grid grid-cols-6 sm:grid-cols-10 gap-2 sm:gap-2.5 w-full">
@@ -966,12 +995,12 @@ export const HabitsModule: React.FC = () => {
                     const dayNumber = new Date(dISO + 'T00:00:00').getDate();
                     const cellClass =
                       ratio === 0
-                        ? 'bg-[#EFF2EF] dark:bg-[#1E2421] text-[#707872] dark:text-[#8B958F]'
+                        ? 'bg-[#F3F5FF] dark:bg-[#1D223B] text-[#7C82A6] dark:text-[#858CB2]'
                         : ratio < 0.4
-                        ? 'bg-[#F4E2E5] dark:bg-[#311D21] text-[#8E2D3A] dark:text-[#E899A3]'
+                        ? 'bg-[#FFE6EE] dark:bg-[#311A28] text-[#B83259] dark:text-[#F69AB6]'
                         : ratio < 0.8
-                        ? 'bg-[#E3ECF6] dark:bg-[#1A2736] text-[#274D7A] dark:text-[#8BB5E6]'
-                        : 'bg-[#2E6F54] text-white shadow-xs';
+                        ? 'bg-[#DFECFE] dark:bg-[#192842] text-[#285B8E] dark:text-[#87BAFA]'
+                        : 'bg-gradient-to-br from-[#746DF0] to-[#4FB4D6] text-white shadow-xs';
                     return (
                       <button
                         key={dISO}
@@ -979,7 +1008,7 @@ export const HabitsModule: React.FC = () => {
                         onClick={() => setSelectedDate(dISO)}
                         title={`${formatDate(dISO, data.settings.dateFormat, resolvedLanguage)}: ${done.length}/${due.length} ${isEn ? 'done' : 'selesai'}`}
                         className={`interactive-tile h-8 sm:h-9 w-full rounded-xl text-xs font-mono font-semibold flex items-center justify-center tabular-nums cursor-pointer ${cellClass} ${
-                          selectedDate === dISO ? 'ring-2 ring-[#326094] dark:ring-[#8BB5E6] ring-offset-1 dark:ring-offset-[#171B19]' : ''
+                          selectedDate === dISO ? 'ring-2 ring-[#746DF0] dark:ring-[#9C96FB] ring-offset-1 dark:ring-offset-[#161A2E]' : ''
                         }`}
                         aria-label={`${dISO}: ${done.length} ${isEn ? 'of' : 'dari'} ${due.length}`}
                       >
@@ -999,21 +1028,21 @@ export const HabitsModule: React.FC = () => {
             {/* Air Minum */}
             <div className="pastel-sky p-4 sm:p-6 flex flex-col justify-between gap-4 h-full min-w-0">
               <div>
-                <div className="flex items-center justify-between text-xs text-[#1E3A8A] dark:text-[#BFDBFE]">
+                <div className="flex items-center justify-between text-xs text-[#285B8E] dark:text-[#87BAFA]">
                   <span className="font-semibold">{isEn ? 'Daily Water Intake' : 'Air Minum Harian'}</span>
-                  <span className="w-8 h-8 rounded-full bg-white/80 dark:bg-[#191B18]/75 text-[#2563EB] dark:text-[#5B9DF9] flex items-center justify-center shadow-xs">
+                  <span className="w-8 h-8 rounded-full bg-white/85 dark:bg-[#161A2E]/80 text-[#3B9EE8] dark:text-[#74D2F5] flex items-center justify-center shadow-xs">
                     <Droplets className="w-4 h-4" />
                   </span>
                 </div>
-                <p className="text-xl sm:text-2xl font-bold font-mono text-[#141413] dark:text-[#F3F5F2] mt-1.5 sm:mt-2 tabular-nums">
+                <p className="text-xl sm:text-2xl font-bold font-mono text-[#14162D] dark:text-[#F0F2FF] mt-1.5 sm:mt-2 tabular-nums">
                   {waterSelected} ml
                 </p>
-                <p className="text-xs text-[#4B4F49] dark:text-[#C7CDC4] tabular-nums">
+                <p className="text-xs text-[#4B5174] dark:text-[#BFC4E2] tabular-nums">
                   {isEn ? 'Target' : 'Target'}: {data.health.targets.waterMl} ml
                 </p>
               <div className="w-full h-1.5 bg-white/65 dark:bg-black/25 rounded-full mt-2.5 sm:mt-3 overflow-hidden">
                   <div
-                    className="h-full bg-[#38618E] dark:bg-[#5E91C7] rounded-full transition-all duration-300"
+                    className="h-full bg-gradient-to-r from-[#4FB4D6] to-[#746DF0] rounded-full transition-all duration-300"
                     style={{ width: `${Math.min(100, Math.round((waterSelected / data.health.targets.waterMl) * 100))}%` }}
                   />
                 </div>
@@ -1046,16 +1075,16 @@ export const HabitsModule: React.FC = () => {
             {/* Tidur */}
             <div className="pastel-amber p-4 sm:p-6 flex flex-col justify-between gap-4 h-full min-w-0">
               <div>
-                <div className="flex items-center justify-between text-xs text-[#7A5114] dark:text-[#DFBD7D]">
+                <div className="flex items-center justify-between text-xs text-[#7D4B16] dark:text-[#F2C179]">
                   <span className="font-semibold">{isEn ? 'Sleep' : 'Tidur'}</span>
-                  <span className="w-8 h-8 rounded-full bg-white/80 dark:bg-[#171B19]/75 text-[#9B611B] dark:text-[#DFB570] flex items-center justify-center shadow-xs">
+                  <span className="w-8 h-8 rounded-full bg-white/85 dark:bg-[#161A2E]/80 text-[#E08724] dark:text-[#F2C179] flex items-center justify-center shadow-xs">
                     <Moon className="w-4 h-4" />
                   </span>
                 </div>
-                <p className="text-xl sm:text-2xl font-bold font-mono text-[#161A18] dark:text-[#EEF1EF] mt-1.5 sm:mt-2 tabular-nums">
+                <p className="text-xl sm:text-2xl font-bold font-mono text-[#14162D] dark:text-[#F0F2FF] mt-1.5 sm:mt-2 tabular-nums">
                   {sleepSelected ? `${sleepSelected.hours} ${isEn ? 'hrs' : 'jam'}` : '—'}
                 </p>
-                <p className="text-xs text-[#4B534E] dark:text-[#BFC7C2] tabular-nums">
+                <p className="text-xs text-[#4B5174] dark:text-[#BFC4E2] tabular-nums">
                   {sleepSelected
                     ? `${sleepSelected.bedtime} – ${sleepSelected.wakeTime}`
                     : `${isEn ? 'Target' : 'Target'} ${data.health.targets.sleepHours} ${isEn ? 'hrs' : 'jam'}`}
@@ -1073,21 +1102,21 @@ export const HabitsModule: React.FC = () => {
             {/* Olahraga */}
             <div className="pastel-sage p-4 sm:p-6 flex flex-col justify-between gap-4 h-full min-w-0">
               <div>
-                <div className="flex items-center justify-between text-xs text-[#215A40] dark:text-[#76CEAA]">
+                <div className="flex items-center justify-between text-xs text-[#0B6E64] dark:text-[#6DE2D5]">
                   <span className="font-semibold">{isEn ? 'Workout' : 'Olahraga'}</span>
-                  <span className="w-8 h-8 rounded-full bg-white/80 dark:bg-[#171B19]/75 text-[#276749] dark:text-[#76CEAA] flex items-center justify-center shadow-xs">
+                  <span className="w-8 h-8 rounded-full bg-white/85 dark:bg-[#161A2E]/80 text-[#0D9D8E] dark:text-[#6DE2D5] flex items-center justify-center shadow-xs">
                     <Activity className="w-4 h-4" />
                   </span>
                 </div>
-                <p className="text-xl sm:text-2xl font-bold font-mono text-[#161A18] dark:text-[#EEF1EF] mt-1.5 sm:mt-2 tabular-nums">
+                <p className="text-xl sm:text-2xl font-bold font-mono text-[#14162D] dark:text-[#F0F2FF] mt-1.5 sm:mt-2 tabular-nums">
                   {exerciseSelected} {isEn ? 'min' : 'menit'}
                 </p>
-                <p className="text-xs text-[#4B534E] dark:text-[#BFC7C2] tabular-nums">
+                <p className="text-xs text-[#4B5174] dark:text-[#BFC4E2] tabular-nums">
                   {isEn ? 'Target' : 'Target'} {data.health.targets.exerciseMinutes} {isEn ? 'min' : 'menit'}
                 </p>
                 <div className="w-full h-1.5 bg-white/65 dark:bg-black/25 rounded-full mt-2.5 sm:mt-3 overflow-hidden">
                   <div
-                    className="h-full bg-[#2E6F54] dark:bg-[#4A9E76] rounded-full transition-all duration-300"
+                    className="h-full bg-gradient-to-r from-[#0D9D8E] to-[#4FB4D6] rounded-full transition-all duration-300"
                     style={{ width: `${Math.min(100, Math.round((exerciseSelected / data.health.targets.exerciseMinutes) * 100))}%` }}
                   />
                 </div>
@@ -1107,32 +1136,32 @@ export const HabitsModule: React.FC = () => {
             {/* Riwayat Air Minum */}
             <div className="paper-card p-4 sm:p-6 space-y-3.5 h-full min-w-0">
               <div className="flex items-center justify-between">
-                <h3 className="font-display text-base font-bold text-[#161A18] dark:text-[#EEF1EF]">
+                <h3 className="font-display text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
                   {isEn ? 'Water History' : 'Riwayat Air Minum'}
                 </h3>
                 <button
                   type="button"
                   onClick={openWaterCreate}
-                  className="text-xs font-semibold text-[#1B5B72] dark:text-[#7AC5DE] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#3B9EE8] dark:text-[#74D2F5] hover:underline cursor-pointer"
                 >
                   {isEn ? '+ Add' : '+ Tambah'}
                 </button>
               </div>
               {data.health.waterLogs.length === 0 ? (
-                <p className="text-xs text-[#707872] dark:text-[#8B958F] py-6 text-center">
+                <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] py-6 text-center">
                   {isEn ? 'No water logs yet.' : 'Belum ada catatan air minum.'}
                 </p>
               ) : (
-                <div className="divide-y divide-[#DDE2DC] dark:divide-[#29312D]">
+                <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052]">
                   {data.health.waterLogs.slice(0, 8).map((w) => (
                     <div key={w.id} className="py-3 flex items-center justify-between text-xs gap-2">
                       <div>
-                        <p className="font-semibold text-[#161A18] dark:text-[#EEF1EF] tabular-nums">
+                        <p className="font-semibold text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
                           {formatDate(w.date, data.settings.dateFormat, resolvedLanguage)}
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="font-mono font-semibold text-[#1B5B72] dark:text-[#7AC5DE] tabular-nums mr-1">
+                        <span className="font-mono font-semibold text-[#3B9EE8] dark:text-[#74D2F5] tabular-nums mr-1">
                           {w.amountMl} ml
                         </span>
                         <button
@@ -1161,35 +1190,35 @@ export const HabitsModule: React.FC = () => {
             {/* Riwayat Tidur */}
             <div className="paper-card p-4 sm:p-6 space-y-3.5 h-full min-w-0">
               <div className="flex items-center justify-between">
-                <h3 className="font-display text-sm sm:text-base font-bold text-[#161A18] dark:text-[#EEF1EF]">
+                <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
                   {isEn ? 'Sleep History' : 'Riwayat Tidur'}
                 </h3>
                 <button
                   type="button"
                   onClick={openSleepCreate}
-                  className="text-xs font-semibold text-[#9B611B] dark:text-[#DFB570] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#E08724] dark:text-[#F2C179] hover:underline cursor-pointer"
                 >
                   {isEn ? '+ Add' : '+ Tambah'}
                 </button>
               </div>
               {data.health.sleepLogs.length === 0 ? (
-                <p className="text-xs text-[#707872] dark:text-[#8B958F] py-6 text-center">
+                <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] py-6 text-center">
                   {isEn ? 'No sleep logs yet.' : 'Belum ada catatan tidur.'}
                 </p>
               ) : (
-                <div className="divide-y divide-[#DDE2DC] dark:divide-[#29312D]">
+                <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052]">
                   {data.health.sleepLogs.slice(0, 8).map((s) => (
                     <div key={s.id} className="py-3 flex items-center justify-between text-xs gap-2">
                       <div>
-                        <p className="font-semibold text-[#161A18] dark:text-[#EEF1EF] tabular-nums">
+                        <p className="font-semibold text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
                           {formatDate(s.date, data.settings.dateFormat, resolvedLanguage)}
                         </p>
-                        <p className="text-[#707872] dark:text-[#8B958F] tabular-nums">
+                        <p className="text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
                           {s.bedtime} – {s.wakeTime}
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="font-mono font-semibold text-[#9B611B] dark:text-[#DFB570] tabular-nums mr-1">
+                        <span className="font-mono font-semibold text-[#E08724] dark:text-[#F2C179] tabular-nums mr-1">
                           {s.hours} {isEn ? 'hrs' : 'jam'}
                         </span>
                         <button
@@ -1218,33 +1247,33 @@ export const HabitsModule: React.FC = () => {
             {/* Riwayat Olahraga */}
             <div className="paper-card p-4 sm:p-6 space-y-3.5 h-full min-w-0">
               <div className="flex items-center justify-between">
-                <h3 className="font-display text-base font-bold text-[#161A18] dark:text-[#EEF1EF]">
+                <h3 className="font-display text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
                   {isEn ? 'Workout History' : 'Riwayat Olahraga'}
                 </h3>
                 <button
                   type="button"
                   onClick={openExerciseCreate}
-                  className="text-xs font-semibold text-[#276749] dark:text-[#76CEAA] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#0D9D8E] dark:text-[#6DE2D5] hover:underline cursor-pointer"
                 >
                   {isEn ? '+ Add' : '+ Tambah'}
                 </button>
               </div>
               {data.health.exerciseLogs.length === 0 ? (
-                <p className="text-xs text-[#707872] dark:text-[#8B958F] py-6 text-center">
+                <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] py-6 text-center">
                   {isEn ? 'No workout logs yet.' : 'Belum ada catatan olahraga.'}
                 </p>
               ) : (
-                <div className="divide-y divide-[#DDE2DC] dark:divide-[#29312D]">
+                <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052]">
                   {data.health.exerciseLogs.slice(0, 8).map((ex) => (
                     <div key={ex.id} className="py-3 flex items-center justify-between text-xs gap-2">
                       <div className="min-w-0">
-                        <p className="font-semibold text-[#161A18] dark:text-[#EEF1EF] truncate">{ex.activity}</p>
-                        <p className="text-[#707872] dark:text-[#8B958F] tabular-nums">
+                        <p className="font-semibold text-[#14162D] dark:text-[#F0F2FF] truncate">{ex.activity}</p>
+                        <p className="text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
                           {formatDate(ex.date, data.settings.dateFormat, resolvedLanguage)} · {translateStoredCategory(ex.intensity, resolvedLanguage)}
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="font-mono font-semibold text-[#276749] dark:text-[#76CEAA] tabular-nums mr-1">
+                        <span className="font-mono font-semibold text-[#0D9D8E] dark:text-[#6DE2D5] tabular-nums mr-1">
                           {ex.durationMinutes} {isEn ? 'min' : 'mnt'}
                         </span>
                         <button
@@ -1286,7 +1315,7 @@ export const HabitsModule: React.FC = () => {
             </p>
           )}
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Habit Name *' : 'Nama Kebiasaan *'}
             </label>
             <input
@@ -1298,13 +1327,13 @@ export const HabitsModule: React.FC = () => {
               required
             />
           </div>
-          <details className="rounded-2xl border border-[#E4EAE2] dark:border-[#292D28] bg-[#F6F9F5]/60 dark:bg-[#212420]/60 p-3.5 space-y-3">
-            <summary className="text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] cursor-pointer select-none">
+          <details className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF]/70 dark:bg-[#1D223B]/70 p-3.5 space-y-3">
+            <summary className="text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer select-none">
               {isEn ? 'Extra details (cue & notes)' : 'Detail tambahan (pengingat & keterangan)'}
             </summary>
             <div className="pt-3 space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                   {isEn ? 'Trigger Cue' : 'Pengingat Pemicu'}
                 </label>
                 <input
@@ -1316,7 +1345,7 @@ export const HabitsModule: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                   {isEn ? 'Description' : 'Keterangan'}
                 </label>
                 <textarea
@@ -1331,7 +1360,7 @@ export const HabitsModule: React.FC = () => {
           </details>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Category' : 'Kategori'}
               </label>
               <DropdownSelect
@@ -1346,7 +1375,7 @@ export const HabitsModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Frequency' : 'Frekuensi'}
               </label>
               <DropdownSelect
@@ -1364,7 +1393,7 @@ export const HabitsModule: React.FC = () => {
 
           {form.frequency === 'harian' ? (
             <div className="space-y-2">
-              <label htmlFor="habit-days-preset" className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4]">
+              <label htmlFor="habit-days-preset" className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2]">
                 {isEn ? 'Active Days' : 'Hari Aktif'}
               </label>
               <DropdownSelect
@@ -1404,7 +1433,7 @@ export const HabitsModule: React.FC = () => {
                     return (
                       <label
                         key={d.val}
-                        className="flex items-center gap-1.5 text-xs px-2 py-1.5 rounded-xl border border-[#E4EAE2] dark:border-[#292D28] text-[#161A18] dark:text-[#EEF1EF] cursor-pointer"
+                        className="flex items-center gap-1.5 text-xs px-2 py-1.5 rounded-xl border border-[#DCE1F7] dark:border-[#293052] text-[#14162D] dark:text-[#F0F2FF] cursor-pointer"
                       >
                         <input
                           type="checkbox"
@@ -1417,7 +1446,7 @@ export const HabitsModule: React.FC = () => {
                                 : [...form.activeDays, d.val],
                             });
                           }}
-                          className="accent-[#276749]"
+                          className="accent-[#746DF0] dark:accent-[#9C96FB]"
                         />
                         <span>{d.short}</span>
                       </label>
@@ -1428,7 +1457,7 @@ export const HabitsModule: React.FC = () => {
             </div>
           ) : (
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Weekly Target (times)' : 'Target per Minggu (kali)'}
               </label>
               <input
@@ -1441,6 +1470,16 @@ export const HabitsModule: React.FC = () => {
               />
             </div>
           )}
+
+          <AttachmentManager attachments={habitAttachments} onChange={setHabitAttachments} />
+
+          <ReminderFields
+            value={habitReminder}
+            onChange={setHabitReminder}
+            lang={resolvedLanguage}
+            fallbackDate={today}
+            fallbackTime="08:00"
+          />
 
           <div className="flex items-center justify-end gap-3 pt-2">
             <button
@@ -1464,7 +1503,7 @@ export const HabitsModule: React.FC = () => {
       <Modal open={targetModal} onClose={() => setTargetModal(false)} title={isEn ? 'Set Daily Health Targets' : 'Atur Target Kesehatan Harian'}>
         <form onSubmit={saveTargets} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Water Intake Target (ml)' : 'Target Air Minum (ml)'}
             </label>
             <input
@@ -1477,7 +1516,7 @@ export const HabitsModule: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Sleep Target (hours)' : 'Target Tidur (jam)'}
             </label>
             <input
@@ -1491,7 +1530,7 @@ export const HabitsModule: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Workout Target (minutes)' : 'Target Olahraga (menit)'}
             </label>
             <input
@@ -1523,7 +1562,7 @@ export const HabitsModule: React.FC = () => {
         <form onSubmit={saveWater} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Date' : 'Tanggal'}
               </label>
               <input
@@ -1535,7 +1574,7 @@ export const HabitsModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Amount (ml)' : 'Jumlah (ml)'}
               </label>
               <input
@@ -1569,13 +1608,13 @@ export const HabitsModule: React.FC = () => {
         <form onSubmit={saveSleep} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Date' : 'Tanggal'}
               </label>
               <input type="date" value={sleepForm.date} onChange={(e) => setSleepForm({ ...sleepForm, date: e.target.value })} className="editorial-input w-full px-3 py-2 text-sm" required />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Total Hours' : 'Total Jam'}
               </label>
               <input type="number" min="0.5" max="24" step="0.5" value={sleepForm.hours} onChange={(e) => setSleepForm({ ...sleepForm, hours: e.target.value })} className="editorial-input w-full px-3 py-2 text-sm font-mono" required />
@@ -1583,13 +1622,13 @@ export const HabitsModule: React.FC = () => {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Bedtime' : 'Jam Tidur'}
               </label>
               <input type="time" value={sleepForm.bedtime} onChange={(e) => setSleepForm({ ...sleepForm, bedtime: e.target.value })} className="editorial-input w-full px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Wake Time' : 'Jam Bangun'}
               </label>
               <input type="time" value={sleepForm.wakeTime} onChange={(e) => setSleepForm({ ...sleepForm, wakeTime: e.target.value })} className="editorial-input w-full px-3 py-2 text-sm" />
@@ -1614,26 +1653,26 @@ export const HabitsModule: React.FC = () => {
       >
         <form onSubmit={saveExercise} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Activity Type *' : 'Jenis Aktivitas *'}
             </label>
             <input type="text" value={exerciseForm.activity} onChange={(e) => setExerciseForm({ ...exerciseForm, activity: e.target.value })} placeholder={isEn ? 'e.g. Morning run / Yoga / Cycling' : 'Contoh: Lari pagi / Senam / Bersepeda'} className="editorial-input w-full px-3 py-2 text-sm" required />
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Date' : 'Tanggal'}
               </label>
               <input type="date" value={exerciseForm.date} onChange={(e) => setExerciseForm({ ...exerciseForm, date: e.target.value })} className="editorial-input w-full px-3 py-2 text-sm" required />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Duration (min)' : 'Durasi (mnt)'}
               </label>
               <input type="number" min="1" value={exerciseForm.durationMinutes} onChange={(e) => setExerciseForm({ ...exerciseForm, durationMinutes: e.target.value })} className="editorial-input w-full px-3 py-2 text-sm font-mono" required />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Intensity' : 'Intensitas'}
               </label>
               <DropdownSelect

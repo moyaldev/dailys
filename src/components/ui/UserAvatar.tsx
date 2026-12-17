@@ -142,7 +142,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   if (settings.avatarType === 'upload' && settings.avatarPhoto) {
     return (
       <div
-        className={`${sizeClass} rounded-full overflow-hidden border border-[#E4EAE2] dark:border-[#292D28] bg-[#F6F9F5] dark:bg-[#212420] shrink-0 ${className}`}
+        className={`${sizeClass} rounded-full overflow-hidden border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF] dark:bg-[#1D223B] shrink-0 ${className}`}
       >
         <img
           src={settings.avatarPhoto}
@@ -159,7 +159,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
 
   return (
     <div
-      className={`${sizeClass} rounded-full overflow-hidden border border-[#E4EAE2] dark:border-[#292D28] flex items-center justify-center shrink-0 ${preset.bg} ${textClass} ${className}`}
+      className={`${sizeClass} rounded-full overflow-hidden border border-[#DCE1F7] dark:border-[#293052] flex items-center justify-center shrink-0 ${preset.bg} ${textClass} ${className}`}
     >
       {preset.render(initials)}
     </div>

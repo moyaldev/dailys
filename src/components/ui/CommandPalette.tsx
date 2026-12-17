@@ -61,7 +61,7 @@ export const CommandPalette: React.FC = () => {
         id: 'act-task',
         label: isEn ? 'Add New Task' : 'Tambah Tugas Baru',
         group: quickGroup,
-        icon: <Plus className="w-4 h-4 text-[#276749] dark:text-[#76CEAA]" />,
+        icon: <Plus className="w-4 h-4 text-[#746DF0] dark:text-[#9C96FB]" />,
         onRun: () => {
           setActiveModule('tasks');
           setQuickCreate('task');
@@ -71,7 +71,7 @@ export const CommandPalette: React.FC = () => {
         id: 'act-tx',
         label: isEn ? 'Record Income / Expense' : 'Catat Pemasukan / Pengeluaran',
         group: quickGroup,
-        icon: <Wallet className="w-4 h-4 text-[#195C47] dark:text-[#76CEAA]" />,
+        icon: <Wallet className="w-4 h-4 text-[#0D9D8E] dark:text-[#6DE2D5]" />,
         onRun: () => {
           setActiveModule('finance');
           setQuickCreate('transaction');
@@ -91,7 +91,7 @@ export const CommandPalette: React.FC = () => {
         id: 'act-review',
         label: isEn ? 'Start Weekly Review (4 Steps)' : 'Mulai Review Mingguan (4 Langkah)',
         group: quickGroup,
-        icon: <ClipboardCheck className="w-4 h-4 text-[#276749] dark:text-[#76CEAA]" />,
+        icon: <ClipboardCheck className="w-4 h-4 text-[#746DF0] dark:text-[#9C96FB]" />,
         onRun: () => setWeeklyReviewOpen(true),
       },
       {
@@ -129,7 +129,7 @@ export const CommandPalette: React.FC = () => {
       id: `nav-${item.id}`,
       label: `${isEn ? 'Open' : 'Buka'} ${getNavLabel(item.id, resolvedLanguage).label}`,
       group: isEn ? 'Navigation' : 'Navigasi',
-      icon: <ArrowRight className="w-4 h-4 text-[#707872] dark:text-[#8B958F]" />,
+      icon: <ArrowRight className="w-4 h-4 text-[#7C82A6] dark:text-[#858CB2]" />,
       onRun: () => setActiveModule(item.id as ModuleId),
     }));
 
@@ -143,7 +143,7 @@ export const CommandPalette: React.FC = () => {
             id: `tk-${t.id}`,
             label: t.title,
             group: isEn ? 'Tasks' : 'Tugas',
-            icon: <CheckSquare className="w-4 h-4 text-[#276749] dark:text-[#76CEAA]" />,
+            icon: <CheckSquare className="w-4 h-4 text-[#746DF0] dark:text-[#9C96FB]" />,
             onRun: () => setActiveModule('tasks'),
           })
         );
@@ -206,7 +206,7 @@ export const CommandPalette: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[65] flex items-start justify-center pt-[12vh] px-4 bg-[#141413]/45 backdrop-blur-[3px]"
+      className="fixed inset-0 z-[65] flex items-start justify-center pt-[12vh] px-4 bg-[#14162D]/45 backdrop-blur-[4px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) setCommandOpen(false);
       }}
@@ -215,8 +215,8 @@ export const CommandPalette: React.FC = () => {
       aria-label={isEn ? 'Command Palette' : 'Pencarian Cepat'}
     >
       <div className="w-full max-w-xl paper-card overflow-hidden shadow-2xl">
-        <div className="flex items-center gap-3 px-5 sm:px-6 py-4 border-b border-[#DDE2DC] dark:border-[#29312D] bg-[#F5F7F5] dark:bg-[#1C211F]">
-          <Search className="w-4 h-4 text-[#161A18] dark:text-[#EEF1EF] shrink-0" />
+        <div className="flex items-center gap-3 px-5 sm:px-6 py-4 border-b border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF] dark:bg-[#1D223B]">
+          <Search className="w-4 h-4 text-[#14162D] dark:text-[#F0F2FF] shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -227,16 +227,16 @@ export const CommandPalette: React.FC = () => {
                 ? 'Type a command or search tasks, notes, goals...'
                 : 'Ketik perintah atau cari tugas, catatan, tujuan...'
             }
-            className="flex-1 bg-transparent text-sm text-[#161A18] dark:text-[#EEF1EF] placeholder-[#707872] outline-none"
+            className="flex-1 bg-transparent text-sm text-[#14162D] dark:text-[#F0F2FF] placeholder-[#7C82A6] outline-none"
           />
-          <kbd className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white dark:bg-[#1E2421] border border-[#DDE2DC] dark:border-[#29312D] text-[#707872] dark:text-[#8B958F]">
+          <kbd className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white dark:bg-[#161A2E] border border-[#DCE1F7] dark:border-[#293052] text-[#7C82A6] dark:text-[#858CB2]">
             ESC
           </kbd>
         </div>
 
-        <div className="max-h-80 overflow-y-auto divide-y divide-[#DDE2DC] dark:divide-[#29312D]">
+        <div className="max-h-80 overflow-y-auto divide-y divide-[#DCE1F7] dark:divide-[#293052]">
           {results.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[#707872] dark:text-[#8B958F]">
+            <div className="py-8 text-center text-xs text-[#7C82A6] dark:text-[#858CB2]">
               {isEn
                 ? `No commands or items found for "${query}"`
                 : `Tidak ditemukan perintah atau data untuk "${query}"`}
@@ -250,15 +250,15 @@ export const CommandPalette: React.FC = () => {
                   item.onRun();
                   setCommandOpen(false);
                 }}
-                className="w-full flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 text-left hover:bg-[#EFF2EF] dark:hover:bg-[#1E2421] transition-colors cursor-pointer"
+                className="w-full flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 text-left hover:bg-[#F3F5FF] dark:hover:bg-[#1D223B] transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   {item.icon}
-                  <span className="text-sm font-medium text-[#161A18] dark:text-[#EEF1EF] truncate">
+                  <span className="text-sm font-medium text-[#14162D] dark:text-[#F0F2FF] truncate">
                     {item.label}
                   </span>
                 </div>
-                <span className="text-[11px] font-medium text-[#707872] dark:text-[#8B958F] shrink-0">{item.group}</span>
+                <span className="text-[11px] font-medium text-[#7C82A6] dark:text-[#858CB2] shrink-0">{item.group}</span>
               </button>
             ))
           )}

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  BellRing,
   Check,
   Edit2,
   PiggyBank,
@@ -16,15 +17,22 @@ import { SimpleBarChart, SimpleDonutChart } from '../components/ui/Charts';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
 import { DropdownSelect } from '../components/ui/DropdownSelect';
+import { ReminderFields } from '../components/ui/ReminderFields';
 import {
   BudgetItem,
   DebtItem,
   FinanceSubscription,
+  ReminderConfig,
   SavingsGoal,
   Transaction,
   Wallet,
 } from '../types/lifesync';
 import { translateStoredCategory } from '../utils/activitySync';
+import {
+  createDefaultReminder,
+  formatReminderSummary,
+  normalizeReminderForSave,
+} from '../utils/reminders';
 import {
   autoCategorizeExpense,
   createTrashItem,
@@ -34,7 +42,6 @@ import {
   generateId,
   getCurrentMonthISO,
   getTodayISO,
-  mapCategoryTo503020,
   parseFormattedNumber,
   partitionActivities,
   syncActivityTitles,
@@ -42,7 +49,7 @@ import {
 
 const EXPENSE_CATS = ['Makanan & Minuman', 'Transportasi', 'Tagihan & Utilitas', 'Belanja', 'Kesehatan', 'Hiburan', 'Pendidikan', 'Tabungan', 'Lainnya'];
 const INCOME_CATS = ['Gaji', 'Freelance', 'Usaha', 'Investasi', 'Hadiah', 'Lainnya'];
-const DONUT_COLORS = ['#141413', '#5B9DF9', '#F2B42D', '#E11D48', '#246348', '#78B5FC', '#72776F', '#4B4F49'];
+const DONUT_COLORS = ['#746DF0', '#4FB4D6', '#0D9D8E', '#E24A72', '#E08724', '#3B9EE8', '#7C82A6', '#4B5174'];
 
 type FinanceTab = 'overview' | 'wallets' | 'budgets' | 'savings' | 'debts' | 'subscriptions';
 
@@ -80,7 +87,13 @@ export const FinanceModule: React.FC = () => {
 
   const [budgetModal, setBudgetModal] = useState(false);
   const [editingBudget, setEditingBudget] = useState<BudgetItem | null>(null);
-  const [budgetForm, setBudgetForm] = useState({ category: EXPENSE_CATS[0], month: getCurrentMonthISO(), limitAmount: '' });
+  const [budgetForm, setBudgetForm] = useState({
+    category: '',
+    month: getCurrentMonthISO(),
+    limitAmount: '',
+    targetPercent: '',
+    linkedCategories: [] as string[],
+  });
 
   const [savingModal, setSavingModal] = useState(false);
   const [editingSaving, setEditingSaving] = useState<SavingsGoal | null>(null);
@@ -98,6 +111,9 @@ export const FinanceModule: React.FC = () => {
   const [debtModal, setDebtModal] = useState(false);
   const [editingDebt, setEditingDebt] = useState<DebtItem | null>(null);
   const [debtForm, setDebtForm] = useState({ person: '', type: 'utang' as DebtItem['type'], amount: '', dueDate: '', note: '' });
+  const [debtReminder, setDebtReminder] = useState<ReminderConfig>(() =>
+    createDefaultReminder(getTodayISO(), '09:00', 'once', false)
+  );
 
   // Settlement modal linking Debt -> Transaction + Wallet
   const [settleDebtTarget, setSettleDebtTarget] = useState<DebtItem | null>(null);
@@ -114,6 +130,9 @@ export const FinanceModule: React.FC = () => {
     nextDate: getTodayISO(),
     status: 'aktif' as FinanceSubscription['status'],
   });
+  const [subReminder, setSubReminder] = useState<ReminderConfig>(() =>
+    createDefaultReminder(getTodayISO(), '09:00', 'monthly', false)
+  );
 
   const [formError, setFormError] = useState('');
   const [chartDrilldown, setChartDrilldown] = useState<
@@ -173,28 +192,33 @@ export const FinanceModule: React.FC = () => {
     );
   }, [walletBalances, data.finance.wallets.length, data.finance.transactions]);
 
+  const getBudgetSpent = (b: BudgetItem, txs: Transaction[]) => {
+    const budgetNameLower = b.category.trim().toLowerCase();
+    const linked = (b.linkedCategories || []).map((c) => c.trim().toLowerCase()).filter(Boolean);
+    return txs
+      .filter((t) => {
+        if (t.type !== 'pengeluaran' || !t.date.startsWith(b.month)) return false;
+        const txCat = t.category.trim().toLowerCase();
+        const txNote = (t.note || '').trim().toLowerCase();
+        if (linked.length > 0) {
+          return linked.includes(txCat) || txCat === budgetNameLower;
+        }
+        return txCat === budgetNameLower || (budgetNameLower.length >= 2 && txNote.includes(budgetNameLower));
+      })
+      .reduce((acc, t) => acc + t.amount, 0);
+  };
+
   const monthStats = useMemo(() => {
     const monthTx = data.finance.transactions.filter((tx) => tx.date.startsWith(selectedMonth));
     const income = monthTx.filter((t) => t.type === 'pemasukan').reduce((a, t) => a + t.amount, 0);
     const expense = monthTx.filter((t) => t.type === 'pengeluaran').reduce((a, t) => a + t.amount, 0);
-    const needsSpent = monthTx
-      .filter((t) => t.type === 'pengeluaran' && mapCategoryTo503020(t.category) === 'needs')
-      .reduce((a, t) => a + t.amount, 0);
-    const wantsSpent = monthTx
-      .filter((t) => t.type === 'pengeluaran' && mapCategoryTo503020(t.category) === 'wants')
-      .reduce((a, t) => a + t.amount, 0);
-    return { income, expense, net: income - expense, needsSpent, wantsSpent };
+    return { income, expense, net: income - expense };
   }, [data.finance.transactions, selectedMonth]);
 
   const integratedSummary = useMemo(() => {
     const monthBudgets = data.finance.budgets.filter((b) => b.month === selectedMonth);
     const totalBudgetLimit = monthBudgets.reduce((a, b) => a + b.limitAmount, 0);
-    const totalBudgetSpent = monthBudgets.reduce((acc, b) => {
-      const s = data.finance.transactions
-        .filter((t) => t.type === 'pengeluaran' && t.date.startsWith(b.month) && t.category === b.category)
-        .reduce((x, t) => x + t.amount, 0);
-      return acc + s;
-    }, 0);
+    const totalBudgetSpent = monthBudgets.reduce((acc, b) => acc + getBudgetSpent(b, data.finance.transactions), 0);
     const totalSaved = data.finance.savingsGoals.reduce((a, g) => a + g.savedAmount, 0);
     const unpaidDebts = data.finance.debts.filter((d) => !d.isPaid && d.type === 'utang').reduce((a, d) => a + d.amount, 0);
     const unpaidReceivables = data.finance.debts.filter((d) => !d.isPaid && d.type === 'piutang').reduce((a, d) => a + d.amount, 0);
@@ -212,28 +236,26 @@ export const FinanceModule: React.FC = () => {
     };
   }, [data.finance, selectedMonth]);
 
-  const rule503020 = useMemo(() => {
-    const baseIncome = monthStats.income;
-    const needsLimit = Math.round(baseIncome * 0.5);
-    const wantsLimit = Math.round(baseIncome * 0.3);
-    const savingsTarget = Math.round(baseIncome * 0.2);
-
+  const customBudgetOverview = useMemo(() => {
+    const monthBudgets = data.finance.budgets.filter((b) => b.month === selectedMonth);
+    const totalLimit = monthBudgets.reduce((a, b) => a + b.limitAmount, 0);
+    const totalSpent = monthBudgets.reduce((a, b) => a + getBudgetSpent(b, data.finance.transactions), 0);
     const [yr, mo] = selectedMonth.split('-').map(Number);
     const daysInMonth = new Date(yr, mo, 0).getDate();
     const isCurMonth = selectedMonth === getCurrentMonthISO();
     const daysLeft = isCurMonth ? Math.max(1, daysInMonth - new Date().getDate() + 1) : daysInMonth;
-    const spendBudget = baseIncome > 0 ? Math.round(baseIncome * 0.8) : 0;
-    const safeDaily = spendBudget > 0 ? Math.max(0, Math.round((spendBudget - monthStats.expense) / daysLeft)) : 0;
+    const referenceCap = totalLimit > 0 ? totalLimit : monthStats.income;
+    const referenceSpent = totalLimit > 0 ? totalSpent : monthStats.expense;
+    const safeDaily = referenceCap > 0 ? Math.max(0, Math.round((referenceCap - referenceSpent) / daysLeft)) : 0;
 
     return {
-      baseIncome,
-      needsLimit,
-      wantsLimit,
-      savingsTarget,
+      monthBudgets,
+      totalLimit,
+      totalSpent,
       safeDaily,
-      actualSavings: Math.max(0, baseIncome - monthStats.expense),
+      daysLeft,
     };
-  }, [monthStats, selectedMonth]);
+  }, [data.finance.budgets, data.finance.transactions, monthStats, selectedMonth]);
 
   const handleQuickTxTypeChange = (tp: Transaction['type']) => {
     setQuickTxType(tp);
@@ -312,8 +334,8 @@ export const FinanceModule: React.FC = () => {
         label,
         fullLabel,
         values: [
-          { name: isEn ? 'Income' : 'Pemasukan', value: inc, color: '#0F8A72' },
-          { name: isEn ? 'Expense' : 'Pengeluaran', value: exp, color: '#C93B4B' },
+          { name: isEn ? 'Income' : 'Pemasukan', value: inc, color: '#0D9D8E' },
+          { name: isEn ? 'Expense' : 'Pengeluaran', value: exp, color: '#E24A72' },
         ],
       });
     }
@@ -498,13 +520,35 @@ export const FinanceModule: React.FC = () => {
     setWalletModal(false);
   };
 
+  const openBudgetCreate = () => {
+    setEditingBudget(null);
+    setBudgetForm({
+      category: '',
+      month: selectedMonth,
+      limitAmount: '',
+      targetPercent: '',
+      linkedCategories: [],
+    });
+    setFormError('');
+    setBudgetModal(true);
+  };
+
   const saveBudget = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanName = budgetForm.category.trim();
+    if (!cleanName) {
+      setFormError(isEn ? 'Budget name is required.' : 'Nama anggaran wajib diisi.');
+      return;
+    }
     const limitAmount = parseFormattedNumber(budgetForm.limitAmount);
     if (!limitAmount || limitAmount <= 0) {
       setFormError(isEn ? 'Budget limit must be greater than 0.' : 'Batas anggaran harus lebih dari 0.');
       return;
     }
+    const pctNum = Number(budgetForm.targetPercent);
+    const validPct = Number.isFinite(pctNum) && pctNum > 0 ? Math.min(100, Math.round(pctNum)) : undefined;
+    const linked = budgetForm.linkedCategories.length > 0 ? budgetForm.linkedCategories : undefined;
+
     if (editingBudget) {
       updateData((prev) => ({
         ...prev,
@@ -512,7 +556,14 @@ export const FinanceModule: React.FC = () => {
           ...prev.finance,
           budgets: prev.finance.budgets.map((b) =>
             b.id === editingBudget.id
-              ? { ...b, category: budgetForm.category, month: budgetForm.month, limitAmount }
+              ? {
+                  ...b,
+                  category: cleanName,
+                  month: budgetForm.month,
+                  limitAmount,
+                  linkedCategories: linked,
+                  targetPercent: validPct,
+                }
               : b
           ),
         },
@@ -521,9 +572,11 @@ export const FinanceModule: React.FC = () => {
     } else {
       const nb: BudgetItem = {
         id: generateId(),
-        category: budgetForm.category,
+        category: cleanName,
         month: budgetForm.month,
         limitAmount,
+        ...(linked ? { linkedCategories: linked } : {}),
+        ...(validPct !== undefined ? { targetPercent: validPct } : {}),
       };
       updateData(
         (prev) => ({
@@ -538,7 +591,7 @@ export const FinanceModule: React.FC = () => {
           refType: 'budget',
         }
       );
-      showToast(isEn ? 'Monthly budget saved.' : 'Anggaran bulanan ditetapkan.');
+      showToast(isEn ? 'Custom budget saved.' : 'Anggaran disimpan.');
     }
     setBudgetModal(false);
   };
@@ -665,6 +718,11 @@ export const FinanceModule: React.FC = () => {
       setFormError(isEn ? 'Party name and valid amount are required.' : 'Nama pihak dan nominal wajib diisi.');
       return;
     }
+    const normalizedReminder = normalizeReminderForSave(
+      debtReminder,
+      debtForm.dueDate || getTodayISO(),
+      '09:00'
+    );
     if (editingDebt) {
       updateData((prev) => ({
         ...prev,
@@ -679,6 +737,7 @@ export const FinanceModule: React.FC = () => {
                   amount,
                   dueDate: debtForm.dueDate,
                   note: debtForm.note.trim(),
+                  reminder: normalizedReminder,
                 }
               : d
           ),
@@ -694,6 +753,7 @@ export const FinanceModule: React.FC = () => {
         dueDate: debtForm.dueDate,
         isPaid: false,
         note: debtForm.note.trim(),
+        reminder: normalizedReminder,
         createdAt: new Date().toISOString(),
       };
       updateData(
@@ -769,13 +829,20 @@ export const FinanceModule: React.FC = () => {
       setFormError(isEn ? 'Bill name and amount are required.' : 'Nama tagihan dan biaya wajib diisi.');
       return;
     }
+    const normalizedReminder = normalizeReminderForSave(
+      subReminder,
+      subForm.nextDate || getTodayISO(),
+      '09:00'
+    );
     if (editingSub) {
       updateData((prev) => ({
         ...prev,
         finance: {
           ...prev.finance,
           subscriptions: prev.finance.subscriptions.map((s) =>
-            s.id === editingSub.id ? { ...s, ...subForm, name: subForm.name.trim(), amount } : s
+            s.id === editingSub.id
+              ? { ...s, ...subForm, name: subForm.name.trim(), amount, reminder: normalizedReminder }
+              : s
           ),
         },
       }));
@@ -789,6 +856,7 @@ export const FinanceModule: React.FC = () => {
         walletId: subForm.walletId,
         nextDate: subForm.nextDate,
         status: subForm.status,
+        reminder: normalizedReminder,
         createdAt: new Date().toISOString(),
       };
       updateData(
@@ -846,16 +914,16 @@ export const FinanceModule: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5 sm:space-y-7">
+    <div className="space-y-6 sm:space-y-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
         <div>
-          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#141413] dark:text-[#F3F5F2]">
+          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF]">
             {isEn ? 'Finance' : 'Keuangan'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#72776F] dark:text-[#939A90] mt-0.5 sm:mt-1 tabular-nums">
+          <p className="text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] mt-0.5 sm:mt-1 tabular-nums">
             {isEn ? 'Balance:' : 'Saldo:'}{' '}
-            <span className="font-mono font-semibold text-[#141413] dark:text-[#F3F5F2]">
+            <span className="font-mono font-semibold text-[#14162D] dark:text-[#F0F2FF]">
               {formatCurrency(totalBalance)}
             </span>
           </p>
@@ -885,13 +953,13 @@ export const FinanceModule: React.FC = () => {
           type="button"
           onClick={() => setTab('wallets')}
           className={`pastel-sky interactive-tile text-left p-3.5 sm:p-5 flex flex-col justify-between min-w-0 h-full cursor-pointer ${
-            tab === 'wallets' ? 'ring-2 ring-[#326094] dark:ring-[#8BB5E6]' : ''
+            tab === 'wallets' ? 'ring-2 ring-[#3B9EE8] dark:ring-[#87BAFA]' : ''
           }`}
         >
-          <p className="text-[11px] sm:text-xs font-semibold text-[#274D7A] dark:text-[#98BCE8]">
+          <p className="text-[11px] sm:text-xs font-semibold text-[#285B8E] dark:text-[#87BAFA]">
             {isEn ? 'Wallets' : 'Dompet'} ({data.finance.wallets.length})
           </p>
-          <p className="text-base sm:text-lg font-bold font-mono text-[#161A18] dark:text-[#EEF1EF] mt-1 tabular-nums truncate">
+          <p className="text-base sm:text-lg font-bold font-mono text-[#14162D] dark:text-[#F0F2FF] mt-1 tabular-nums truncate">
             {formatCurrency(totalBalance)}
           </p>
         </button>
@@ -900,16 +968,16 @@ export const FinanceModule: React.FC = () => {
           type="button"
           onClick={() => setTab('overview')}
           className={`pastel-sage interactive-tile text-left p-3.5 sm:p-5 flex flex-col justify-between min-w-0 h-full cursor-pointer ${
-            tab === 'overview' ? 'ring-2 ring-[#276749] dark:ring-[#67B892]' : ''
+            tab === 'overview' ? 'ring-2 ring-[#0D9D8E] dark:ring-[#6DE2D5]' : ''
           }`}
         >
-          <p className="text-[11px] sm:text-xs font-semibold text-[#1E533B] dark:text-[#86CFA9]">
+          <p className="text-[11px] sm:text-xs font-semibold text-[#0D9D8E] dark:text-[#6DE2D5]">
             {isEn ? 'Cash Flow' : 'Arus Kas'}
           </p>
-          <p className={`text-base sm:text-lg font-bold font-mono mt-1 tabular-nums truncate ${monthStats.net >= 0 ? 'text-[#195B44] dark:text-[#76CEAA]' : 'text-[#8E2D3A] dark:text-[#E899A3]'}`}>
+          <p className={`text-base sm:text-lg font-bold font-mono mt-1 tabular-nums truncate ${monthStats.net >= 0 ? 'text-[#0D9D8E] dark:text-[#6DE2D5]' : 'text-[#B83259] dark:text-[#F69AB6]'}`}>
             {monthStats.net >= 0 ? '+' : ''}{formatCurrency(monthStats.net)}
           </p>
-          <p className="text-[10px] sm:text-[11px] text-[#4B534E] dark:text-[#BFC7C2] mt-0.5 sm:mt-1 tabular-nums truncate">
+          <p className="text-[10px] sm:text-[11px] text-[#4B5174] dark:text-[#BFC4E2] mt-0.5 sm:mt-1 tabular-nums truncate">
             +{formatCurrency(monthStats.income)} · -{formatCurrency(monthStats.expense)}
           </p>
         </button>
@@ -918,16 +986,16 @@ export const FinanceModule: React.FC = () => {
           type="button"
           onClick={() => setTab(integratedSummary.budgetCount > 0 ? 'budgets' : 'savings')}
           className={`pastel-amber interactive-tile text-left p-3.5 sm:p-5 flex flex-col justify-between min-w-0 h-full cursor-pointer ${
-            tab === 'budgets' || tab === 'savings' ? 'ring-2 ring-[#9B611B] dark:ring-[#DFB570]' : ''
+            tab === 'budgets' || tab === 'savings' ? 'ring-2 ring-[#E08724] dark:ring-[#F2C179]' : ''
           }`}
         >
-          <p className="text-[11px] sm:text-xs font-semibold text-[#764F12] dark:text-[#DFBC7A]">
+          <p className="text-[11px] sm:text-xs font-semibold text-[#9C5C1A] dark:text-[#F2C179]">
             {isEn ? 'Savings' : 'Tabungan'}
           </p>
-          <p className="text-base sm:text-lg font-bold font-mono text-[#161A18] dark:text-[#EEF1EF] mt-1 tabular-nums truncate">
+          <p className="text-base sm:text-lg font-bold font-mono text-[#14162D] dark:text-[#F0F2FF] mt-1 tabular-nums truncate">
             {formatCurrency(integratedSummary.totalSaved)}
           </p>
-          <p className="text-[10px] sm:text-[11px] text-[#4B534E] dark:text-[#BFC7C2] mt-0.5 sm:mt-1 tabular-nums truncate">
+          <p className="text-[10px] sm:text-[11px] text-[#4B5174] dark:text-[#BFC4E2] mt-0.5 sm:mt-1 tabular-nums truncate">
             {integratedSummary.budgetCount > 0
               ? `${isEn ? 'Spent' : 'Terpakai'} ${formatCurrency(integratedSummary.totalBudgetSpent)}`
               : `${data.finance.savingsGoals.length} ${isEn ? 'goals' : 'target'}`}
@@ -938,16 +1006,16 @@ export const FinanceModule: React.FC = () => {
           type="button"
           onClick={() => setTab(integratedSummary.unpaidDebts > 0 || integratedSummary.unpaidReceivables > 0 ? 'debts' : 'subscriptions')}
           className={`pastel-rose interactive-tile text-left p-3.5 sm:p-5 flex flex-col justify-between min-w-0 h-full cursor-pointer ${
-            tab === 'debts' || tab === 'subscriptions' ? 'ring-2 ring-[#A33645] dark:ring-[#E899A3]' : ''
+            tab === 'debts' || tab === 'subscriptions' ? 'ring-2 ring-[#E24A72] dark:ring-[#F69AB6]' : ''
           }`}
         >
-          <p className="text-[11px] sm:text-xs font-semibold text-[#8E2D3A] dark:text-[#E899A3]">
+          <p className="text-[11px] sm:text-xs font-semibold text-[#B83259] dark:text-[#F69AB6]">
             {isEn ? 'Debts & Bills' : 'Utang & Tagihan'}
           </p>
-          <p className="text-base sm:text-lg font-bold font-mono text-[#8E2D3A] dark:text-[#E899A3] mt-1 tabular-nums truncate">
+          <p className="text-base sm:text-lg font-bold font-mono text-[#B83259] dark:text-[#F69AB6] mt-1 tabular-nums truncate">
             {formatCurrency(integratedSummary.unpaidDebts)}
           </p>
-          <p className="text-[10px] sm:text-[11px] text-[#4B534E] dark:text-[#BFC7C2] mt-0.5 sm:mt-1 tabular-nums truncate">
+          <p className="text-[10px] sm:text-[11px] text-[#4B5174] dark:text-[#BFC4E2] mt-0.5 sm:mt-1 tabular-nums truncate">
             {isEn ? 'Receivables' : 'Piutang'} {formatCurrency(integratedSummary.unpaidReceivables)} · {integratedSummary.activeSubCount} {isEn ? 'bills' : 'tagihan'}
           </p>
         </button>
@@ -955,14 +1023,14 @@ export const FinanceModule: React.FC = () => {
 
       {/* Sub-navigation dropdown */}
       <div className="flex items-center gap-2">
-        <label htmlFor="finance-tab-select" className="text-xs font-semibold text-[#72776F] dark:text-[#939A90] shrink-0">
-          {isEn ? 'Finance View' : 'Menu Keuangan'}
+        <label htmlFor="finance-tab-select" className="text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2] shrink-0">
+          {isEn ? 'Section' : 'Bagian'}
         </label>
         <DropdownSelect
           id="finance-tab-select"
           value={tab}
           onChange={(val) => setTab(val as FinanceTab)}
-          ariaLabel={isEn ? 'Finance View' : 'Menu Keuangan'}
+          ariaLabel={isEn ? 'Section' : 'Bagian'}
           className="px-3.5 py-2 text-xs sm:text-sm font-semibold"
           options={[
             { value: 'overview', label: isEn ? 'Transactions' : 'Transaksi' },
@@ -980,10 +1048,10 @@ export const FinanceModule: React.FC = () => {
         <div className="space-y-5 sm:space-y-6">
           <form
             onSubmit={handleQuickTxSubmit}
-            className="paper-card p-4 sm:p-6 space-y-3.5"
+            className="card-tasks-vibrant p-5 sm:p-6 space-y-4"
           >
             <div className="flex items-center gap-2">
-              <label htmlFor="quick-tx-type" className="text-xs font-semibold text-[#707872] dark:text-[#8B958F] shrink-0">
+              <label htmlFor="quick-tx-type" className="text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2] shrink-0">
                 {isEn ? 'Type' : 'Jenis'}
               </label>
               <DropdownSelect
@@ -1056,78 +1124,95 @@ export const FinanceModule: React.FC = () => {
             </div>
           </form>
 
-          {/* Pembagian Gaji 50 / 30 / 20 */}
+          {/* Anggaran Kustom Bulan Ini */}
           <div className="paper-card p-4 sm:p-6 space-y-4">
-            <div>
-              <h3 className="font-display text-sm font-bold text-[#141413] dark:text-[#F3F5F2]">
-                {isEn ? '50 / 30 / 20 Budget Rule' : 'Anggaran 50 / 30 / 20'}
-              </h3>
-              <p className="text-xs text-[#72776F] dark:text-[#939A90] mt-0.5">
-                {isEn ? 'Income:' : 'Pemasukan:'}{' '}
-                <span className="font-mono font-semibold text-[#141413] dark:text-[#F3F5F2]">
-                  {formatCurrency(rule503020.baseIncome)}
-                </span>
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-display text-sm font-bold text-[#14162D] dark:text-[#F0F2FF]">
+                  {isEn ? 'Monthly Budgets' : 'Anggaran Bulan Ini'}
+                </h3>
+                <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] mt-0.5 tabular-nums">
+                  {customBudgetOverview.monthBudgets.length > 0
+                    ? `${isEn ? 'Total budget:' : 'Total anggaran:'} ${formatCurrency(customBudgetOverview.totalLimit)}`
+                    : isEn
+                    ? 'Create budgets with your own names and limits.'
+                    : 'Buat anggaran dengan nama dan batas nominal bebas.'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTab('budgets')}
+                  className="editorial-btn editorial-secondary px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  {isEn ? 'Manage' : 'Kelola'}
+                </button>
+                <button
+                  type="button"
+                  onClick={openBudgetCreate}
+                  className="editorial-btn editorial-primary px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  + {isEn ? 'Add Budget' : 'Atur Anggaran'}
+                </button>
+              </div>
             </div>
 
-            {rule503020.baseIncome === 0 ? (
-              <p className="text-xs text-[#72776F] dark:text-[#939A90]">
-                {isEn
-                  ? 'Record income this month to see automatic budget breakdowns.'
-                  : 'Catat pemasukan bulan ini untuk melihat rincian anggaran otomatis.'}
-              </p>
+            {customBudgetOverview.monthBudgets.length === 0 ? (
+              <div className="paper-well p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
+                  {isEn
+                    ? 'No custom budgets for this month yet. Set your own spending limits anytime.'
+                    : 'Belum ada anggaran untuk bulan ini. Kamu bisa tentukan sendiri nama & batasnya.'}
+                </p>
+                {monthStats.income > 0 && (
+                  <div className="text-xs font-mono font-semibold text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
+                    {isEn ? 'Safe daily limit:' : 'Batas aman/hari:'} {formatCurrency(customBudgetOverview.safeDaily)}
+                  </div>
+                )}
+              </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 items-center">
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-[#72776F] dark:text-[#939A90]">{isEn ? '50% Needs' : '50% Kebutuhan'}</span>
-                    <span className="font-mono font-semibold tabular-nums">{formatCurrency(monthStats.needsSpent)}</span>
-                  </div>
-                  <div className="w-full h-2 bg-[#E4EAE2] dark:bg-[#292D28] rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${monthStats.needsSpent > rule503020.needsLimit ? 'bg-[#B53742]' : 'bg-[#2E6F54]'}`}
-                      style={{ width: `${Math.min(100, Math.round((monthStats.needsSpent / Math.max(1, rule503020.needsLimit)) * 100))}%` }}
-                    />
-                  </div>
-                  <p className="text-[11px] text-[#72776F] dark:text-[#939A90] tabular-nums">{isEn ? 'Limit:' : 'Batas:'} {formatCurrency(rule503020.needsLimit)}</p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-[#72776F] dark:text-[#939A90]">{isEn ? '30% Wants' : '30% Keinginan'}</span>
-                    <span className="font-mono font-semibold tabular-nums">{formatCurrency(monthStats.wantsSpent)}</span>
-                  </div>
-                  <div className="w-full h-2 bg-[#E4EAE2] dark:bg-[#292D28] rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${monthStats.wantsSpent > rule503020.wantsLimit ? 'bg-[#B53742]' : 'bg-[#38618E]'}`}
-                      style={{ width: `${Math.min(100, Math.round((monthStats.wantsSpent / Math.max(1, rule503020.wantsLimit)) * 100))}%` }}
-                    />
-                  </div>
-                  <p className="text-[11px] text-[#72776F] dark:text-[#939A90] tabular-nums">{isEn ? 'Limit:' : 'Batas:'} {formatCurrency(rule503020.wantsLimit)}</p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-[#72776F] dark:text-[#939A90]">{isEn ? '20% Savings' : '20% Tabungan'}</span>
-                    <span className="font-mono font-semibold text-[#195B44] dark:text-[#76CEAA] tabular-nums">
-                      {formatCurrency(rule503020.actualSavings)}
-                    </span>
-                  </div>
-                  <div className="w-full h-2 bg-[#E4EAE2] dark:bg-[#292D28] rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-[#276749] rounded-full transition-all duration-300"
-                      style={{ width: `${Math.min(100, Math.round((rule503020.actualSavings / Math.max(1, rule503020.savingsTarget)) * 100))}%` }}
-                    />
-                  </div>
-                  <p className="text-[11px] text-[#72776F] dark:text-[#939A90] tabular-nums">{isEn ? 'Target:' : 'Target:'} {formatCurrency(rule503020.savingsTarget)}</p>
-                </div>
+                {customBudgetOverview.monthBudgets.slice(0, 3).map((b) => {
+                  const spent = getBudgetSpent(b, data.finance.transactions);
+                  const pct = b.limitAmount > 0 ? Math.min(100, Math.round((spent / b.limitAmount) * 100)) : 0;
+                  const over = spent > b.limitAmount;
+                  const displayName = translateStoredCategory(b.category, resolvedLanguage);
+                  return (
+                    <div key={b.id} className="space-y-1.5">
+                      <div className="flex justify-between gap-2 text-xs">
+                        <span className="text-[#4B5174] dark:text-[#BFC4E2] font-medium truncate">{displayName}</span>
+                        <span className="font-mono font-semibold text-[#14162D] dark:text-[#F0F2FF] tabular-nums shrink-0">
+                          {formatCurrency(spent)}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 bg-[#ECEFFE] dark:bg-[#23284A] rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${over ? 'bg-[#E24A72]' : 'bg-gradient-to-r from-[#746DF0] to-[#4FB4D6]'}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
+                        {isEn ? 'Limit:' : 'Batas:'} {formatCurrency(b.limitAmount)}
+                        {b.targetPercent ? ` (${b.targetPercent}%)` : ''}
+                      </p>
+                    </div>
+                  );
+                })}
 
                 <div className="obs-row p-3.5 sm:p-4">
-                  <p className="text-[11px] font-medium opacity-80">{isEn ? 'Daily Limit' : 'Batas Harian'}</p>
+                  <p className="text-[11px] font-medium opacity-85">{isEn ? 'Daily Limit' : 'Batas Harian'}</p>
                   <p className="text-base sm:text-lg font-bold font-mono mt-0.5 tabular-nums">
-                    {formatCurrency(rule503020.safeDaily)}
+                    {formatCurrency(customBudgetOverview.safeDaily)}
                   </p>
-                  <p className="text-[11px] opacity-80">{isEn ? 'Safe daily limit' : 'Batas aman per hari'}</p>
+                  <p className="text-[11px] opacity-85">
+                    {customBudgetOverview.monthBudgets.length > 3
+                      ? isEn
+                        ? `+${customBudgetOverview.monthBudgets.length - 3} more budgets`
+                        : `+${customBudgetOverview.monthBudgets.length - 3} anggaran lainnya`
+                      : isEn
+                      ? `For next ${customBudgetOverview.daysLeft} days`
+                      : `Untuk ${customBudgetOverview.daysLeft} hari tersisa`}
+                  </p>
                 </div>
               </div>
             )}
@@ -1135,7 +1220,7 @@ export const FinanceModule: React.FC = () => {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
             <div className="lg:col-span-7 min-w-0 paper-card p-4 sm:p-6 h-full">
-              <h3 className="font-display text-sm sm:text-base font-bold text-[#141413] dark:text-[#F3F5F2] mb-3 sm:mb-4">
+              <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF] mb-3 sm:mb-4">
                 {isEn ? 'Cash Flow (6 Months)' : 'Arus Kas (6 Bulan)'}
               </h3>
               <SimpleBarChart
@@ -1152,7 +1237,7 @@ export const FinanceModule: React.FC = () => {
               />
             </div>
             <div className="lg:col-span-5 min-w-0 paper-card p-4 sm:p-6 h-full">
-              <h3 className="font-display text-sm sm:text-base font-bold text-[#141413] dark:text-[#F3F5F2] mb-3 sm:mb-4">
+              <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF] mb-3 sm:mb-4">
                 {isEn ? 'Expenses by Category' : 'Pengeluaran per Kategori'}
               </h3>
               <SimpleDonutChart
@@ -1172,7 +1257,7 @@ export const FinanceModule: React.FC = () => {
           {/* Transaction History */}
           <div className="paper-card p-4 sm:p-6 space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <h3 className="font-display text-base font-bold text-[#141413] dark:text-[#F3F5F2]">
+              <h3 className="font-display text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
                 {isEn ? 'Transaction History' : 'Riwayat Transaksi'}
               </h3>
               <div className="flex flex-wrap items-center gap-2">
@@ -1218,7 +1303,7 @@ export const FinanceModule: React.FC = () => {
                 onAction={() => openTxCreate('pengeluaran')}
               />
             ) : (
-              <div className="divide-y divide-[#E4EAE2] dark:divide-[#292D28]">
+              <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052]">
                 {filteredTx.map((tx) => {
                   const walletName = data.finance.wallets.find((w) => w.id === tx.walletId)?.name || (isEn ? 'No Wallet' : 'Tanpa Dompet');
                   const isIncome = tx.type === 'pemasukan';
@@ -1228,17 +1313,17 @@ export const FinanceModule: React.FC = () => {
                         <div
                           className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0 ${
                             isIncome
-                              ? 'bg-[#E4F2E6] text-[#246348] dark:bg-[#17271B] dark:text-[#67C599]'
-                              : 'bg-[#FDE0DF] text-[#9F1239] dark:bg-[#321B1C] dark:text-[#FDA4AF]'
+                              ? 'bg-[#DFF8F2] text-[#0D9D8E] dark:bg-[#14302D] dark:text-[#6DE2D5]'
+                              : 'bg-[#FFE6EE] text-[#B83259] dark:bg-[#311A28] dark:text-[#F69AB6]'
                           }`}
                         >
                           {isIncome ? <ArrowDownLeft className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-[#141413] dark:text-[#F3F5F2] truncate">
+                          <p className="text-sm font-semibold text-[#14162D] dark:text-[#F0F2FF] truncate">
                             {translateStoredCategory(tx.category, resolvedLanguage)}
                           </p>
-                          <p className="text-xs text-[#72776F] dark:text-[#939A90] truncate tabular-nums">
+                          <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] truncate tabular-nums">
                             {formatDate(tx.date, data.settings.dateFormat, resolvedLanguage)} · {walletName}
                             {tx.note ? ` · ${tx.note}` : ''}
                           </p>
@@ -1247,7 +1332,7 @@ export const FinanceModule: React.FC = () => {
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span
                           className={`text-sm font-mono font-semibold tabular-nums mr-1.5 ${
-                            isIncome ? 'text-[#246348] dark:text-[#67C599]' : 'text-[#9F1239] dark:text-[#FDA4AF]'
+                            isIncome ? 'text-[#0D9D8E] dark:text-[#6DE2D5]' : 'text-[#B83259] dark:text-[#F69AB6]'
                           }`}
                         >
                           {isIncome ? '+' : '-'}{formatCurrency(tx.amount)}
@@ -1332,8 +1417,8 @@ export const FinanceModule: React.FC = () => {
                   >
                     <div className="flex items-start justify-between">
                       <div>
-                        <p className="text-xs font-medium text-[#72776F] dark:text-[#939A90]">{translateStoredCategory(w.type, resolvedLanguage)}</p>
-                        <h3 className="font-display text-base font-bold text-[#141413] dark:text-[#F3F5F2] mt-0.5">
+                        <p className="text-xs font-medium text-[#7C82A6] dark:text-[#858CB2]">{translateStoredCategory(w.type, resolvedLanguage)}</p>
+                        <h3 className="font-display text-base font-bold text-[#14162D] dark:text-[#F0F2FF] mt-0.5">
                           {w.name}
                         </h3>
                       </div>
@@ -1404,11 +1489,11 @@ export const FinanceModule: React.FC = () => {
                       </div>
                     </div>
                     <div>
-                      <p className="text-2xl font-bold font-mono text-[#141413] dark:text-[#F3F5F2] tabular-nums">
+                      <p className="text-2xl font-bold font-mono text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
                         {formatCurrency(walletBalances[w.id] ?? w.initialBalance)}
                       </p>
                       <div className="flex items-center justify-between mt-2 text-xs">
-                        <span className="text-[#72776F] dark:text-[#939A90] tabular-nums">
+                        <span className="text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
                           {isEn ? 'Initial balance:' : 'Saldo awal:'} {formatCurrency(w.initialBalance)}
                         </span>
                         <button
@@ -1419,7 +1504,7 @@ export const FinanceModule: React.FC = () => {
                             setTxSearch('');
                             setTab('overview');
                           }}
-                          className="font-semibold text-[#246348] dark:text-[#67C599] hover:underline cursor-pointer tabular-nums"
+                          className="font-semibold text-[#746DF0] dark:text-[#9C96FB] hover:underline cursor-pointer tabular-nums"
                         >
                           {txCount} {isEn ? 'transactions' : 'transaksi'} &rarr;
                         </button>
@@ -1433,18 +1518,18 @@ export const FinanceModule: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 3: Budgets */}
+      {/* TAB 3: Custom Budgets */}
       {tab === 'budgets' && (
         <div className="space-y-4">
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
+              {isEn
+                ? 'Set your own budget names and monthly limits.'
+                : 'Atur sendiri nama anggaran dan batas pengeluarannya per bulan.'}
+            </p>
             <button
               type="button"
-              onClick={() => {
-                setEditingBudget(null);
-                setBudgetForm({ category: EXPENSE_CATS[0], month: selectedMonth, limitAmount: '' });
-                setFormError('');
-                setBudgetModal(true);
-              }}
+              onClick={openBudgetCreate}
               className="editorial-btn editorial-primary px-4 py-2 text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -1455,23 +1540,20 @@ export const FinanceModule: React.FC = () => {
             <EmptyState
               icon={Receipt}
               title={isEn ? 'No budgets yet' : 'Belum ada anggaran'}
-              description={isEn ? 'Set monthly spending limits by category.' : 'Tetapkan batas belanja bulanan per kategori.'}
+              description={
+                isEn
+                  ? 'Create budgets with any name and limit you need this month.'
+                  : 'Buat anggaran dengan nama dan nominal bebas sesuai kebutuhanmu bulan ini.'
+              }
               actionLabel={isEn ? 'New Budget' : 'Anggaran Baru'}
-              onAction={() => {
-                setEditingBudget(null);
-                setBudgetForm({ category: EXPENSE_CATS[0], month: selectedMonth, limitAmount: '' });
-                setFormError('');
-                setBudgetModal(true);
-              }}
+              onAction={openBudgetCreate}
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 items-stretch">
               {data.finance.budgets
                 .filter((b) => b.month === selectedMonth)
                 .map((b) => {
-                  const spent = data.finance.transactions
-                    .filter((t) => t.type === 'pengeluaran' && t.date.startsWith(b.month) && t.category === b.category)
-                    .reduce((acc, t) => acc + t.amount, 0);
+                  const spent = getBudgetSpent(b, data.finance.transactions);
                   const pct = b.limitAmount > 0 ? Math.min(100, Math.round((spent / b.limitAmount) * 100)) : 0;
                   const over = spent > b.limitAmount;
                   const displayCat = translateStoredCategory(b.category, resolvedLanguage);
@@ -1482,21 +1564,40 @@ export const FinanceModule: React.FC = () => {
                     >
                       <div className="flex items-start justify-between">
                         <div>
-                          <h3 className="font-display text-sm sm:text-base font-bold text-[#141413] dark:text-[#F3F5F2]">
-                            {displayCat}
-                          </h3>
-                          <p className="text-xs text-[#72776F] dark:text-[#939A90] tabular-nums mt-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
+                              {displayCat}
+                            </h3>
+                            {b.targetPercent && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#ECEBFF] dark:bg-[#23264A] text-[#5B52E5] dark:text-[#A5A1FA]">
+                                {b.targetPercent}%
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] tabular-nums mt-0.5">
                             {isEn
                               ? `Spent: ${formatCurrency(spent)} of ${formatCurrency(b.limitAmount)}`
                               : `Terpakai: ${formatCurrency(spent)} dari ${formatCurrency(b.limitAmount)}`}
                           </p>
+                          {b.linkedCategories && b.linkedCategories.length > 0 && (
+                            <p className="text-[11px] text-[#7C82A6] dark:text-[#858CB2] mt-1">
+                              {isEn ? 'Tracks:' : 'Kategori:'}{' '}
+                              {b.linkedCategories.map((c) => translateStoredCategory(c, resolvedLanguage)).join(', ')}
+                            </p>
+                          )}
                         </div>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => {
                               setEditingBudget(b);
-                              setBudgetForm({ category: b.category, month: b.month, limitAmount: formatThousandDots(b.limitAmount) });
+                              setBudgetForm({
+                                category: b.category,
+                                month: b.month,
+                                limitAmount: formatThousandDots(b.limitAmount),
+                                targetPercent: b.targetPercent ? String(b.targetPercent) : '',
+                                linkedCategories: b.linkedCategories || [],
+                              });
                               setFormError('');
                               setBudgetModal(true);
                             }}
@@ -1536,14 +1637,14 @@ export const FinanceModule: React.FC = () => {
                           </button>
                         </div>
                       </div>
-                      <div className="w-full h-2 bg-[#E4EAE2] dark:bg-[#292D28] rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-[#ECEFFE] dark:bg-[#23284A] rounded-full overflow-hidden">
                         <div
-                          className={`h-full rounded-full transition-all duration-300 ${over ? 'bg-[#B53742]' : 'bg-[#2E6F54]'}`}
+                          className={`h-full rounded-full transition-all duration-300 ${over ? 'bg-[#E24A72]' : 'bg-gradient-to-r from-[#746DF0] to-[#4FB4D6]'}`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <p className={`font-semibold tabular-nums ${over ? 'text-[#E11D48] dark:text-[#FDA4AF]' : 'text-[#72776F] dark:text-[#939A90]'}`}>
+                        <p className={`font-semibold tabular-nums ${over ? 'text-[#B83259] dark:text-[#F69AB6]' : 'text-[#7C82A6] dark:text-[#858CB2]'}`}>
                           {over
                             ? isEn
                               ? `Exceeded limit by ${formatCurrency(spent - b.limitAmount)}`
@@ -1555,12 +1656,18 @@ export const FinanceModule: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            setTxSearch(b.category);
+                            setTxSearch(
+                              b.linkedCategories && b.linkedCategories.length === 1
+                                ? b.linkedCategories[0]
+                                : b.linkedCategories && b.linkedCategories.length > 1
+                                ? ''
+                                : b.category
+                            );
                             setTxFilterType('pengeluaran');
                             setTxFilterWallet('semua');
                             setTab('overview');
                           }}
-                          className="text-[#246348] dark:text-[#67C599] font-semibold hover:underline cursor-pointer shrink-0"
+                          className="text-[#746DF0] dark:text-[#9C96FB] font-semibold hover:underline cursor-pointer shrink-0"
                         >
                           {isEn ? 'View details' : 'Lihat rincian'} &rarr;
                         </button>
@@ -1615,10 +1722,10 @@ export const FinanceModule: React.FC = () => {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-display text-base font-bold text-[#141413] dark:text-[#F3F5F2]">
+                        <h3 className="font-display text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
                           {sg.name}
                         </h3>
-                        <p className="text-xs text-[#72776F] dark:text-[#939A90] tabular-nums mt-0.5">
+                        <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] tabular-nums mt-0.5">
                           {formatCurrency(sg.savedAmount)} / {formatCurrency(sg.targetAmount)}
                           {sg.targetDate ? ` · ${isEn ? 'Target' : 'Target'} ${formatDate(sg.targetDate, data.settings.dateFormat, resolvedLanguage)}` : ''}
                         </p>
@@ -1700,14 +1807,14 @@ export const FinanceModule: React.FC = () => {
                         </button>
                       </div>
                     </div>
-                    <div className="w-full h-2 bg-[#E4EAE2] dark:bg-[#292D28] rounded-full overflow-hidden">
-                      <div className="h-full bg-[#276749] rounded-full transition-all duration-300" style={{ width: `${pct}%` }} />
+                    <div className="w-full h-2 bg-[#ECEFFE] dark:bg-[#23284A] rounded-full overflow-hidden">
+                      <div className="h-full bg-[#0D9D8E] rounded-full transition-all duration-300" style={{ width: `${pct}%` }} />
                     </div>
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-mono font-semibold text-[#246348] dark:text-[#67C599] tabular-nums">
+                      <span className="font-mono font-semibold text-[#0D9D8E] dark:text-[#6DE2D5] tabular-nums">
                         {pct}% {isEn ? 'achieved' : 'tercapai'}
                       </span>
-                      {sg.note && <span className="text-[#72776F] dark:text-[#939A90] truncate max-w-[60%]">{sg.note}</span>}
+                      {sg.note && <span className="text-[#7C82A6] dark:text-[#858CB2] truncate max-w-[60%]">{sg.note}</span>}
                     </div>
                   </div>
                 );
@@ -1726,6 +1833,7 @@ export const FinanceModule: React.FC = () => {
               onClick={() => {
                 setEditingDebt(null);
                 setDebtForm({ person: '', type: 'utang', amount: '', dueDate: '', note: '' });
+                setDebtReminder(createDefaultReminder(getTodayISO(), '09:00', 'once', false));
                 setFormError('');
                 setDebtModal(true);
               }}
@@ -1744,12 +1852,13 @@ export const FinanceModule: React.FC = () => {
               onAction={() => {
                 setEditingDebt(null);
                 setDebtForm({ person: '', type: 'utang', amount: '', dueDate: '', note: '' });
+                setDebtReminder(createDefaultReminder(getTodayISO(), '09:00', 'once', false));
                 setFormError('');
                 setDebtModal(true);
               }}
             />
           ) : (
-            <div className="paper-card p-4 sm:p-6 divide-y divide-[#E4EAE2] dark:divide-[#292D28]">
+            <div className="paper-card p-4 sm:p-6 divide-y divide-[#DCE1F7] dark:divide-[#293052]">
               {data.finance.debts.map((d) => (
                 <div key={d.id} className="py-3.5 sm:py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 interactive-row px-2 -mx-2 rounded-xl">
                   <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -1768,28 +1877,34 @@ export const FinanceModule: React.FC = () => {
                       }
                       className={`w-6 h-6 rounded-full border-[1.5px] flex items-center justify-center shrink-0 cursor-pointer transition-all active:scale-90 ${
                         d.isPaid
-                          ? 'bg-[#276749] border-[#276749] text-white'
-                          : 'border-[#C5CDC4] dark:border-[#39443F] bg-white dark:bg-[#171B19] hover:border-[#276749]'
+                          ? 'bg-gradient-to-br from-[#746DF0] to-[#4FB4D6] border-transparent text-white'
+                          : 'border-[#BFC7EC] dark:border-[#3B4470] bg-white dark:bg-[#161A2E] hover:border-[#746DF0]'
                       }`}
                       aria-label={isEn ? 'Mark as paid' : 'Tandai lunas'}
                     >
                       {d.isPaid && <Check className="w-3.5 h-3.5" />}
                     </button>
                     <div className="min-w-0">
-                      <p className={`text-sm font-semibold ${d.isPaid ? 'line-through text-[#72776F] dark:text-[#939A90]' : 'text-[#141413] dark:text-[#F3F5F2]'}`}>
+                      <p className={`text-sm font-semibold ${d.isPaid ? 'line-through text-[#7C82A6] dark:text-[#858CB2]' : 'text-[#14162D] dark:text-[#F0F2FF]'}`}>
                         {d.person} · {d.type === 'utang' ? (isEn ? 'Debt' : 'Utang') : (isEn ? 'Receivable' : 'Piutang')}
                       </p>
-                      <p className="text-xs text-[#72776F] dark:text-[#939A90] tabular-nums">
+                      <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
                         {d.isPaid ? (isEn ? 'Paid' : 'Lunas') : (isEn ? 'Unpaid' : 'Belum Lunas')}
                         {d.dueDate ? ` · ${isEn ? 'Due' : 'Jatuh tempo'} ${formatDate(d.dueDate, data.settings.dateFormat, resolvedLanguage)}` : ''}
                         {d.note ? ` · ${d.note}` : ''}
                       </p>
+                      {!d.isPaid && d.reminder?.enabled && (
+                        <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#746DF0] dark:text-[#9C96FB] mt-1">
+                          <BellRing className="w-3 h-3 shrink-0" />
+                          <span>{formatReminderSummary(d.reminder, resolvedLanguage)}</span>
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span
                       className={`text-sm font-mono font-semibold tabular-nums mr-1 ${
-                        d.type === 'piutang' ? 'text-[#195B44] dark:text-[#76CEAA]' : 'text-[#8E2D3A] dark:text-[#E899A3]'
+                        d.type === 'piutang' ? 'text-[#0D9D8E] dark:text-[#6DE2D5]' : 'text-[#B83259] dark:text-[#F69AB6]'
                       }`}
                     >
                       {formatCurrency(d.amount)}
@@ -1818,6 +1933,11 @@ export const FinanceModule: React.FC = () => {
                           dueDate: d.dueDate,
                           note: d.note,
                         });
+                        setDebtReminder(
+                          d.reminder
+                            ? { ...d.reminder }
+                            : createDefaultReminder(d.dueDate || getTodayISO(), '09:00', 'once', false)
+                        );
                         setFormError('');
                         setDebtModal(true);
                       }}
@@ -1880,14 +2000,16 @@ export const FinanceModule: React.FC = () => {
               type="button"
               onClick={() => {
                 setEditingSub(null);
+                const today = getTodayISO();
                 setSubForm({
                   name: '',
                   amount: '',
                   cycle: 'bulanan',
                   walletId: data.finance.wallets[0]?.id || '',
-                  nextDate: getTodayISO(),
+                  nextDate: today,
                   status: 'aktif',
                 });
+                setSubReminder(createDefaultReminder(today, '09:00', 'monthly', false));
                 setFormError('');
                 setSubModal(true);
               }}
@@ -1905,32 +2027,40 @@ export const FinanceModule: React.FC = () => {
               actionLabel={isEn ? 'New Bill' : 'Tagihan Baru'}
               onAction={() => {
                 setEditingSub(null);
+                const today = getTodayISO();
                 setSubForm({
                   name: '',
                   amount: '',
                   cycle: 'bulanan',
                   walletId: data.finance.wallets[0]?.id || '',
-                  nextDate: getTodayISO(),
+                  nextDate: today,
                   status: 'aktif',
                 });
+                setSubReminder(createDefaultReminder(today, '09:00', 'monthly', false));
                 setFormError('');
                 setSubModal(true);
               }}
             />
           ) : (
-            <div className="paper-card p-4 sm:p-6 divide-y divide-[#E4EAE2] dark:divide-[#292D28]">
+            <div className="paper-card p-4 sm:p-6 divide-y divide-[#DCE1F7] dark:divide-[#293052]">
               {data.finance.subscriptions.map((sub) => {
                 const wName = data.finance.wallets.find((w) => w.id === sub.walletId)?.name;
                 return (
                   <div key={sub.id} className="py-3.5 sm:py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 interactive-row px-2 -mx-2 rounded-xl">
                     <div>
-                      <p className="text-sm font-semibold text-[#141413] dark:text-[#F3F5F2]">
+                      <p className="text-sm font-semibold text-[#14162D] dark:text-[#F0F2FF]">
                         {sub.name}
                       </p>
-                      <p className="text-xs text-[#72776F] dark:text-[#939A90] tabular-nums mt-0.5">
+                      <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] tabular-nums mt-0.5">
                         {formatCurrency(sub.amount)} / {translateStoredCategory(sub.cycle, resolvedLanguage)} · {isEn ? 'Next' : 'Berikutnya'} {formatDate(sub.nextDate, data.settings.dateFormat, resolvedLanguage)}
                         {wName ? ` · ${wName}` : ''} · {sub.status === 'aktif' ? (isEn ? 'Active' : 'Aktif') : (isEn ? 'Inactive' : 'Nonaktif')}
                       </p>
+                      {sub.status === 'aktif' && sub.reminder?.enabled && (
+                        <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#746DF0] dark:text-[#9C96FB] mt-1">
+                          <BellRing className="w-3 h-3 shrink-0" />
+                          <span>{formatReminderSummary(sub.reminder, resolvedLanguage)}</span>
+                        </p>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
@@ -1952,6 +2082,16 @@ export const FinanceModule: React.FC = () => {
                             nextDate: sub.nextDate,
                             status: sub.status,
                           });
+                          setSubReminder(
+                            sub.reminder
+                              ? { ...sub.reminder }
+                              : createDefaultReminder(
+                                  sub.nextDate || getTodayISO(),
+                                  '09:00',
+                                  sub.cycle === 'tahunan' ? 'yearly' : 'monthly',
+                                  false
+                                )
+                          );
                           setFormError('');
                           setSubModal(true);
                         }}
@@ -2024,12 +2164,12 @@ export const FinanceModule: React.FC = () => {
       >
         <form onSubmit={saveTransaction} className="space-y-4">
           {formError && (
-            <p className="text-xs text-[#9F1239] dark:text-[#FDA4AF] bg-[#FDE0DF] dark:bg-[#321B1C] border border-[#F8C5C3] dark:border-[#4F292B] px-3 py-2 rounded-xl">
+            <p className="text-xs text-[#B83259] dark:text-[#F69AB6] bg-[#FFE6EE] dark:bg-[#311A28] border border-[#FBCAD9] dark:border-[#532B43] px-3 py-2 rounded-xl">
               {formError}
             </p>
           )}
           <div>
-            <label htmlFor="finance-modal-tx-type" className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+            <label htmlFor="finance-modal-tx-type" className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
               {isEn ? 'Transaction Type' : 'Jenis Transaksi'}
             </label>
             <DropdownSelect
@@ -2052,7 +2192,7 @@ export const FinanceModule: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
               {isEn ? 'Amount (Rp) *' : 'Nominal (Rp) *'}
             </label>
             <input
@@ -2067,7 +2207,7 @@ export const FinanceModule: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Category' : 'Kategori'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Category' : 'Kategori'}</label>
               <DropdownSelect
                 value={txForm.category}
                 onChange={(val) => setTxForm({ ...txForm, category: val })}
@@ -2080,7 +2220,7 @@ export const FinanceModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Wallet / Account' : 'Dompet / Rekening'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Wallet / Account' : 'Dompet / Rekening'}</label>
               <DropdownSelect
                 value={txForm.walletId}
                 onChange={(val) => setTxForm({ ...txForm, walletId: val })}
@@ -2095,7 +2235,7 @@ export const FinanceModule: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Date *' : 'Tanggal *'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Date *' : 'Tanggal *'}</label>
               <input
                 type="date"
                 value={txForm.date}
@@ -2105,7 +2245,7 @@ export const FinanceModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Note' : 'Catatan'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Note' : 'Catatan'}</label>
               <input
                 type="text"
                 value={txForm.note}
@@ -2136,17 +2276,17 @@ export const FinanceModule: React.FC = () => {
       >
         <form onSubmit={saveWallet} className="space-y-4">
           {formError && (
-            <p className="text-xs text-[#9F1239] dark:text-[#FDA4AF] bg-[#FDE0DF] dark:bg-[#321B1C] border border-[#F8C5C3] dark:border-[#4F292B] px-3 py-2 rounded-xl">
+            <p className="text-xs text-[#B83259] dark:text-[#F69AB6] bg-[#FFE6EE] dark:bg-[#311A28] border border-[#FBCAD9] dark:border-[#532B43] px-3 py-2 rounded-xl">
               {formError}
             </p>
           )}
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Wallet / Account Name *' : 'Nama Dompet / Rekening *'}</label>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Wallet / Account Name *' : 'Nama Dompet / Rekening *'}</label>
             <input type="text" value={walletForm.name} onChange={(e) => setWalletForm({ ...walletForm, name: e.target.value })} placeholder={isEn ? 'e.g., Main Bank / Cash Wallet' : 'Contoh: BCA Utama / Dompet Tunai'} className="editorial-input w-full px-3.5 py-2.5 text-sm" required />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Type' : 'Jenis'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Type' : 'Jenis'}</label>
               <DropdownSelect
                 value={walletForm.type}
                 onChange={(val) => setWalletForm({ ...walletForm, type: val })}
@@ -2161,7 +2301,7 @@ export const FinanceModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                 {isEn ? 'Initial Balance (Rp)' : 'Saldo Awal (Rp)'}
               </label>
               <input type="text" inputMode="numeric" value={walletForm.initialBalance} onChange={(e) => setWalletForm({ ...walletForm, initialBalance: formatThousandDots(e.target.value) })} className="editorial-input w-full px-3.5 py-2.5 text-sm font-mono tabular-nums" />
@@ -2179,39 +2319,130 @@ export const FinanceModule: React.FC = () => {
       <Modal
         open={budgetModal}
         onClose={() => setBudgetModal(false)}
-        title={editingBudget ? (isEn ? 'Edit Budget' : 'Ubah Anggaran') : (isEn ? 'Set Monthly Budget' : 'Tetapkan Anggaran Bulanan')}
+        title={editingBudget ? (isEn ? 'Edit Budget' : 'Ubah Anggaran') : (isEn ? 'New Custom Budget' : 'Buat Anggaran Baru')}
       >
         <form onSubmit={saveBudget} className="space-y-4">
           {formError && (
-            <p className="text-xs text-[#9F1239] dark:text-[#FDA4AF] bg-[#FDE0DF] dark:bg-[#321B1C] border border-[#F8C5C3] dark:border-[#4F292B] px-3 py-2 rounded-xl">
+            <p className="text-xs text-[#B83259] dark:text-[#F69AB6] bg-[#FFE6EE] dark:bg-[#311A28] border border-[#FBCAD9] dark:border-[#532B43] px-3 py-2 rounded-xl">
               {formError}
             </p>
           )}
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Expense Category' : 'Kategori Pengeluaran'}</label>
-            <DropdownSelect
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
+              {isEn ? 'Budget Name *' : 'Nama Anggaran *'}
+            </label>
+            <input
+              type="text"
               value={budgetForm.category}
-              onChange={(val) => setBudgetForm({ ...budgetForm, category: val })}
-              ariaLabel={isEn ? 'Expense Category' : 'Kategori Pengeluaran'}
-              className="w-full px-3.5 py-2.5 text-sm"
-              options={EXPENSE_CATS.map((c) => ({
-                value: c,
-                label: translateStoredCategory(c, resolvedLanguage),
-              }))}
+              onChange={(e) => setBudgetForm({ ...budgetForm, category: e.target.value })}
+              placeholder={isEn ? 'e.g., Daily Food, Coffee, Bills, Fun...' : 'Contoh: Makan Harian, Kopi, Tagihan, Tabungan...'}
+              className="editorial-input w-full px-3.5 py-2.5 text-sm"
+              required
             />
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {EXPENSE_CATS.slice(0, 6).map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() =>
+                    setBudgetForm((prev) => ({
+                      ...prev,
+                      category: preset,
+                      linkedCategories: prev.linkedCategories.includes(preset)
+                        ? prev.linkedCategories
+                        : [preset],
+                    }))
+                  }
+                  className="px-2.5 py-1 rounded-full text-[11px] font-medium border border-[#DCE1F7] dark:border-[#2C3358] bg-[#F5F7FF] dark:bg-[#191E36] text-[#4B5174] dark:text-[#BFC4E2] hover:border-[#746DF0] cursor-pointer"
+                >
+                  {translateStoredCategory(preset, resolvedLanguage)}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Month' : 'Bulan'}</label>
-              <input type="month" value={budgetForm.month} onChange={(e) => setBudgetForm({ ...budgetForm, month: e.target.value })} className="editorial-input w-full px-3.5 py-2.5 text-sm" required />
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Month' : 'Bulan'}</label>
+              <input
+                type="month"
+                value={budgetForm.month}
+                onChange={(e) => setBudgetForm({ ...budgetForm, month: e.target.value })}
+                className="editorial-input w-full px-3.5 py-2.5 text-sm"
+                required
+              />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
-                {isEn ? 'Budget Limit (Rp) *' : 'Batas Anggaran (Rp) *'}
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
+                {isEn ? 'Budget Limit (Rp) *' : 'Batas Nominal (Rp) *'}
               </label>
-              <input type="text" inputMode="numeric" value={budgetForm.limitAmount} onChange={(e) => setBudgetForm({ ...budgetForm, limitAmount: formatThousandDots(e.target.value) })} placeholder="0" className="editorial-input w-full px-3.5 py-2.5 text-sm font-mono tabular-nums" required />
+              <input
+                type="text"
+                inputMode="numeric"
+                value={budgetForm.limitAmount}
+                onChange={(e) => setBudgetForm({ ...budgetForm, limitAmount: formatThousandDots(e.target.value), targetPercent: '' })}
+                placeholder="0"
+                className="editorial-input w-full px-3.5 py-2.5 text-sm font-mono tabular-nums"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
+                {isEn ? '% of Income (opt.)' : '% Pemasukan (opsional)'}
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="100"
+                value={budgetForm.targetPercent}
+                onChange={(e) => {
+                  const pctStr = e.target.value;
+                  const pct = Number(pctStr);
+                  const computed =
+                    monthStats.income > 0 && Number.isFinite(pct) && pct > 0
+                      ? formatThousandDots(Math.round((monthStats.income * Math.min(100, pct)) / 100))
+                      : budgetForm.limitAmount;
+                  setBudgetForm({ ...budgetForm, targetPercent: pctStr, limitAmount: computed });
+                }}
+                placeholder={monthStats.income > 0 ? '20' : '-'}
+                className="editorial-input w-full px-3.5 py-2.5 text-sm font-mono tabular-nums"
+              />
             </div>
           </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
+              {isEn ? 'Count expenses from categories (optional)' : 'Hitung otomatis dari kategori pengeluaran (opsional)'}
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {EXPENSE_CATS.map((cat) => {
+                const selected = budgetForm.linkedCategories.includes(cat);
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() =>
+                      setBudgetForm((prev) => ({
+                        ...prev,
+                        linkedCategories: selected
+                          ? prev.linkedCategories.filter((c) => c !== cat)
+                          : [...prev.linkedCategories, cat],
+                      }))
+                    }
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                      selected
+                        ? 'bg-[#665DF0] text-white border-[#665DF0]'
+                        : 'border-[#DCE1F7] dark:border-[#2C3358] bg-white dark:bg-[#191E36] text-[#4B5174] dark:text-[#BFC4E2] hover:border-[#746DF0]'
+                    }`}
+                  >
+                    {selected ? '✓ ' : ''}
+                    {translateStoredCategory(cat, resolvedLanguage)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="flex justify-end gap-2.5 pt-2">
             <button type="button" onClick={() => setBudgetModal(false)} className="editorial-btn editorial-secondary px-4 py-2.5 text-sm font-medium cursor-pointer">{isEn ? 'Cancel' : 'Batal'}</button>
             <button type="submit" className="editorial-btn editorial-primary px-5 py-2.5 text-sm font-semibold cursor-pointer">
@@ -2228,23 +2459,23 @@ export const FinanceModule: React.FC = () => {
       >
         <form onSubmit={saveSaving} className="space-y-4">
           {formError && (
-            <p className="text-xs text-[#9F1239] dark:text-[#FDA4AF] bg-[#FDE0DF] dark:bg-[#321B1C] border border-[#F8C5C3] dark:border-[#4F292B] px-3 py-2 rounded-xl">
+            <p className="text-xs text-[#B83259] dark:text-[#F69AB6] bg-[#FFE6EE] dark:bg-[#311A28] border border-[#FBCAD9] dark:border-[#532B43] px-3 py-2 rounded-xl">
               {formError}
             </p>
           )}
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Goal Name *' : 'Nama Target *'}</label>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Goal Name *' : 'Nama Target *'}</label>
             <input type="text" value={savingForm.name} onChange={(e) => setSavingForm({ ...savingForm, name: e.target.value })} placeholder={isEn ? 'e.g., Emergency Fund' : 'Contoh: Dana Darurat'} className="editorial-input w-full px-3.5 py-2.5 text-sm" required />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                 {isEn ? 'Target Amount (Rp) *' : 'Target Nominal (Rp) *'}
               </label>
               <input type="text" inputMode="numeric" value={savingForm.targetAmount} onChange={(e) => setSavingForm({ ...savingForm, targetAmount: formatThousandDots(e.target.value) })} placeholder="0" className="editorial-input w-full px-3.5 py-2.5 text-sm font-mono tabular-nums" required />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                 {isEn ? 'Saved (Rp)' : 'Terkumpul (Rp)'}
               </label>
               <input type="text" inputMode="numeric" value={savingForm.savedAmount} onChange={(e) => setSavingForm({ ...savingForm, savedAmount: formatThousandDots(e.target.value) })} className="editorial-input w-full px-3.5 py-2.5 text-sm font-mono tabular-nums" />
@@ -2252,11 +2483,11 @@ export const FinanceModule: React.FC = () => {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Target Date' : 'Target Tanggal'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Target Date' : 'Target Tanggal'}</label>
               <input type="date" value={savingForm.targetDate} onChange={(e) => setSavingForm({ ...savingForm, targetDate: e.target.value })} className="editorial-input w-full px-3.5 py-2.5 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Note' : 'Catatan'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Note' : 'Catatan'}</label>
               <input type="text" value={savingForm.note} onChange={(e) => setSavingForm({ ...savingForm, note: e.target.value })} className="editorial-input w-full px-3.5 py-2.5 text-sm" />
             </div>
           </div>
@@ -2277,12 +2508,12 @@ export const FinanceModule: React.FC = () => {
       >
         <form onSubmit={handleSavingMove} className="space-y-4">
           {formError && (
-            <p className="text-xs text-[#9F1239] dark:text-[#FDA4AF] bg-[#FDE0DF] dark:bg-[#321B1C] border border-[#F8C5C3] dark:border-[#4F292B] px-3 py-2 rounded-xl">
+            <p className="text-xs text-[#B83259] dark:text-[#F69AB6] bg-[#FFE6EE] dark:bg-[#311A28] border border-[#FBCAD9] dark:border-[#532B43] px-3 py-2 rounded-xl">
               {formError}
             </p>
           )}
           <div>
-            <label htmlFor="saving-move-action" className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+            <label htmlFor="saving-move-action" className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
               {isEn ? 'Action' : 'Jenis Transaksi'}
             </label>
             <DropdownSelect
@@ -2298,7 +2529,7 @@ export const FinanceModule: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
               {isEn ? 'Amount (Rp) *' : 'Nominal (Rp) *'}
             </label>
             <input
@@ -2311,18 +2542,18 @@ export const FinanceModule: React.FC = () => {
               required
             />
           </div>
-          <label className="flex items-center gap-2 text-xs text-[#4B4F49] dark:text-[#C7CDC4] cursor-pointer">
+          <label className="flex items-center gap-2 text-xs text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer">
             <input
               type="checkbox"
               checked={savingMoveForm.recordTx}
               onChange={(e) => setSavingMoveForm({ ...savingMoveForm, recordTx: e.target.checked })}
-              className="accent-[#141413] dark:accent-[#F3F5F2]"
+              className="accent-[#746DF0] dark:accent-[#9C96FB]"
             />
             <span>{isEn ? 'Automatically record to transaction history & wallet balance' : 'Catat otomatis ke riwayat transaksi & saldo dompet'}</span>
           </label>
           {savingMoveForm.recordTx && data.finance.wallets.length > 0 && (
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Related Wallet' : 'Dompet Terkait'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Related Wallet' : 'Dompet Terkait'}</label>
               <DropdownSelect
                 value={savingMoveForm.walletId}
                 onChange={(val) => setSavingMoveForm({ ...savingMoveForm, walletId: val })}
@@ -2349,13 +2580,13 @@ export const FinanceModule: React.FC = () => {
       >
         <form onSubmit={saveDebt} className="space-y-4">
           {formError && (
-            <p className="text-xs text-[#9F1239] dark:text-[#FDA4AF] bg-[#FDE0DF] dark:bg-[#321B1C] border border-[#F8C5C3] dark:border-[#4F292B] px-3 py-2 rounded-xl">
+            <p className="text-xs text-[#B83259] dark:text-[#F69AB6] bg-[#FFE6EE] dark:bg-[#311A28] border border-[#FBCAD9] dark:border-[#532B43] px-3 py-2 rounded-xl">
               {formError}
             </p>
           )}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Type' : 'Jenis'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Type' : 'Jenis'}</label>
               <DropdownSelect
                 value={debtForm.type}
                 onChange={(val) => setDebtForm({ ...debtForm, type: val as DebtItem['type'] })}
@@ -2368,26 +2599,44 @@ export const FinanceModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Related Party *' : 'Pihak Terkait *'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Related Party *' : 'Pihak Terkait *'}</label>
               <input type="text" value={debtForm.person} onChange={(e) => setDebtForm({ ...debtForm, person: e.target.value })} placeholder={isEn ? 'Person or institution name' : 'Nama orang/lembaga'} className="editorial-input w-full px-3.5 py-2.5 text-sm" required />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                 {isEn ? 'Amount (Rp) *' : 'Nominal (Rp) *'}
               </label>
               <input type="text" inputMode="numeric" value={debtForm.amount} onChange={(e) => setDebtForm({ ...debtForm, amount: formatThousandDots(e.target.value) })} placeholder="0" className="editorial-input w-full px-3.5 py-2.5 text-sm font-mono tabular-nums" required />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Due Date' : 'Jatuh Tempo'}</label>
-              <input type="date" value={debtForm.dueDate} onChange={(e) => setDebtForm({ ...debtForm, dueDate: e.target.value })} className="editorial-input w-full px-3.5 py-2.5 text-sm" />
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Due Date' : 'Jatuh Tempo'}</label>
+              <input
+                type="date"
+                value={debtForm.dueDate}
+                onChange={(e) => {
+                  const nextDue = e.target.value;
+                  setDebtForm({ ...debtForm, dueDate: nextDue });
+                  if (nextDue && (!debtReminder.date || debtReminder.date === debtForm.dueDate)) {
+                    setDebtReminder((prev) => ({ ...prev, date: nextDue }));
+                  }
+                }}
+                className="editorial-input w-full px-3.5 py-2.5 text-sm"
+              />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Note' : 'Catatan'}</label>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Note' : 'Catatan'}</label>
             <input type="text" value={debtForm.note} onChange={(e) => setDebtForm({ ...debtForm, note: e.target.value })} className="editorial-input w-full px-3.5 py-2.5 text-sm" />
           </div>
+          <ReminderFields
+            value={debtReminder}
+            onChange={setDebtReminder}
+            lang={resolvedLanguage}
+            fallbackDate={debtForm.dueDate || getTodayISO()}
+            fallbackTime="09:00"
+          />
           <div className="flex justify-end gap-2.5 pt-2">
             <button type="button" onClick={() => setDebtModal(false)} className="editorial-btn editorial-secondary px-4 py-2.5 text-sm font-medium cursor-pointer">{isEn ? 'Cancel' : 'Batal'}</button>
             <button type="submit" className="editorial-btn editorial-primary px-5 py-2.5 text-sm font-semibold cursor-pointer">
@@ -2409,18 +2658,18 @@ export const FinanceModule: React.FC = () => {
       >
         {settleDebtTarget && (
           <form onSubmit={handleSettleDebt} className="space-y-4">
-            <p className="text-sm text-[#72776F] dark:text-[#939A90] tabular-nums">
+            <p className="text-sm text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
               {isEn ? 'Amount:' : 'Nominal:'}{' '}
-              <span className="font-mono font-semibold text-[#141413] dark:text-[#F3F5F2]">
+              <span className="font-mono font-semibold text-[#14162D] dark:text-[#F0F2FF]">
                 {formatCurrency(settleDebtTarget.amount)}
               </span>
             </p>
-            <label className="flex items-center gap-2 text-xs text-[#4B4F49] dark:text-[#C7CDC4] cursor-pointer">
+            <label className="flex items-center gap-2 text-xs text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer">
               <input
                 type="checkbox"
                 checked={settleRecordTx}
                 onChange={(e) => setSettleRecordTx(e.target.checked)}
-                className="accent-[#141413] dark:accent-[#F3F5F2]"
+                className="accent-[#746DF0] dark:accent-[#9C96FB]"
               />
               <span>
                 {isEn
@@ -2430,7 +2679,7 @@ export const FinanceModule: React.FC = () => {
             </label>
             {settleRecordTx && data.finance.wallets.length > 0 && (
               <div>
-                <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Related Wallet' : 'Dompet Terkait'}</label>
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Related Wallet' : 'Dompet Terkait'}</label>
                 <DropdownSelect
                   value={settleWalletId}
                   onChange={(val) => setSettleWalletId(val)}
@@ -2458,23 +2707,23 @@ export const FinanceModule: React.FC = () => {
       >
         <form onSubmit={saveSub} className="space-y-4">
           {formError && (
-            <p className="text-xs text-[#9F1239] dark:text-[#FDA4AF] bg-[#FDE0DF] dark:bg-[#321B1C] border border-[#F8C5C3] dark:border-[#4F292B] px-3 py-2 rounded-xl">
+            <p className="text-xs text-[#B83259] dark:text-[#F69AB6] bg-[#FFE6EE] dark:bg-[#311A28] border border-[#FBCAD9] dark:border-[#532B43] px-3 py-2 rounded-xl">
               {formError}
             </p>
           )}
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Bill Name *' : 'Nama Tagihan *'}</label>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Bill Name *' : 'Nama Tagihan *'}</label>
             <input type="text" value={subForm.name} onChange={(e) => setSubForm({ ...subForm, name: e.target.value })} placeholder={isEn ? 'e.g., Home Internet / Electricity' : 'Contoh: Internet Rumah / Listrik'} className="editorial-input w-full px-3.5 py-2.5 text-sm" required />
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                 {isEn ? 'Cost (Rp) *' : 'Biaya (Rp) *'}
               </label>
               <input type="text" inputMode="numeric" value={subForm.amount} onChange={(e) => setSubForm({ ...subForm, amount: formatThousandDots(e.target.value) })} placeholder="0" className="editorial-input w-full px-3.5 py-2.5 text-sm font-mono tabular-nums" required />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Cycle' : 'Siklus'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Cycle' : 'Siklus'}</label>
               <DropdownSelect
                 value={subForm.cycle}
                 onChange={(val) => setSubForm({ ...subForm, cycle: val as FinanceSubscription['cycle'] })}
@@ -2487,7 +2736,7 @@ export const FinanceModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">Status</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">Status</label>
               <DropdownSelect
                 value={subForm.status}
                 onChange={(val) => setSubForm({ ...subForm, status: val as FinanceSubscription['status'] })}
@@ -2502,7 +2751,7 @@ export const FinanceModule: React.FC = () => {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Payment Wallet' : 'Dompet Pembayaran'}</label>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Payment Wallet' : 'Dompet Pembayaran'}</label>
               <DropdownSelect
                 value={subForm.walletId}
                 onChange={(val) => setSubForm({ ...subForm, walletId: val })}
@@ -2515,10 +2764,28 @@ export const FinanceModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">{isEn ? 'Next Billing Date' : 'Tanggal Tagihan Berikutnya'}</label>
-              <input type="date" value={subForm.nextDate} onChange={(e) => setSubForm({ ...subForm, nextDate: e.target.value })} className="editorial-input w-full px-3.5 py-2.5 text-sm" />
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Next Billing Date' : 'Tanggal Tagihan Berikutnya'}</label>
+              <input
+                type="date"
+                value={subForm.nextDate}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setSubForm({ ...subForm, nextDate: nextVal });
+                  if (nextVal && (!subReminder.date || subReminder.date === subForm.nextDate)) {
+                    setSubReminder((prev) => ({ ...prev, date: nextVal }));
+                  }
+                }}
+                className="editorial-input w-full px-3.5 py-2.5 text-sm"
+              />
             </div>
           </div>
+          <ReminderFields
+            value={subReminder}
+            onChange={setSubReminder}
+            lang={resolvedLanguage}
+            fallbackDate={subForm.nextDate || getTodayISO()}
+            fallbackTime="09:00"
+          />
           <div className="flex justify-end gap-2.5 pt-2">
             <button type="button" onClick={() => setSubModal(false)} className="editorial-btn editorial-secondary px-4 py-2.5 text-sm font-medium cursor-pointer">{isEn ? 'Cancel' : 'Batal'}</button>
             <button type="submit" className="editorial-btn editorial-primary px-5 py-2.5 text-sm font-semibold cursor-pointer">
@@ -2551,25 +2818,25 @@ export const FinanceModule: React.FC = () => {
             )
             .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
           return txs.length === 0 ? (
-            <div className="paper-well p-6 text-center text-xs text-[#72776F] dark:text-[#939A90]">
+            <div className="paper-well p-6 text-center text-xs text-[#7C82A6] dark:text-[#858CB2]">
               {isEn ? 'No matching transactions yet.' : 'Belum ada transaksi yang sesuai.'}
             </div>
           ) : (
-            <div className="divide-y divide-[#E4EAE2] dark:divide-[#292D28] max-h-[55vh] overflow-y-auto pr-1">
+            <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052] max-h-[55vh] overflow-y-auto pr-1">
               {txs.map((tx) => {
                 const isInc = tx.type === 'pemasukan';
                 const wName = data.finance.wallets.find((w) => w.id === tx.walletId)?.name;
                 return (
                   <div key={tx.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                     <div className="min-w-0">
-                      <p className="font-semibold text-[#141413] dark:text-[#F3F5F2] truncate">{translateStoredCategory(tx.category, resolvedLanguage)}</p>
-                      <p className="text-[11px] text-[#72776F] dark:text-[#939A90] truncate tabular-nums">
+                      <p className="font-semibold text-[#14162D] dark:text-[#F0F2FF] truncate">{translateStoredCategory(tx.category, resolvedLanguage)}</p>
+                      <p className="text-[11px] text-[#7C82A6] dark:text-[#858CB2] truncate tabular-nums">
                         {[formatDate(tx.date, data.settings.dateFormat, resolvedLanguage), wName, tx.note].filter(Boolean).join(' · ')}
                       </p>
                     </div>
                     <span
                       className={`font-mono font-bold tabular-nums shrink-0 ${
-                        isInc ? 'text-[#246348] dark:text-[#67C599]' : 'text-[#E11D48] dark:text-[#FDA4AF]'
+                        isInc ? 'text-[#0D9D8E] dark:text-[#6DE2D5]' : 'text-[#B83259] dark:text-[#F69AB6]'
                       }`}
                     >
                       {isInc ? '+' : '-'}

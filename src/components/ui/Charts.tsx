@@ -9,11 +9,12 @@ export interface BarSeries {
 
 function getGradientEnds(color: string): [string, string] {
   const c = color.toLowerCase();
-  if (c === '#141413' || c === '#276749' || c === '#1b7a56') return ['#229167', '#166849'];
-  if (c === '#5b9df9' || c === '#326094' || c === '#2563eb') return ['#3B82F6', '#1D4ED8'];
-  if (c === '#246348' || c === '#4c9173' || c === '#0f8a72') return ['#14A387', '#0D7863'];
-  if (c === '#e11d48' || c === '#b53742' || c === '#c93b4b') return ['#DB4B5B', '#B52F3E'];
-  if (c === '#f2b42d' || c === '#c9933b' || c === '#d97706') return ['#F59E0B', '#D97706'];
+  if (c === '#746df0' || c === '#6366f1' || c === '#8b5cf6' || c === '#6d64ec') return ['#70B3F8', '#9C7CF8'];
+  if (c === '#4fb4d6' || c === '#5b9df9' || c === '#326094' || c === '#2563eb' || c === '#3b9ee8') return ['#58C5EC', '#698CF8'];
+  if (c === '#141413' || c === '#276749' || c === '#1b7a56') return ['#746DF0', '#4FB4D6'];
+  if (c === '#246348' || c === '#4c9173' || c === '#0f8a72' || c === '#0d9d8e') return ['#22C5AC', '#0D9D8E'];
+  if (c === '#e11d48' || c === '#b53742' || c === '#c93b4b' || c === '#e24a72') return ['#F47295', '#E24A72'];
+  if (c === '#f2b42d' || c === '#c9933b' || c === '#d97706' || c === '#f59e0b') return ['#FBBF24', '#E08724'];
   return [color, color];
 }
 
@@ -51,7 +52,7 @@ export const SimpleBarChart: React.FC<{
     return (
       <div
         style={{ height }}
-        className="flex items-center justify-center text-xs sm:text-sm text-[#707872] dark:text-[#8B958F] paper-well"
+        className="flex items-center justify-center text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] paper-well"
       >
         {resolvedEmptyText}
       </div>
@@ -114,7 +115,7 @@ export const SimpleBarChart: React.FC<{
               x2={svgWidth - paddingX}
               y1={y}
               y2={y}
-              className="stroke-[#DDE2DC] dark:stroke-[#29312D]"
+              className="stroke-[#E3E7F8] dark:stroke-[#272D4F]"
               strokeWidth={1}
               strokeDasharray={t === 0 ? undefined : '3 3'}
             />
@@ -124,9 +125,9 @@ export const SimpleBarChart: React.FC<{
         {data.map((group, idx) => {
           const gx = paddingX + idx * groupWidth;
           const innerCount = group.values.length;
-          const barGap = 4;
-          const maxBarGroupW = Math.min(groupWidth * 0.68, innerCount * 26);
-          const barW = Math.max(6, (maxBarGroupW - barGap * (innerCount - 1)) / innerCount);
+          const barGap = 5;
+          const maxBarGroupW = Math.min(groupWidth * 0.72, innerCount * 30);
+          const barW = Math.max(8, (maxBarGroupW - barGap * (innerCount - 1)) / innerCount);
           const startX = gx + (groupWidth - (barW * innerCount + barGap * (innerCount - 1))) / 2;
           const isHovered = hoveredIdx === idx;
           const isSelected = selectedIndex === idx;
@@ -158,7 +159,6 @@ export const SimpleBarChart: React.FC<{
               }
               className={`${onBarClick ? 'cursor-pointer focus:outline-none' : 'cursor-default'}`}
             >
-              {/* Full-width column hitbox prevents hover flicker between adjacent bars */}
               <rect
                 x={gx}
                 y={0}
@@ -171,24 +171,24 @@ export const SimpleBarChart: React.FC<{
                 y={paddingTop - 4}
                 width={Math.max(8, groupWidth - 4)}
                 height={chartHeight + 8}
-                rx={10}
+                rx={12}
                 className={`transition-colors duration-150 ${
                   isSelected
-                    ? 'fill-[#1B7A56]/12 dark:fill-[#5AC89C]/16 stroke-[#1B7A56]/50 dark:stroke-[#5AC89C]/55'
+                    ? 'fill-[#746DF0]/14 dark:fill-[#827BF5]/20 stroke-[#746DF0]/50 dark:stroke-[#9C96FB]/55'
                     : isHovered
-                    ? 'fill-[#1B7A56]/8 dark:fill-white/8'
+                    ? 'fill-[#746DF0]/8 dark:fill-white/8'
                     : isDefaultShown
-                    ? 'fill-[#1B7A56]/5 dark:fill-white/5'
+                    ? 'fill-[#746DF0]/5 dark:fill-white/5'
                     : 'fill-transparent'
                 }`}
                 strokeWidth={isSelected ? 1.4 : 0}
               />
               {group.values.map((v, vIdx) => {
-                const bh = Math.max(v.value > 0 ? 5 : 0, (v.value / maxVal) * chartHeight);
+                const bh = Math.max(v.value > 0 ? 6 : 0, (v.value / maxVal) * chartHeight);
                 const bx = startX + vIdx * (barW + barGap);
                 const by = paddingTop + chartHeight - bh;
                 const colorIdx = uniqueColors.indexOf(v.color.toLowerCase());
-                const dimmed = isExplicitFocus && activeIdx !== idx;
+                const isInactiveDimmed = isExplicitFocus && activeIdx !== idx;
                 return (
                   <rect
                     key={v.name}
@@ -196,7 +196,7 @@ export const SimpleBarChart: React.FC<{
                     y={by}
                     width={barW}
                     height={bh}
-                    rx={Math.min(5, barW / 2)}
+                    rx={Math.min(10, barW / 2)}
                     fill={`url(#bar-grad-${uid}-${colorIdx})`}
                     style={{
                       transformBox: 'fill-box',
@@ -204,7 +204,7 @@ export const SimpleBarChart: React.FC<{
                       transform: isHovered || isSelected ? 'scaleY(1.03)' : 'scaleY(1)',
                       transition: 'transform 160ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease',
                     }}
-                    opacity={dimmed ? 0.45 : 1}
+                    opacity={isInactiveDimmed ? 0.36 : 1}
                   />
                 );
               })}
@@ -214,8 +214,8 @@ export const SimpleBarChart: React.FC<{
                 textAnchor="middle"
                 className={`text-[11px] transition-colors ${
                   isSelected || isHovered || isDefaultShown
-                    ? 'fill-[#161A18] dark:fill-[#EEF1EF] font-bold'
-                    : 'fill-[#707872] dark:fill-[#8B958F]'
+                    ? 'fill-[#14162D] dark:fill-[#F0F2FF] font-bold'
+                    : 'fill-[#7C82A6] dark:fill-[#858CB2]'
                 }`}
               >
                 {group.label}
@@ -226,8 +226,8 @@ export const SimpleBarChart: React.FC<{
       </svg>
 
       {activeIdx !== null && data[activeIdx] && (
-        <div className="mt-2.5 min-h-[34px] px-3.5 py-1.5 rounded-2xl bg-[#EFF2EF] dark:bg-[#1E2421] border border-[#DDE2DC] dark:border-[#29312D] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] sm:text-xs text-[#4B534E] dark:text-[#BFC7C2]">
-          <span className="font-bold text-[#161A18] dark:text-[#EEF1EF]">
+        <div className="mt-2.5 min-h-[36px] px-4 py-1.5 rounded-2xl bg-[#F3F5FF] dark:bg-[#1D223B] border border-[#DCE1F7] dark:border-[#293052] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] sm:text-xs text-[#4B5174] dark:text-[#BFC4E2]">
+          <span className="font-bold text-[#14162D] dark:text-[#F0F2FF]">
             {data[activeIdx].fullLabel || data[activeIdx].label}:
           </span>
           {data[activeIdx].values.map((v) => {
@@ -239,14 +239,14 @@ export const SimpleBarChart: React.FC<{
                   style={{ backgroundColor: top }}
                 />
                 <span>{v.name}:</span>
-                <span className="font-mono font-bold text-[#161A18] dark:text-[#EEF1EF]">
+                <span className="font-mono font-bold text-[#14162D] dark:text-[#F0F2FF]">
                   {valueFormatter(v.value)}
                 </span>
               </span>
             );
           })}
           {onBarClick && (
-            <span className="text-[10px] sm:text-[11px] text-[#707872] dark:text-[#8B958F]">
+            <span className="text-[10px] sm:text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
               {isEn ? '· Click bar for details' : '· Klik batang untuk detail'}
             </span>
           )}
@@ -286,7 +286,7 @@ export const SimpleDonutChart: React.FC<{
 
   if (total <= 0) {
     return (
-      <div className="py-8 text-center text-xs sm:text-sm text-[#6C7872] dark:text-[#8E9C94] paper-well">
+      <div className="py-8 text-center text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] paper-well">
         {resolvedEmptyText}
       </div>
     );
@@ -333,10 +333,10 @@ export const SimpleDonutChart: React.FC<{
             })}
           </svg>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-3">
-            <span className="font-mono text-base sm:text-lg font-bold text-[#13201B] dark:text-[#EEF4F0] tabular-nums leading-none">
+            <span className="font-mono text-base sm:text-lg font-bold text-[#14162D] dark:text-[#F0F2FF] tabular-nums leading-none">
               {centerPct !== null ? `${centerPct}%` : total}
             </span>
-            <span className="text-[10px] font-semibold text-[#62756C] dark:text-[#84998F] truncate max-w-[84px] mt-1">
+            <span className="text-[10px] font-semibold text-[#7C82A6] dark:text-[#858CB2] truncate max-w-[84px] mt-1">
               {activeSlice ? activeSlice.label : 'Total'}
             </span>
           </div>
@@ -354,9 +354,9 @@ export const SimpleDonutChart: React.FC<{
                     className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: dotCol }}
                   />
-                  <span className="text-[#131917] dark:text-[#F1F6F3] truncate font-medium">{slice.label}</span>
+                  <span className="text-[#14162D] dark:text-[#F0F2FF] truncate font-medium">{slice.label}</span>
                 </div>
-                <div className="flex items-center gap-2 tabular-nums font-mono text-[#6C7872] dark:text-[#8E9C94] shrink-0">
+                <div className="flex items-center gap-2 tabular-nums font-mono text-[#7C82A6] dark:text-[#858CB2] shrink-0">
                   <span>{valueFormatter(slice.value)}</span>
                   <span>({pct}%)</span>
                 </div>
@@ -371,8 +371,8 @@ export const SimpleDonutChart: React.FC<{
                 onClick={() => onSliceClick(slice, idx)}
                 className={`w-full flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-xl transition-all cursor-pointer active:scale-[0.98] ${
                   isHighlighted
-                    ? 'bg-gradient-to-r from-[#E3F4EB] to-[#E3F3FE] dark:from-[#182B22] dark:to-[#132330] font-semibold'
-                    : 'hover:bg-[#F4F8F5] dark:hover:bg-[#1C2521]'
+                    ? 'bg-gradient-to-r from-[#ECEBFF] to-[#E5F4FE] dark:from-[#22224A] dark:to-[#172840] font-semibold'
+                    : 'hover:bg-[#F3F5FF] dark:hover:bg-[#1D223B]'
                 }`}
               >
                 {rowContent}
@@ -386,7 +386,7 @@ export const SimpleDonutChart: React.FC<{
         </div>
       </div>
       {onSliceClick && (
-        <p className="text-center text-[11px] text-[#6C7872] dark:text-[#8E9C94]">
+        <p className="text-center text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
           {isEn ? 'Click a chart slice to view details' : 'Klik bagian grafik untuk melihat daftar rincian'}
         </p>
       )}

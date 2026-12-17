@@ -38,15 +38,15 @@ export class ErrorBoundary extends React.Component<
     if (this.state.hasError) {
       const isEn = getStoredUiLanguage() === 'en';
       return (
-        <div className="min-h-screen flex items-center justify-center p-4 bg-[#F5F6F4] dark:bg-[#101312]">
+        <div className="min-h-screen flex items-center justify-center p-4 bg-[#EDF0FF] dark:bg-[#0D0F1D]">
           <div className="paper-card max-w-md w-full p-6 space-y-4 text-center">
             <div className="flex justify-center">
               <LifeSyncLogo markClassName="w-10 h-10" textClassName="text-lg" tone="badge" />
             </div>
-            <h2 className="font-display text-lg font-bold text-[#161A18] dark:text-[#EEF1EF]">
+            <h2 className="font-display text-lg font-bold text-[#14162D] dark:text-[#F0F2FF]">
               {isEn ? 'Session Needs Refresh' : 'Sesi Perlu Dimuat Ulang'}
             </h2>
-            <p className="text-sm text-[#4B534E] dark:text-[#BFC7C2] leading-relaxed">
+            <p className="text-sm text-[#4B5174] dark:text-[#BFC4E2] leading-relaxed">
               {this.state.message}
             </p>
             <button

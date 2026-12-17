@@ -17,6 +17,7 @@ import { HabitsModule } from './modules/HabitsModule';
 import { GoalsModule } from './modules/GoalsModule';
 import { NotesModule } from './modules/NotesModule';
 import { FinanceModule } from './modules/FinanceModule';
+import { FriendsModule } from './modules/FriendsModule';
 import { AnalyticsModule } from './modules/AnalyticsModule';
 import { TrashModule } from './modules/TrashModule';
 import { SettingsModule } from './modules/SettingsModule';
@@ -56,6 +57,8 @@ const AppContent: React.FC = () => {
         return <NotesModule />;
       case 'finance':
         return <FinanceModule />;
+      case 'friends':
+        return <FriendsModule />;
       case 'analytics':
         return <AnalyticsModule />;
       case 'trash':
@@ -73,9 +76,9 @@ const AppContent: React.FC = () => {
 
   if (workspaceLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-4 bg-[#F4F8F5] dark:bg-[#0E1412]">
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-4 bg-[#EDF0FF] dark:bg-[#0D0F1D]">
         <LifeSyncLogo markClassName="w-11 h-11" textClassName="text-xl" tone="badge" />
-        <p className="text-xs font-medium text-[#62756C] dark:text-[#84998F]">
+        <p className="text-xs font-medium text-[#7C82A6] dark:text-[#858CB2]">
           {resolvedLanguage === 'en'
             ? 'Loading your LifeSync workspace...'
             : 'Memuat ruang kerja LifeSync Anda...'}
@@ -85,15 +88,16 @@ const AppContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex text-[#13201B] dark:text-[#EEF4F0] transition-colors">
-      <Sidebar
-        mobileOpen={mobileNavOpen}
-        onCloseMobile={() => setMobileNavOpen(false)}
-      />
+    <div className="min-h-screen flex flex-col text-[#14162D] dark:text-[#F0F2FF] transition-colors">
+      <Topbar onOpenMobileNav={() => setMobileNavOpen(true)} />
 
-      <div className="flex-1 min-w-0 flex flex-col">
-        <Topbar onOpenMobileNav={() => setMobileNavOpen(true)} />
-        <main className="flex-1 px-4 sm:px-7 lg:px-10 pt-3 sm:pt-5 pb-24 lg:pb-12 max-w-[1440px] w-full mx-auto">
+      <div className="flex flex-1 min-w-0">
+        <Sidebar
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => setMobileNavOpen(false)}
+        />
+
+        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 lg:pb-12 max-w-[1380px] w-full mx-auto">
           <div key={activeModule} className="module-enter">
             {renderModule()}
           </div>
@@ -115,9 +119,9 @@ const AuthGate: React.FC = () => {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-4 bg-[#F4F8F5] dark:bg-[#0E1412]">
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-4 bg-[#EDF0FF] dark:bg-[#0D0F1D]">
         <LifeSyncLogo markClassName="w-11 h-11" textClassName="text-xl" tone="badge" />
-        <p className="text-xs font-medium text-[#62756C] dark:text-[#84998F]">
+        <p className="text-xs font-medium text-[#7C82A6] dark:text-[#858CB2]">
           {uiLang === 'en' ? 'Checking session...' : 'Memeriksa sesi autentikasi...'}
         </p>
       </div>

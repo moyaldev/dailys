@@ -23,6 +23,8 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
     showToast,
     dismissToast,
     focusTimer,
+    timerAlarmRinging,
+    stopTimerAlarm,
     startFocusTimer,
     pauseFocusTimer,
     resumeFocusTimer,
@@ -177,9 +179,9 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
 
   if (compact) {
     return (
-      <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#E5F5EC] dark:bg-[#142920] border border-[#AEDBC3] dark:border-[#285742] text-xs">
-        <Timer className="w-3.5 h-3.5 text-[#1B7A56] dark:text-[#5AC89C]" />
-        <span className="font-mono font-semibold text-[#13201B] dark:text-[#EEF4F0] tabular-nums">
+      <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#ECEBFF] dark:bg-[#222449] border border-[#C8C4FA] dark:border-[#3A3D73] text-xs">
+        <Timer className="w-3.5 h-3.5 text-[#625BE2] dark:text-[#9C96FB]" />
+        <span className="font-mono font-semibold text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
           {mins}:{secs}
         </span>
         <button
@@ -195,7 +197,7 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
               resumeFocusTimer();
             }
           }}
-          className="p-0.5 text-[#13201B] dark:text-[#EEF4F0] hover:opacity-75 cursor-pointer"
+          className="p-0.5 text-[#14162D] dark:text-[#F0F2FF] hover:opacity-75 cursor-pointer"
           aria-label={
             focusTimer.running
               ? isEn
@@ -271,7 +273,7 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
   };
 
   return (
-    <div className={`paper-card p-4 sm:p-6 space-y-4 sm:space-y-5 ${className}`}>
+    <div className={`card-notes-vibrant p-5 sm:p-6 space-y-4 sm:space-y-5 ${className}`}>
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div
@@ -287,7 +289,7 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
               {isEn ? 'min' : 'mnt'}
             </span>
           </div>
-          <h3 className="font-display text-sm sm:text-base font-bold text-[#13201B] dark:text-[#EEF4F0] mt-0.5 truncate">
+          <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF] mt-0.5 truncate">
             {displayTimerLabel(focusTimer.label)}
           </h3>
         </div>
@@ -379,8 +381,8 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
       <div
         className={`rounded-2xl border px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-3 transition-colors duration-200 ${
           isBreak
-            ? 'bg-gradient-to-r from-[#EBFAF7] to-[#E3F6FC] dark:from-[#122B28] dark:to-[#122630] border-[#A8DED9] dark:border-[#235350]'
-            : 'bg-gradient-to-r from-[#EEF5FF] to-[#E8F2FF] dark:from-[#132233] dark:to-[#172840] border-[#BDD6FA] dark:border-[#29466E]'
+            ? 'bg-gradient-to-r from-[#E6F8FC] to-[#ECEBFF] dark:from-[#15283C] dark:to-[#1E2242] border-[#B4E0EE] dark:border-[#284D6B]'
+            : 'bg-gradient-to-r from-[#EFF0FF] to-[#E6F4FE] dark:from-[#1C1F3E] dark:to-[#162742] border-[#CCC9FA] dark:border-[#323A6E]'
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -391,7 +393,7 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
                 cy="27"
                 r={ringRadius}
                 fill="none"
-                className={isBreak ? 'stroke-[#0D9488]/20 dark:stroke-[#2DD4BF]/20' : 'stroke-[#2563EB]/20 dark:stroke-[#60A5FA]/20'}
+                className={isBreak ? 'stroke-[#2CB5B0]/20 dark:stroke-[#58C2E4]/20' : 'stroke-[#746DF0]/20 dark:stroke-[#9C96FB]/20'}
                 strokeWidth="4.5"
               />
               <circle
@@ -399,7 +401,7 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
                 cy="27"
                 r={ringRadius}
                 fill="none"
-                stroke={isBreak ? '#0D9488' : '#2563EB'}
+                stroke={isBreak ? '#2799D6' : '#746DF0'}
                 strokeWidth="4.5"
                 strokeLinecap="round"
                 strokeDasharray={ringCircumference}
@@ -409,13 +411,13 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
             </svg>
             <span
               className={`absolute font-mono text-[10px] sm:text-[11px] font-bold tabular-nums ${
-                isBreak ? 'text-[#0D6B63] dark:text-[#6CD8CE]' : 'text-[#1D4ED8] dark:text-[#82B6FA]'
+                isBreak ? 'text-[#166596] dark:text-[#7AC7F8]' : 'text-[#4D45C7] dark:text-[#A5A1FA]'
               }`}
             >
               {pct}%
             </span>
           </div>
-          <div className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-[#13201B] dark:text-[#EEF4F0] tabular-nums">
+          <div className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
             {mins}:{secs}
           </div>
         </div>
@@ -481,13 +483,24 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
         </div>
       </div>
 
+      {timerAlarmRinging && (
+        <button
+          type="button"
+          onClick={stopTimerAlarm}
+          className="w-full editorial-btn btn-danger px-4 py-2.5 text-xs font-bold cursor-pointer justify-center animate-pulse"
+        >
+          <VolumeX className="w-4 h-4 shrink-0" />
+          <span>{isEn ? 'Stop Timer Alarm Sound' : 'Matikan Suara Alarm Timer'}</span>
+        </button>
+      )}
+
       {/* Toggleable Custom Duration */}
-      <div className="pt-3 border-t border-[#DDE2DC] dark:border-[#29312D]">
+      <div className="pt-3 border-t border-[#DCE1F7] dark:border-[#293052]">
         {!showCustom ? (
           <button
             type="button"
             onClick={() => setShowCustom(true)}
-            className="text-xs font-semibold text-[#707872] hover:text-[#161A18] dark:text-[#8B958F] dark:hover:text-[#EEF1EF] cursor-pointer"
+            className="text-xs font-semibold text-[#7C82A6] hover:text-[#14162D] dark:text-[#858CB2] dark:hover:text-[#F0F2FF] cursor-pointer"
           >
             {isEn ? '+ Set custom duration' : '+ Atur waktu sendiri'}
           </button>
@@ -510,7 +523,7 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
                 className="editorial-input w-16 px-2 py-1.5 text-xs font-mono text-center"
                 aria-label={isEn ? 'Duration in minutes' : 'Durasi menit'}
               />
-              <span className="text-[11px] text-[#707872]">{isEn ? 'min' : 'mnt'}</span>
+              <span className="text-[11px] text-[#7C82A6] dark:text-[#858CB2]">{isEn ? 'min' : 'mnt'}</span>
               <button
                 type="submit"
                 className="editorial-btn btn-restore-soft px-3 py-1.5 text-xs font-semibold cursor-pointer"
@@ -537,17 +550,17 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
       >
         <div className="space-y-5">
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-[#161A18] dark:text-[#EEF1EF]">
+            <p className="text-xs font-semibold text-[#14162D] dark:text-[#F0F2FF]">
               {isEn ? 'Current Presets' : 'Daftar Pilihan Saat Ini'}
             </p>
-            <div className="divide-y divide-[#DDE2DC] dark:divide-[#29312D] paper-well overflow-hidden">
+            <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052] paper-well overflow-hidden">
               {presets.map((p) => {
                 const lbl = displayPresetLabel(p);
                 return (
                   <div key={p.id} className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
                     <div>
-                      <p className="font-semibold text-[#161A18] dark:text-[#EEF1EF]">{lbl}</p>
-                      <p className="text-[#707872] dark:text-[#8B958F] tabular-nums">
+                      <p className="font-semibold text-[#14162D] dark:text-[#F0F2FF]">{lbl}</p>
+                      <p className="text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
                         {p.minutes} {isEn ? 'minutes' : 'menit'} ·{' '}
                         {p.mode === 'break' ? (isEn ? 'Break' : 'Istirahat') : isEn ? 'Focus' : 'Fokus'}
                       </p>
@@ -576,8 +589,8 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
             </div>
           </div>
 
-          <form onSubmit={handleSavePreset} className="space-y-4 pt-4 border-t border-[#DDE2DC] dark:border-[#29312D]">
-            <p className="text-xs font-semibold text-[#161A18] dark:text-[#EEF1EF]">
+          <form onSubmit={handleSavePreset} className="space-y-4 pt-4 border-t border-[#DCE1F7] dark:border-[#293052]">
+            <p className="text-xs font-semibold text-[#14162D] dark:text-[#F0F2FF]">
               {editingPreset
                 ? isEn
                   ? `Edit Preset: ${displayPresetLabel(editingPreset)}`

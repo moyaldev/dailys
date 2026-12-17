@@ -39,7 +39,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2.5 sm:p-6 bg-[#141413]/40 backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2.5 sm:p-6 bg-[#14162D]/40 backdrop-blur-[4px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -48,18 +48,18 @@ export const Modal: React.FC<ModalProps> = ({
       aria-labelledby="modal-title"
     >
       <div
-        className={`w-full ${WIDTH_CLASSES[maxWidth]} bg-[#FFFFFF] dark:bg-[#171B19] border border-[#DDE2DC] dark:border-[#29312D] rounded-[24px] sm:rounded-[28px] shadow-[0_24px_60px_-16px_rgba(22,26,24,0.24)] overflow-hidden flex flex-col max-h-[88vh] module-enter`}
+        className={`w-full ${WIDTH_CLASSES[maxWidth]} bg-[#FFFFFF] dark:bg-[#161A2E] border border-[#DCE1F7] dark:border-[#293052] rounded-[24px] sm:rounded-[28px] shadow-[0_24px_60px_-16px_rgba(72,84,160,0.28)] overflow-hidden flex flex-col max-h-[88vh] module-enter`}
       >
-        <div className="flex items-start justify-between gap-3 px-5 sm:px-7 py-4 sm:py-5 border-b border-[#DDE2DC] dark:border-[#29312D] bg-[#F5F7F5] dark:bg-[#1C211F]">
+        <div className="flex items-start justify-between gap-3 px-5 sm:px-7 py-4 sm:py-5 border-b border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF] dark:bg-[#1D223B]">
           <div className="min-w-0">
             <h2
               id="modal-title"
-              className="font-display text-base sm:text-lg font-bold tracking-tight text-[#161A18] dark:text-[#EEF1EF] truncate"
+              className="font-display text-base sm:text-lg font-bold tracking-tight text-[#14162D] dark:text-[#F0F2FF] truncate"
             >
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-[#707872] dark:text-[#8B958F] mt-1">{subtitle}</p>
+              <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] mt-1">{subtitle}</p>
             )}
           </div>
           <button

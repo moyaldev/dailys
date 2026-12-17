@@ -146,6 +146,72 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "ownerId", "kind", "title", "data", "createdAt", "updatedAt"]
+    },
+    "LifeSyncPublicProfile": {
+      "title": "LifeSyncPublicProfile",
+      "description": "Non-PII directory record allowing LifeSync members to search and add friends.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "registrationId": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "searchName": { "type": "string", "maxLength": 80 },
+        "searchRegId": { "type": "string", "maxLength": 64 },
+        "avatarType": { "type": "string", "enum": ["preset", "upload"] },
+        "avatarPreset": { "type": "string", "maxLength": 32 },
+        "avatarPhoto": { "type": "string", "maxLength": 250000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "registrationId", "displayName", "searchName", "searchRegId", "avatarType", "avatarPreset", "avatarPhoto", "createdAt", "updatedAt"]
+    },
+    "LifeSyncFriendship": {
+      "title": "LifeSyncFriendship",
+      "description": "Mutual friend connection or pending invite between two LifeSync users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "participants": { "type": "array" },
+        "requesterUid": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "recipientUid": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "accepted"] },
+        "participantNames": { "type": "object" },
+        "participantRegIds": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "participants", "requesterUid", "recipientUid", "status", "participantNames", "participantRegIds", "createdAt", "updatedAt"]
+    },
+    "LifeSyncChatRoom": {
+      "title": "LifeSyncChatRoom",
+      "description": "Direct 1-on-1 chat metadata between accepted LifeSync friends.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "participants": { "type": "array" },
+        "lastMessage": { "type": "string", "maxLength": 400 },
+        "lastSenderUid": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "lastSenderName": { "type": "string", "maxLength": 80 },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "participants", "lastMessage", "lastSenderUid", "lastSenderName", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "LifeSyncChatMessage": {
+      "title": "LifeSyncChatMessage",
+      "description": "Private 1-on-1 chat message inside an accepted friendship room.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "pairId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderUid": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 80 },
+        "text": { "type": "string", "maxLength": 2000 },
+        "attachment": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "pairId", "senderUid", "senderName", "text", "createdAt"]
     }
   },
   "firestore": {
@@ -164,6 +230,22 @@
     "/lifesync_grants/{userId}": {
       "schema": { "$ref": "#/entities/LifeSyncGrant" },
       "description": "Real-time access grants mapping user UIDs to workspaces."
+    },
+    "/lifesync_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/LifeSyncPublicProfile" },
+      "description": "Public friend-discovery directory without PII."
+    },
+    "/lifesync_friendships/{pairId}": {
+      "schema": { "$ref": "#/entities/LifeSyncFriendship" },
+      "description": "Friend requests and accepted friendships keyed by canonical pair ID."
+    },
+    "/lifesync_chats/{pairId}": {
+      "schema": { "$ref": "#/entities/LifeSyncChatRoom" },
+      "description": "Private 1-on-1 chat rooms gated by accepted friendship."
+    },
+    "/lifesync_chats/{pairId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/LifeSyncChatMessage" },
+      "description": "Real-time private chat messages between friends."
     },
     "/lifesync_workspaces/{workspaceId}/profile/{docId}": {
       "schema": { "$ref": "#/entities/LifeSyncProfile" },

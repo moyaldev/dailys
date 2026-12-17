@@ -83,6 +83,10 @@ export function createEmptyData(): LifeSyncData {
       language: initialLang,
       deviceNotifications: getStoredDeviceNotifPreference(),
       timerSound: getStoredTimerSoundPreference(),
+      universalReminderEnabled: true,
+      universalReminderIntervalDays: 1,
+      universalReminderTime: '09:00',
+      universalReminderAnchorDate: getTodayISO(),
       dateFormat: 'D MMM YYYY',
       monthlyNetIncome: 0,
       focusPresets: getDefaultFocusPresets(initialLang),
@@ -168,8 +172,33 @@ export function mergeWithDefaults(raw: unknown): LifeSyncData {
         : '',
     theme: settingsRaw.theme === 'dark' || settingsRaw.theme === 'light' ? settingsRaw.theme : base.settings.theme,
     language: resolvedLang,
-    deviceNotifications: getStoredDeviceNotifPreference(),
-    timerSound: getStoredTimerSoundPreference(),
+    deviceNotifications:
+      typeof settingsRaw.deviceNotifications === 'boolean'
+        ? settingsRaw.deviceNotifications
+        : getStoredDeviceNotifPreference(),
+    timerSound:
+      typeof settingsRaw.timerSound === 'boolean'
+        ? settingsRaw.timerSound
+        : getStoredTimerSoundPreference(),
+    universalReminderEnabled:
+      typeof settingsRaw.universalReminderEnabled === 'boolean'
+        ? settingsRaw.universalReminderEnabled
+        : true,
+    universalReminderIntervalDays:
+      typeof settingsRaw.universalReminderIntervalDays === 'number' &&
+      settingsRaw.universalReminderIntervalDays >= 1
+        ? Math.min(30, Math.round(settingsRaw.universalReminderIntervalDays))
+        : 1,
+    universalReminderTime:
+      typeof settingsRaw.universalReminderTime === 'string' &&
+      /^\d{2}:\d{2}$/.test(settingsRaw.universalReminderTime)
+        ? settingsRaw.universalReminderTime
+        : '09:00',
+    universalReminderAnchorDate:
+      typeof settingsRaw.universalReminderAnchorDate === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(settingsRaw.universalReminderAnchorDate)
+        ? settingsRaw.universalReminderAnchorDate
+        : getTodayISO(),
     dateFormat:
       settingsRaw.dateFormat === 'DD/MM/YYYY' ||
       settingsRaw.dateFormat === 'MM/DD/YYYY' ||
@@ -214,6 +243,8 @@ export function mergeWithDefaults(raw: unknown): LifeSyncData {
       status: tk.status || 'belum_dimulai',
       estimatedMinutes: tk.estimatedMinutes || 0,
       subtasks: Array.isArray(tk.subtasks) ? tk.subtasks : [],
+      ...(Array.isArray(tk.attachments) && tk.attachments.length > 0 ? { attachments: tk.attachments } : {}),
+      ...(tk.reminder ? { reminder: tk.reminder } : {}),
       completedAt: tk.completedAt || null,
       createdAt: tk.createdAt || new Date().toISOString(),
       updatedAt: tk.updatedAt || new Date().toISOString(),
@@ -233,6 +264,8 @@ export function mergeWithDefaults(raw: unknown): LifeSyncData {
       targetCount: typeof hb.targetCount === 'number' && hb.targetCount > 0 ? hb.targetCount : 1,
       activeDays: Array.isArray(hb.activeDays) ? hb.activeDays : [1, 2, 3, 4, 5, 6, 0],
       completedDates: Array.isArray(hb.completedDates) ? hb.completedDates : [],
+      ...(Array.isArray(hb.attachments) && hb.attachments.length > 0 ? { attachments: hb.attachments } : {}),
+      ...(hb.reminder ? { reminder: hb.reminder } : {}),
       createdAt: hb.createdAt || new Date().toISOString(),
       updatedAt: hb.updatedAt || new Date().toISOString(),
     };
@@ -251,6 +284,8 @@ export function mergeWithDefaults(raw: unknown): LifeSyncData {
       tags: Array.isArray(nt.tags) ? nt.tags : [],
       favorite: Boolean(nt.favorite),
       date: nt.date || getTodayISO(),
+      ...(Array.isArray(nt.attachments) && nt.attachments.length > 0 ? { attachments: nt.attachments } : {}),
+      ...(nt.reminder ? { reminder: nt.reminder } : {}),
       createdAt: nt.createdAt || new Date().toISOString(),
       updatedAt: nt.updatedAt || new Date().toISOString(),
     };

@@ -14,14 +14,14 @@ export const ToastContainer: React.FC = () => {
           toast.type === 'error' ? AlertCircle : toast.type === 'info' ? Info : CheckCircle2;
         const iconColor =
           toast.type === 'error'
-            ? 'text-[#B53742] dark:text-[#EA99A0]'
+            ? 'text-[#E24A72] dark:text-[#F69AB6]'
             : toast.type === 'info'
-            ? 'text-[#326094] dark:text-[#8BB5E6]'
-            : 'text-[#276749] dark:text-[#76CEAA]';
+            ? 'text-[#4FB4D6] dark:text-[#74D2F5]'
+            : 'text-[#746DF0] dark:text-[#9C96FB]';
         return (
           <div
             key={toast.id}
-            className="pointer-events-auto bg-white dark:bg-[#171B19] border border-[#DDE2DC] dark:border-[#29312D] rounded-2xl sm:rounded-full flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm text-[#161A18] dark:text-[#EEF1EF] shadow-lg module-enter"
+            className="pointer-events-auto bg-white/95 dark:bg-[#161A2E]/95 backdrop-blur-md border border-[#DCE1F7] dark:border-[#293052] rounded-2xl sm:rounded-full flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm text-[#14162D] dark:text-[#F0F2FF] shadow-lg module-enter"
             role="status"
           >
             <Icon className={`w-4 h-4 shrink-0 ${iconColor}`} />
@@ -39,7 +39,7 @@ export const ToastContainer: React.FC = () => {
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
-              className="p-1 rounded-full text-[#72776F] hover:text-[#141413] hover:bg-black/5 dark:hover:text-[#F3F5F2] dark:hover:bg-white/10 active:scale-90 transition-all cursor-pointer shrink-0"
+              className="p-1 rounded-full text-[#7C82A6] hover:text-[#14162D] hover:bg-[#746DF0]/10 dark:hover:text-[#F0F2FF] dark:hover:bg-white/10 active:scale-90 transition-all cursor-pointer shrink-0"
               aria-label={resolvedLanguage === 'en' ? 'Dismiss notification' : 'Tutup notifikasi'}
             >
               <X className="w-3.5 h-3.5" />

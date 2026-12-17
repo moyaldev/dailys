@@ -239,7 +239,7 @@ export const WeeklyReviewModal: React.FC = () => {
       <div className="space-y-5">
         {/* Step Selector */}
         <div className="flex items-center justify-between gap-3">
-          <label htmlFor="weekly-review-step" className="text-xs font-semibold text-[#707872] dark:text-[#8B958F] shrink-0">
+          <label htmlFor="weekly-review-step" className="text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2] shrink-0">
             {isEn ? 'Review Step' : 'Langkah Review'}
           </label>
           <DropdownSelect
@@ -270,33 +270,33 @@ export const WeeklyReviewModal: React.FC = () => {
         {step === 1 && (
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-[#707872] dark:text-[#8B958F]">
+              <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
                 {isEn
                   ? 'Organize overdue or unscheduled tasks so next week stays tidy.'
                   : 'Rapikan tugas yang terlambat atau belum punya tanggal agar minggu depan lebih teratur.'}
               </p>
-              <span className="text-xs font-mono font-bold text-[#161A18] dark:text-[#EEF1EF] tabular-nums shrink-0">
+              <span className="text-xs font-mono font-bold text-[#14162D] dark:text-[#F0F2FF] tabular-nums shrink-0">
                 {triageTasks.length} {isEn ? 'items' : 'item'}
               </span>
             </div>
 
             {triageTasks.length === 0 ? (
               <div className="py-8 text-center paper-well space-y-1">
-                <CheckCircle2 className="w-7 h-7 text-[#276749] dark:text-[#76CEAA] mx-auto" />
-                <p className="font-display text-sm font-bold text-[#161A18] dark:text-[#EEF1EF]">
+                <CheckCircle2 className="w-7 h-7 text-[#746DF0] dark:text-[#9C96FB] mx-auto" />
+                <p className="font-display text-sm font-bold text-[#14162D] dark:text-[#F0F2FF]">
                   {isEn ? 'All tasks are neatly organized' : 'Semua tugas tertata rapi'}
                 </p>
-                <p className="text-xs text-[#707872]">
+                <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
                   {isEn ? 'No overdue or unscheduled tasks found.' : 'Tidak ada tugas yang terlambat atau belum terjadwal.'}
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-[#DDE2DC] dark:divide-[#29312D] max-h-64 sm:max-h-72 overflow-y-auto paper-well">
+              <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052] max-h-64 sm:max-h-72 overflow-y-auto paper-well">
                 {triageTasks.map((tk) => (
                   <div key={tk.id} className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/60 dark:hover:bg-white/5 transition-colors">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#161A18] dark:text-[#EEF1EF] truncate">{tk.title}</p>
-                      <p className="text-[11px] text-[#707872] tabular-nums">
+                      <p className="text-sm font-semibold text-[#14162D] dark:text-[#F0F2FF] truncate">{tk.title}</p>
+                      <p className="text-[11px] text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
                         {tk.deadlineDate
                           ? `${isEn ? 'Overdue' : 'Terlambat'} (${formatDate(tk.deadlineDate, data.settings.dateFormat, resolvedLanguage)})`
                           : isEn
@@ -348,46 +348,46 @@ export const WeeklyReviewModal: React.FC = () => {
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
               <div className="p-3.5 sm:p-4 pastel-sage">
-                <p className="text-[11px] font-medium text-[#161A18]/70 dark:text-[#EEF1EF]/70">
+                <p className="text-[11px] font-medium text-[#14162D]/70 dark:text-[#F0F2FF]/70">
                   {isEn ? 'Tasks Done' : 'Tugas Selesai'}
                 </p>
-                <p className="text-lg sm:text-xl font-bold font-mono text-[#161A18] dark:text-[#EEF1EF] mt-1 tabular-nums">
+                <p className="text-lg sm:text-xl font-bold font-mono text-[#14162D] dark:text-[#F0F2FF] mt-1 tabular-nums">
                   {weeklyStats.completedThisWeek}
                 </p>
               </div>
               <div className="p-3.5 sm:p-4 pastel-sky">
-                <p className="text-[11px] font-medium text-[#161A18]/70 dark:text-[#EEF1EF]/70">
+                <p className="text-[11px] font-medium text-[#14162D]/70 dark:text-[#F0F2FF]/70">
                   {isEn ? 'Focus Time' : 'Waktu Fokus'}
                 </p>
-                <p className="text-lg sm:text-xl font-bold font-mono text-[#161A18] dark:text-[#EEF1EF] mt-1 tabular-nums">
+                <p className="text-lg sm:text-xl font-bold font-mono text-[#14162D] dark:text-[#F0F2FF] mt-1 tabular-nums">
                   {weeklyStats.focusMinutesWeek}m
                 </p>
               </div>
               <div className="p-3.5 sm:p-4 pastel-amber">
-                <p className="text-[11px] font-medium text-[#161A18]/70 dark:text-[#EEF1EF]/70">
+                <p className="text-[11px] font-medium text-[#14162D]/70 dark:text-[#F0F2FF]/70">
                   {isEn ? 'Habits (7d)' : 'Kebiasaan (7h)'}
                 </p>
-                <p className="text-lg sm:text-xl font-bold font-mono text-[#161A18] dark:text-[#EEF1EF] mt-1 tabular-nums">
+                <p className="text-lg sm:text-xl font-bold font-mono text-[#14162D] dark:text-[#F0F2FF] mt-1 tabular-nums">
                   {weeklyStats.habitRate7}%
                 </p>
               </div>
               <div className="p-3.5 sm:p-4 pastel-rose">
-                <p className="text-[11px] font-medium text-[#161A18]/70 dark:text-[#EEF1EF]/70">
+                <p className="text-[11px] font-medium text-[#14162D]/70 dark:text-[#F0F2FF]/70">
                   {isEn ? 'Avg. Mood' : 'Rata-rata Mood'}
                 </p>
-                <p className="text-lg sm:text-xl font-bold font-mono text-[#161A18] dark:text-[#EEF1EF] mt-1 tabular-nums">
+                <p className="text-lg sm:text-xl font-bold font-mono text-[#14162D] dark:text-[#F0F2FF] mt-1 tabular-nums">
                   {weeklyStats.avgMood ? `${weeklyStats.avgMood}/5` : '—'}
                 </p>
               </div>
             </div>
 
             <div className="paper-well p-4 sm:p-5 space-y-3 max-h-52 overflow-y-auto">
-              <p className="text-xs font-semibold flex items-center gap-1.5 text-[#161A18] dark:text-[#EEF1EF]">
-                <Repeat className="w-3.5 h-3.5 text-[#276749] dark:text-[#76CEAA]" />
+              <p className="text-xs font-semibold flex items-center gap-1.5 text-[#14162D] dark:text-[#F0F2FF]">
+                <Repeat className="w-3.5 h-3.5 text-[#746DF0] dark:text-[#9C96FB]" />
                 {isEn ? 'Last 7 Days Habit Consistency' : 'Konsistensi Kebiasaan 7 Hari Terakhir'}
               </p>
               {data.habits.length === 0 ? (
-                <p className="text-xs text-[#707872] py-3">
+                <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] py-3">
                   {isEn ? 'No habits tracked yet.' : 'Belum ada kebiasaan yang dilacak.'}
                 </p>
               ) : (
@@ -396,11 +396,11 @@ export const WeeklyReviewModal: React.FC = () => {
                   return (
                     <div key={h.id} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-[#161A18] dark:text-[#EEF1EF] truncate">{h.name}</span>
-                        <span className="font-mono text-[#707872] tabular-nums">{r7}%</span>
+                        <span className="font-medium text-[#14162D] dark:text-[#F0F2FF] truncate">{h.name}</span>
+                        <span className="font-mono text-[#7C82A6] dark:text-[#858CB2] tabular-nums">{r7}%</span>
                       </div>
-                      <div className="w-full h-1.5 bg-white dark:bg-[#171B19] rounded-full overflow-hidden">
-                        <div className="h-full bg-[#276749] dark:bg-[#4A9E76] rounded-full transition-all duration-300" style={{ width: `${r7}%` }} />
+                      <div className="w-full h-1.5 bg-white dark:bg-[#161A2E] rounded-full overflow-hidden">
+                        <div className="h-full bg-gradient-to-r from-[#746DF0] to-[#4FB4D6] rounded-full transition-all duration-300" style={{ width: `${r7}%` }} />
                       </div>
                     </div>
                   );
@@ -413,13 +413,13 @@ export const WeeklyReviewModal: React.FC = () => {
         {/* Step 3: Goals Progress */}
         {step === 3 && (
           <div className="space-y-4">
-            <p className="text-xs text-[#707872] dark:text-[#8B958F]">
+            <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
               {isEn
                 ? 'Update your active goal progress percentages based on this week’s milestones.'
                 : 'Perbarui persentase progres tujuan aktif Anda berdasarkan pencapaian minggu ini.'}
             </p>
             {activeGoals.length === 0 ? (
-              <div className="py-8 text-center paper-well text-xs text-[#707872]">
+              <div className="py-8 text-center paper-well text-xs text-[#7C82A6] dark:text-[#858CB2]">
                 <Target className="w-6 h-6 mx-auto mb-2 opacity-60" />
                 {isEn ? 'No active goals at the moment.' : 'Belum ada tujuan aktif saat ini.'}
               </div>
@@ -428,7 +428,7 @@ export const WeeklyReviewModal: React.FC = () => {
                 {activeGoals.map((g) => (
                   <div key={g.id} className="p-3.5 sm:p-4 paper-well space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-[#161A18] dark:text-[#EEF1EF] truncate">{g.title}</p>
+                      <p className="text-sm font-semibold text-[#14162D] dark:text-[#F0F2FF] truncate">{g.title}</p>
                       <div className="flex items-center gap-1 shrink-0">
                         <input
                           type="number"
@@ -439,14 +439,14 @@ export const WeeklyReviewModal: React.FC = () => {
                           className="editorial-input w-16 px-2 py-1 text-xs font-mono font-bold text-right"
                           aria-label={isEn ? `Progress percentage for ${g.title}` : `Persen perkembangan ${g.title}`}
                         />
-                        <span className="text-xs font-mono text-[#707872]">%</span>
+                        <span className="text-xs font-mono text-[#7C82A6] dark:text-[#858CB2]">%</span>
                       </div>
                     </div>
-                    <div className="w-full h-1.5 bg-white dark:bg-[#171B19] rounded-full overflow-hidden">
-                      <div className="h-full bg-[#276749] dark:bg-[#4A9E76] rounded-full transition-all duration-300" style={{ width: `${g.progress}%` }} />
+                    <div className="w-full h-1.5 bg-white dark:bg-[#161A2E] rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-[#746DF0] to-[#4FB4D6] rounded-full transition-all duration-300" style={{ width: `${g.progress}%` }} />
                     </div>
                     {g.nextStep && (
-                      <p className="text-[11px] text-[#72776F] dark:text-[#939A90] truncate">
+                      <p className="text-[11px] text-[#7C82A6] dark:text-[#858CB2] truncate">
                         {isEn ? 'Next step:' : 'Langkah berikutnya:'} {g.nextStep}
                       </p>
                     )}
@@ -461,7 +461,7 @@ export const WeeklyReviewModal: React.FC = () => {
         {step === 4 && (
           <form id="weekly-review-form" onSubmit={handleFinish} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#141413] dark:text-[#F3F5F2] mb-1">
+              <label className="block text-xs font-semibold text-[#14162D] dark:text-[#F0F2FF] mb-1">
                 {isEn ? '1. Wins / Highlights this week' : '1. Kemenangan / Hal yang berjalan baik minggu ini'}
               </label>
               <textarea
@@ -473,7 +473,7 @@ export const WeeklyReviewModal: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#141413] dark:text-[#F3F5F2] mb-1">
+              <label className="block text-xs font-semibold text-[#14162D] dark:text-[#F0F2FF] mb-1">
                 {isEn ? '2. Blockers or key lessons' : '2. Hambatan atau pelajaran penting'}
               </label>
               <textarea
@@ -485,7 +485,7 @@ export const WeeklyReviewModal: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#141413] dark:text-[#F3F5F2] mb-1">
+              <label className="block text-xs font-semibold text-[#14162D] dark:text-[#F0F2FF] mb-1">
                 {isEn ? '3. Top focus for next week (max 3 priorities)' : '3. Fokus utama minggu depan (maksimal 3 prioritas)'}
               </label>
               <textarea
@@ -500,7 +500,7 @@ export const WeeklyReviewModal: React.FC = () => {
         )}
 
         {/* Footer navigation */}
-        <div className="flex items-center justify-between pt-4 border-t border-[#E4EAE2] dark:border-[#292D28]">
+        <div className="flex items-center justify-between pt-4 border-t border-[#DCE1F7] dark:border-[#293052]">
           <button
             type="button"
             onClick={() => (step > 1 ? setStep((step - 1) as 1 | 2 | 3 | 4) : handleClose())}

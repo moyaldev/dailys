@@ -3,13 +3,14 @@ import {
   Search,
   Bell,
   BellRing,
+  BookOpen,
   Cake,
   CheckCheck,
   Clock,
+  HeartPulse,
   Sun,
   Moon,
   Menu,
-  LayoutDashboard,
   CheckSquare,
   CalendarDays,
   Repeat,
@@ -40,14 +41,14 @@ import {
   unlockAlarmAudio,
 } from '../../utils/deviceNotifications';
 import { UserAvatar } from '../ui/UserAvatar';
-import { LifeSyncMark } from '../ui/LifeSyncLogo';
+import { LifeSyncLogo } from '../ui/LifeSyncLogo';
 
 interface TopbarProps {
   onOpenMobileNav: () => void;
 }
 
 const CENTER_PILL_TABS: { id: ModuleId; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'dashboard', icon: LayoutDashboard },
+  { id: 'dashboard', icon: Sun },
   { id: 'tasks', icon: CheckSquare },
   { id: 'calendar', icon: CalendarDays },
   { id: 'habits', icon: Repeat },
@@ -70,6 +71,10 @@ function getCategoryIcon(category: NotificationCategory) {
       return Wallet;
     case 'goal':
       return Target;
+    case 'note':
+      return BookOpen;
+    case 'health':
+      return HeartPulse;
     default:
       return BellRing;
   }
@@ -107,7 +112,6 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
-  const currentTitle = getNavLabel(activeModule, resolvedLanguage).label;
   const today = getTodayISO();
 
   const activeReminders = useMemo(() => {
@@ -294,14 +298,14 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
   };
 
   return (
-    <header className="sticky top-0 z-20 px-4 sm:px-7 lg:px-10 pt-3 sm:pt-4 pb-2.5 sm:pb-3.5 bg-[#F4F8F5]/86 dark:bg-[#0E1412]/86 backdrop-blur-md">
-      <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2 sm:gap-3">
-        {/* Left Zone: Mobile Menu + Title */}
-        <div className="flex items-center gap-2 min-w-0">
+    <header className="sticky top-0 z-20 px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 bg-white/62 dark:bg-[#0E1122]/72 backdrop-blur-xl border-b border-white/70 dark:border-white/10">
+      <div className="max-w-[1380px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
+        {/* Left Zone: Mobile Menu + Brand Logo & Wordmark */}
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onOpenMobileNav}
-            className="lg:hidden w-9 h-9 rounded-full editorial-secondary flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-all shadow-xs"
+            className="lg:hidden w-9 h-9 rounded-full editorial-secondary flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-all"
             aria-label="Menu"
           >
             <Menu className="w-4 h-4" />
@@ -310,20 +314,17 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
           <button
             type="button"
             onClick={() => setActiveModule('dashboard')}
-            className="xl:hidden flex items-center gap-2 min-w-0 pl-0.5 cursor-pointer active:scale-95 transition-transform"
-            title={isEn ? 'LifeSync — Today' : 'LifeSync — Hari Ini'}
+            className="flex items-center min-w-0 cursor-pointer active:scale-95 transition-transform shrink-0"
+            title={isEn ? 'LifeSync — Home' : 'LifeSync — Beranda'}
           >
-            <LifeSyncMark className="w-7 h-7 shrink-0" tone="badge" />
-            <h1 className="font-display text-sm sm:text-lg font-bold text-[#13201B] dark:text-[#EEF4F0] truncate">
-              {currentTitle}
-            </h1>
+            <LifeSyncLogo markClassName="w-7 h-7 sm:w-8 sm:h-8" textClassName="text-sm sm:text-base" tone="badge" />
           </button>
         </div>
 
-        {/* Center Zone: Floating Pill Navigation */}
+        {/* Center Zone: Floating Cloud Glass Pill Navigation */}
         <nav
           aria-label={isEn ? 'Quick Navigation' : 'Menu Cepat Utama'}
-          className="hidden xl:flex items-center gap-1 p-1.5 rounded-full bg-white/95 dark:bg-[#151D1A]/95 border border-[#D8E4DC] dark:border-[#273630] shadow-[0_6px_20px_-10px_rgba(19,64,48,0.14)]"
+          className="hidden md:flex items-center gap-0.5 lg:gap-1 p-1 rounded-full bg-white/85 dark:bg-[#161B31]/85 backdrop-blur-xl border border-white/95 dark:border-white/10 shadow-[0_8px_24px_-10px_rgba(74,84,160,0.18)]"
         >
           {CENTER_PILL_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -334,10 +335,10 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveModule(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer active:scale-95 ${
+                className={`inline-flex items-center gap-1.5 lg:gap-2 px-2.5 lg:px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer active:scale-95 ${
                   active
                     ? 'tab-pill-active'
-                    : 'text-[#3E5249] dark:text-[#BDCCC4] hover:text-[#13201B] dark:hover:text-[#EEF4F0] hover:bg-[#EDF4EF] dark:hover:bg-[#1C2723]'
+                    : 'text-[#4B5174] dark:text-[#BFC4E2] hover:text-[#14162D] dark:hover:text-[#F0F2FF] hover:bg-[#F1F3FF] dark:hover:bg-[#212645]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -347,13 +348,13 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
           })}
         </nav>
 
-        {/* Right Zone: Live Focus Timer + Circular Utility Icons + User Avatar */}
+        {/* Right Zone: Live Focus Timer + Circular Utility Icons + User Profile Pill */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {focusTimer.running && (
             <button
               type="button"
               onClick={() => setActiveModule('tasks')}
-              className={`hidden sm:inline-flex items-center gap-2 px-3.5 h-9 sm:h-10 rounded-full text-xs font-mono font-semibold tabular-nums whitespace-nowrap cursor-pointer active:scale-95 transition-all ${
+              className={`hidden xl:inline-flex items-center gap-2 px-3.5 h-9 rounded-full text-xs font-mono font-semibold tabular-nums whitespace-nowrap cursor-pointer active:scale-95 transition-all ${
                 focusTimer.mode === 'break' ? 'btn-restore' : 'btn-focus'
               }`}
               title={isEn ? 'Open Focus Timer' : 'Buka Timer Fokus'}
@@ -371,28 +372,28 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                 setNotifPerm(getDeviceNotificationPermission());
                 setNotifOpen((o) => !o);
               }}
-              className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full editorial-secondary flex items-center justify-center active:scale-95 cursor-pointer transition-all shadow-xs"
+              className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full editorial-secondary flex items-center justify-center active:scale-95 cursor-pointer transition-all"
               aria-label={isEn ? 'Notifications & History' : 'Notifikasi & Riwayat'}
               title={isEn ? 'Notifications & History' : 'Notifikasi & Riwayat'}
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#C93B4B] text-white text-[10px] font-mono font-bold flex items-center justify-center tabular-nums shadow-xs">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#E24A72] text-white text-[10px] font-mono font-bold flex items-center justify-center tabular-nums shadow-xs">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
             </button>
 
             {notifOpen && (
-              <div className="fixed inset-x-4 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2.5 sm:w-96 max-w-[calc(100vw-2rem)] bg-white dark:bg-[#171B19] border border-[#DDE2DC] dark:border-[#29312D] rounded-[22px] shadow-[0_18px_40px_-12px_rgba(22,26,24,0.22)] overflow-hidden z-50 module-enter">
+              <div className="fixed inset-x-4 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2.5 sm:w-96 max-w-[calc(100vw-2rem)] bg-white/96 dark:bg-[#171A2F]/96 backdrop-blur-xl border border-[#DCE1F7] dark:border-[#2B3152] rounded-[24px] shadow-[0_20px_44px_-12px_rgba(74,84,160,0.28)] overflow-hidden z-50 module-enter">
                 {/* Header */}
-                <div className="px-4 sm:px-5 py-3.5 border-b border-[#DDE2DC] dark:border-[#29312D] bg-[#F5F7F5] dark:bg-[#1C211F] flex items-center justify-between gap-2">
+                <div className="px-4 sm:px-5 py-3.5 border-b border-[#E7EBFA] dark:border-[#293052] bg-[#F5F7FF] dark:bg-[#1D223B] flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-xs font-bold text-[#161A18] dark:text-[#EEF1EF] truncate">
+                    <span className="text-xs font-bold text-[#14162D] dark:text-[#F0F2FF] truncate">
                       {isEn ? 'Notifications' : 'Notifikasi'}
                     </span>
                     {unreadCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-[#FDE0DF] dark:bg-[#321B1C] text-[10px] font-mono font-bold text-[#9F1239] dark:text-[#F39AA4] tabular-nums">
+                      <span className="px-1.5 py-0.5 rounded-full bg-[#FFEBF1] dark:bg-[#341825] text-[10px] font-mono font-bold text-[#A62B50] dark:text-[#F69AB6] tabular-nums">
                         {unreadCount} {isEn ? 'new' : 'baru'}
                       </span>
                     )}
@@ -400,7 +401,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                   <button
                     type="button"
                     onClick={() => setNotifOpen(false)}
-                    className="w-7 h-7 rounded-full hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center text-[#707872] dark:text-[#98ABA2] cursor-pointer shrink-0"
+                    className="w-7 h-7 rounded-full hover:bg-[#ECEFFF] dark:hover:bg-white/10 flex items-center justify-center text-[#7C82A6] dark:text-[#98A0C4] cursor-pointer shrink-0"
                     aria-label={isEn ? 'Close notifications' : 'Tutup notifikasi'}
                   >
                     <X className="w-3.5 h-3.5" />
@@ -408,15 +409,15 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                 </div>
 
                 {/* 2-Tab Switcher: History vs Today */}
-                <div className="px-4 sm:px-5 py-3 border-b border-[#DDE2DC] dark:border-[#29312D] flex items-center justify-between gap-2 bg-white dark:bg-[#171B19]">
-                  <div className="flex items-center gap-1 bg-[#EFF3F0] dark:bg-[#1E2421] p-1 rounded-full">
+                <div className="px-4 sm:px-5 py-3 border-b border-[#E7EBFA] dark:border-[#293052] flex items-center justify-between gap-2 bg-white/80 dark:bg-[#171A2F]">
+                  <div className="flex items-center gap-1 bg-[#F1F3FF] dark:bg-[#1F2442] p-1 rounded-full">
                     <button
                       type="button"
                       onClick={() => setNotifTab('history')}
                       className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
                         notifTab === 'history'
-                          ? 'bg-white dark:bg-[#27312C] text-[#13201B] dark:text-[#EEF4F0] shadow-2xs'
-                          : 'text-[#62756C] dark:text-[#98ABA2]'
+                          ? 'bg-white dark:bg-[#2B3156] text-[#14162D] dark:text-[#F0F2FF] shadow-2xs'
+                          : 'text-[#7C82A6] dark:text-[#98A0C4]'
                       }`}
                     >
                       {isEn ? 'History' : 'Riwayat'} ({notificationHistory.length})
@@ -426,8 +427,8 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                       onClick={() => setNotifTab('active')}
                       className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
                         notifTab === 'active'
-                          ? 'bg-white dark:bg-[#27312C] text-[#13201B] dark:text-[#EEF4F0] shadow-2xs'
-                          : 'text-[#62756C] dark:text-[#98ABA2]'
+                          ? 'bg-white dark:bg-[#2B3156] text-[#14162D] dark:text-[#F0F2FF] shadow-2xs'
+                          : 'text-[#7C82A6] dark:text-[#98A0C4]'
                       }`}
                     >
                       {isEn ? 'Today' : 'Hari Ini'} ({activeReminders.length})
@@ -440,7 +441,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                         <button
                           type="button"
                           onClick={markAllNotificationsRead}
-                          className="p-1.5 rounded-full text-[#1B7A56] dark:text-[#6EC29B] hover:bg-[#E9F2EC] dark:hover:bg-[#1C2A23] cursor-pointer"
+                          className="p-1.5 rounded-full text-[#6D64EC] dark:text-[#9D96FC] hover:bg-[#ECEBFF] dark:hover:bg-[#23264A] cursor-pointer"
                           title={isEn ? 'Mark all as read' : 'Tandai semua dibaca'}
                           aria-label={isEn ? 'Mark all as read' : 'Tandai semua dibaca'}
                         >
@@ -450,7 +451,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                       <button
                         type="button"
                         onClick={clearNotificationHistory}
-                        className="p-1.5 rounded-full text-[#707872] hover:text-[#C93B4B] hover:bg-[#FDE0DF]/60 dark:hover:bg-[#321B1C] cursor-pointer"
+                        className="p-1.5 rounded-full text-[#7C82A6] hover:text-[#E24A72] hover:bg-[#FFEBF1] dark:hover:bg-[#341825] cursor-pointer"
                         title={isEn ? 'Clear history' : 'Hapus riwayat'}
                         aria-label={isEn ? 'Clear history' : 'Hapus riwayat'}
                       >
@@ -461,12 +462,12 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                 </div>
 
                 {/* Body List */}
-                <div className="max-h-64 overflow-y-auto divide-y divide-[#DDE2DC] dark:divide-[#29312D]">
+                <div className="max-h-64 overflow-y-auto divide-y divide-[#E7EBFA] dark:divide-[#293052]">
                   {notifTab === 'history' ? (
                     notificationHistory.length === 0 ? (
                       <div className="px-4 py-6 text-center space-y-1">
-                        <Clock className="w-5 h-5 mx-auto text-[#8A948D] opacity-70" />
-                        <p className="text-xs text-[#707872] dark:text-[#8B958F]">
+                        <Clock className="w-5 h-5 mx-auto text-[#7C82A6] opacity-70" />
+                        <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
                           {isEn
                             ? 'No notification history yet. Alerts across all features will appear here.'
                             : 'Belum ada riwayat notifikasi. Pengingat dari seluruh fitur akan tersimpan di sini.'}
@@ -491,31 +492,31 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                               }
                               setNotifOpen(false);
                             }}
-                            className={`w-full px-4 sm:px-5 py-3 text-left hover:bg-[#EFF2EF] dark:hover:bg-[#1E2421] flex items-start gap-3 cursor-pointer transition-colors ${
-                              !item.read ? 'bg-[#F4FAF6] dark:bg-[#15221C]' : ''
+                            className={`w-full px-4 sm:px-5 py-3 text-left hover:bg-[#F3F5FF] dark:hover:bg-[#1F2442] flex items-start gap-3 cursor-pointer transition-colors ${
+                              !item.read ? 'bg-[#F4F3FF] dark:bg-[#1C1E3B]' : ''
                             }`}
                           >
-                            <span className="w-7 h-7 rounded-full bg-[#E9F2EC] dark:bg-[#1E3328] text-[#276749] dark:text-[#6EC29B] flex items-center justify-center shrink-0 mt-0.5">
+                            <span className="w-8 h-8 rounded-full bg-gradient-to-br from-[#ECEBFF] to-[#E2F3FF] dark:from-[#26284F] dark:to-[#1C2D4A] text-[#6D64EC] dark:text-[#A5A1FA] flex items-center justify-center shrink-0 mt-0.5">
                               <Icon className="w-3.5 h-3.5" />
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-2">
-                                <p className="text-xs font-bold text-[#161A18] dark:text-[#EEF1EF] truncate">
+                                <p className="text-xs font-bold text-[#14162D] dark:text-[#F0F2FF] truncate">
                                   {item.title}
                                 </p>
                                 {!item.read && (
-                                  <span className="w-2 h-2 rounded-full bg-[#1B7A56] dark:bg-[#5AC89C] shrink-0" />
+                                  <span className="w-2 h-2 rounded-full bg-[#746DF0] dark:bg-[#9D96FC] shrink-0" />
                                 )}
                               </div>
-                              <p className="text-[11px] text-[#4B534E] dark:text-[#BFC7C2] line-clamp-2 mt-0.5">
+                              <p className="text-[11px] text-[#4B5174] dark:text-[#BFC4E2] line-clamp-2 mt-0.5">
                                 {item.body}
                               </p>
-                              <div className="flex items-center gap-2 mt-1 text-[10px] text-[#707872] dark:text-[#8B958F]">
+                              <div className="flex items-center gap-2 mt-1 text-[10px] text-[#7C82A6] dark:text-[#858CB2]">
                                 <span className="font-mono tabular-nums">
                                   {formatRelativeTimeID(item.createdAt, resolvedLanguage)}
                                 </span>
                                 {item.sentToDevice && (
-                                  <span className="text-[#1B7A56] dark:text-[#5AC89C] font-semibold">
+                                  <span className="text-[#4D45C7] dark:text-[#9D96FC] font-semibold">
                                     · {isEn ? 'Sent to device' : 'Terkirim ke perangkat'}
                                   </span>
                                 )}
@@ -526,7 +527,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                       })
                     )
                   ) : activeReminders.length === 0 ? (
-                    <p className="px-4 py-6 text-xs text-center text-[#707872] dark:text-[#8B958F]">
+                    <p className="px-4 py-6 text-xs text-center text-[#7C82A6] dark:text-[#858CB2]">
                       {isEn ? 'No active reminders for today.' : 'Tidak ada pengingat aktif hari ini.'}
                     </p>
                   ) : (
@@ -540,15 +541,15 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                             setActiveModule(n.target);
                             setNotifOpen(false);
                           }}
-                          className="w-full px-4 sm:px-5 py-3 text-left text-xs text-[#161A18] dark:text-[#EEF1EF] hover:bg-[#EFF2EF] dark:hover:bg-[#1E2421] flex items-center justify-between gap-3 cursor-pointer transition-colors"
+                          className="w-full px-4 sm:px-5 py-3 text-left text-xs text-[#14162D] dark:text-[#F0F2FF] hover:bg-[#F3F5FF] dark:hover:bg-[#1F2442] flex items-center justify-between gap-3 cursor-pointer transition-colors"
                         >
                           <span className="flex items-center gap-3 min-w-0">
-                            <span className="w-7 h-7 rounded-full bg-[#E9F2EC] dark:bg-[#1E3328] text-[#276749] dark:text-[#6EC29B] flex items-center justify-center shrink-0">
+                            <span className="w-8 h-8 rounded-full bg-gradient-to-br from-[#ECEBFF] to-[#E2F3FF] dark:from-[#26284F] dark:to-[#1C2D4A] text-[#6D64EC] dark:text-[#A5A1FA] flex items-center justify-center shrink-0">
                               <Icon className="w-3.5 h-3.5" />
                             </span>
                             <span className="min-w-0 leading-relaxed">{n.text}</span>
                           </span>
-                          <span className="text-[11px] font-semibold text-[#276749] dark:text-[#6EC29B] shrink-0">
+                          <span className="text-[11px] font-semibold text-[#6D64EC] dark:text-[#9D96FC] shrink-0">
                             {isEn ? 'Open' : 'Buka'} &rarr;
                           </span>
                         </button>
@@ -558,18 +559,18 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                 </div>
 
                 {/* Device Notification & Sound Bridge */}
-                <div className="px-4 sm:px-5 py-3.5 border-t border-[#DDE2DC] dark:border-[#29312D] bg-[#F7FAF8] dark:bg-[#141C19] space-y-2.5">
+                <div className="px-4 sm:px-5 py-3.5 border-t border-[#E7EBFA] dark:border-[#293052] bg-[#F6F8FF] dark:bg-[#14182D] space-y-2.5">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-semibold text-[#3E5249] dark:text-[#BDCCC4]">
+                    <span className="font-semibold text-[#4B5174] dark:text-[#BFC4E2]">
                       {isEn ? 'Device Notifications' : 'Notifikasi Perangkat'}
                     </span>
                     <span
                       className={`font-semibold ${
                         notifPerm === 'granted' && data.settings.deviceNotifications !== false
-                          ? 'text-[#1B7A56] dark:text-[#5AC89C]'
+                          ? 'text-[#0D7267] dark:text-[#6DE2D5]'
                           : notifPerm === 'denied'
-                          ? 'text-[#C93B4B] dark:text-[#F09EA7]'
-                          : 'text-[#62756C] dark:text-[#8B958F]'
+                          ? 'text-[#E24A72] dark:text-[#F69AB6]'
+                          : 'text-[#7C82A6] dark:text-[#858CB2]'
                       }`}
                     >
                       {notifPerm === 'unsupported'
@@ -631,7 +632,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
           <button
             type="button"
             onClick={() => setCommandOpen(true)}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full editorial-secondary flex items-center justify-center active:scale-95 cursor-pointer transition-all shadow-xs"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full editorial-secondary flex items-center justify-center active:scale-95 cursor-pointer transition-all"
             aria-label={isEn ? 'Quick search (Ctrl+K)' : 'Cari cepat (Ctrl+K)'}
             title={isEn ? 'Quick search (Ctrl+K)' : 'Cari cepat (Ctrl+K)'}
           >
@@ -642,7 +643,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
           <button
             type="button"
             onClick={toggleTheme}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full editorial-secondary flex items-center justify-center active:scale-95 cursor-pointer transition-all shadow-xs"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full editorial-secondary flex items-center justify-center active:scale-95 cursor-pointer transition-all"
             aria-label={
               data.settings.theme === 'dark'
                 ? isEn
@@ -665,19 +666,22 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
             {data.settings.theme === 'dark' ? (
               <Sun className="w-4 h-4 text-[#F59E0B]" />
             ) : (
-              <Moon className="w-4 h-4 text-[#2563EB]" />
+              <Moon className="w-4 h-4 text-[#6D64EC]" />
             )}
           </button>
 
-          {/* User Avatar Circle / Profile Button */}
+          {/* User Profile Pill Button */}
           <button
             type="button"
             onClick={() => setActiveModule('settings')}
-            className="rounded-full border-2 border-white dark:border-[#29312D] ring-1 ring-[#C5CDC4] dark:ring-[#39443F] shadow-xs hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2 pl-1 pr-1 sm:pr-3.5 py-1 rounded-full bg-white/88 dark:bg-[#191E36]/90 border border-[#DCE1F7] dark:border-[#2E355A] shadow-2xs hover:border-[#746DF0] dark:hover:border-[#9C96FB] hover:shadow-xs active:scale-95 transition-all cursor-pointer shrink-0"
             title={isEn ? `Profile Settings (${userName})` : `Pengaturan Profil (${userName})`}
             aria-label={isEn ? `Profile ${userName}` : `Profil ${userName}`}
           >
-            <UserAvatar settings={data.settings} sizeClass="w-9 h-9 sm:w-10 sm:h-10" textClass="text-xs" />
+            <UserAvatar settings={data.settings} sizeClass="w-7 h-7 sm:w-8 sm:h-8" textClass="text-[11px]" />
+            <span className="hidden sm:inline text-xs font-semibold text-[#14162D] dark:text-[#F0F2FF] max-w-[110px] truncate">
+              {userName}
+            </span>
           </button>
         </div>
       </div>

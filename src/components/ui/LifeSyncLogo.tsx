@@ -3,28 +3,21 @@ import React, { useId } from 'react';
 interface LifeSyncMarkProps {
   className?: string;
   /**
-   * 'badge': renders inside a bright, cheerful morning-cream/mint/sky tile.
+   * 'badge': renders inside a serene lavender-to-aqua cloud tile.
    * 'auto': transparent background with rich lively strokes for light/dark themes.
    * 'dark-surface': transparent background with brightened strokes for dark surfaces.
    */
   tone?: 'auto' | 'dark-surface' | 'badge';
 }
 
-/**
- * Simbol resmi LifeSync:
- * - Latar Cerah Hangat-Mint-Langit: Melambangkan kehidupan yang ceria, tenang, dan penuh harapan.
- * - Lengkungan Hijau (atas-kiri): Pertumbuhan, kebiasaan sehat & vitalitas harian.
- * - Lengkungan Biru (bawah-kanan): Fokus, keteraturan waktu & kejernihan finansial.
- * - Inti Emas Cerah (pusat): Momen "Hari Ini" tempat seluruh ritme hidup bertemu harmonis.
- */
 export const LifeSyncMark: React.FC<LifeSyncMarkProps> = ({
   className = 'w-8 h-8',
   tone = 'badge',
 }) => {
   const uid = useId().replace(/:/g, '');
-  const greenId = `ls-green-${uid}`;
-  const blueId = `ls-blue-${uid}`;
-  const goldId = `ls-gold-${uid}`;
+  const violetId = `ls-violet-${uid}`;
+  const aquaId = `ls-aqua-${uid}`;
+  const sunId = `ls-sun-${uid}`;
   const bgId = `ls-bg-${uid}`;
 
   if (tone === 'badge') {
@@ -38,21 +31,21 @@ export const LifeSyncMark: React.FC<LifeSyncMarkProps> = ({
       >
         <defs>
           <linearGradient id={bgId} x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFFDF4" />
-            <stop offset="52%" stopColor="#ECF8F1" />
-            <stop offset="100%" stopColor="#E4F0FB" />
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="52%" stopColor="#EEF0FF" />
+            <stop offset="100%" stopColor="#E3F4FF" />
           </linearGradient>
-          <linearGradient id={greenId} x1="9" y1="28" x2="25" y2="9" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#247A53" />
-            <stop offset="100%" stopColor="#43A87A" />
+          <linearGradient id={violetId} x1="9" y1="28" x2="25" y2="9" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#6D64EC" />
+            <stop offset="100%" stopColor="#9C8FF9" />
           </linearGradient>
-          <linearGradient id={blueId} x1="31" y1="12" x2="15" y2="31" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#2C64A3" />
-            <stop offset="100%" stopColor="#5493D3" />
+          <linearGradient id={aquaId} x1="31" y1="12" x2="15" y2="31" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#2D9AC4" />
+            <stop offset="100%" stopColor="#62C7E8" />
           </linearGradient>
-          <linearGradient id={goldId} x1="17" y1="17" x2="23" y2="23" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#F9CA56" />
-            <stop offset="100%" stopColor="#DC9523" />
+          <linearGradient id={sunId} x1="17" y1="17" x2="23" y2="23" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FBBF24" />
+            <stop offset="100%" stopColor="#F59E0B" />
           </linearGradient>
         </defs>
         <rect
@@ -60,25 +53,25 @@ export const LifeSyncMark: React.FC<LifeSyncMarkProps> = ({
           y="1"
           width="38"
           height="38"
-          rx="11"
+          rx="12"
           fill={`url(#${bgId})`}
-          stroke="#C8E0D2"
+          stroke="#D3DAF7"
           strokeWidth="1.2"
         />
         <path
           d="M 10.17 26.88 A 12 12 0 0 1 18.95 8.05 C 23.95 7.61 26.8 10.6 24.0 15.2"
-          stroke={`url(#${greenId})`}
+          stroke={`url(#${violetId})`}
           strokeWidth="3.2"
           strokeLinecap="round"
         />
         <path
           d="M 29.83 13.12 A 12 12 0 0 1 21.05 31.95 C 16.05 32.39 13.2 29.4 16.0 24.8"
-          stroke={`url(#${blueId})`}
+          stroke={`url(#${aquaId})`}
           strokeWidth="3.2"
           strokeLinecap="round"
         />
-        <circle cx="20" cy="20" r="4.6" fill="#FDE7B0" opacity="0.55" />
-        <circle cx="20" cy="20" r="2.8" fill={`url(#${goldId})`} />
+        <circle cx="20" cy="20" r="4.6" fill="#E6E4FF" opacity="0.7" />
+        <circle cx="20" cy="20" r="2.8" fill={`url(#${sunId})`} />
       </svg>
     );
   }
@@ -94,32 +87,32 @@ export const LifeSyncMark: React.FC<LifeSyncMarkProps> = ({
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={greenId} x1="9" y1="28" x2="25" y2="9" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isDarkSurface ? '#4BA079' : '#247A53'} />
-          <stop offset="100%" stopColor={isDarkSurface ? '#74CCA4' : '#43A87A'} />
+        <linearGradient id={violetId} x1="9" y1="28" x2="25" y2="9" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor={isDarkSurface ? '#958EFB' : '#6D64EC'} />
+          <stop offset="100%" stopColor={isDarkSurface ? '#B5B0FC' : '#9C8FF9'} />
         </linearGradient>
-        <linearGradient id={blueId} x1="31" y1="12" x2="15" y2="31" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isDarkSurface ? '#6599D1' : '#2C64A3'} />
-          <stop offset="100%" stopColor={isDarkSurface ? '#92BDEB' : '#5493D3'} />
+        <linearGradient id={aquaId} x1="31" y1="12" x2="15" y2="31" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor={isDarkSurface ? '#5AC1E4' : '#2D9AC4'} />
+          <stop offset="100%" stopColor={isDarkSurface ? '#8AD9F4' : '#62C7E8'} />
         </linearGradient>
-        <linearGradient id={goldId} x1="17" y1="17" x2="23" y2="23" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#F9CA56" />
-          <stop offset="100%" stopColor="#DC9523" />
+        <linearGradient id={sunId} x1="17" y1="17" x2="23" y2="23" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FBBF24" />
+          <stop offset="100%" stopColor="#F59E0B" />
         </linearGradient>
       </defs>
       <path
         d="M 10.17 26.88 A 12 12 0 0 1 18.95 8.05 C 23.95 7.61 26.8 10.6 24.0 15.2"
-        stroke={`url(#${greenId})`}
+        stroke={`url(#${violetId})`}
         strokeWidth="3.4"
         strokeLinecap="round"
       />
       <path
         d="M 29.83 13.12 A 12 12 0 0 1 21.05 31.95 C 16.05 32.39 13.2 29.4 16.0 24.8"
-        stroke={`url(#${blueId})`}
+        stroke={`url(#${aquaId})`}
         strokeWidth="3.4"
         strokeLinecap="round"
       />
-      <circle cx="20" cy="20" r="2.9" fill={`url(#${goldId})`} />
+      <circle cx="20" cy="20" r="2.9" fill={`url(#${sunId})`} />
     </svg>
   );
 };
@@ -147,15 +140,24 @@ export const LifeSyncLogo: React.FC<LifeSyncLogoProps> = ({
       <div className="min-w-0 leading-tight">
         <span
           className={`font-display font-bold tracking-tight block ${textClassName} ${
-            onDarkText ? 'text-white' : 'text-[#161A18] dark:text-[#EEF1EF]'
+            onDarkText ? 'text-white' : 'text-[#14162D] dark:text-[#F0F2FF]'
           }`}
         >
-          Life<span className={onDarkText ? 'text-[#74CCA4]' : 'text-[#247A53] dark:text-[#6EC29B]'}>Sync</span>
+          Life
+          <span
+            className={
+              onDarkText
+                ? 'text-[#A29BFE]'
+                : 'bg-gradient-to-r from-[#6D64EC] to-[#3AA5CE] bg-clip-text text-transparent dark:from-[#9D96FC] dark:to-[#6BCBE9]'
+            }
+          >
+            Sync
+          </span>
         </span>
         {showTagline && (
           <span
             className={`block text-[11px] font-medium truncate ${
-              onDarkText ? 'text-[#9BA8A1]' : 'text-[#707872] dark:text-[#8B958F]'
+              onDarkText ? 'text-[#9BA2C8]' : 'text-[#7C82A6] dark:text-[#858CB2]'
             }`}
           >
             Selaras dalam setiap ritme hari

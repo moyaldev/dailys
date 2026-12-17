@@ -6,17 +6,50 @@ export type ModuleId =
   | 'goals'
   | 'notes'
   | 'finance'
+  | 'friends'
   | 'analytics'
   | 'trash'
   | 'help'
   | 'settings'
   | 'admin';
 
+export type AttachmentKind = 'image' | 'file' | 'link';
+
+export interface AttachmentItem {
+  id: string;
+  kind: AttachmentKind;
+  name: string;
+  url: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  createdAt: string;
+}
+
 export type TaskPriority = 'rendah' | 'sedang' | 'tinggi';
 export type TaskStatus = 'belum_dimulai' | 'sedang_dikerjakan' | 'selesai';
 export type EisenhowerQuadrant = 'q1' | 'q2' | 'q3' | 'q4';
 export type TaskRecurrence = 'sekali' | 'harian' | 'mingguan' | 'bulanan';
 export type ParaType = 'projects' | 'areas' | 'resources' | 'archives';
+export type ReminderRepeat = 'once' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+export type ReminderLeadTime =
+  | 'at_time'
+  | '15m'
+  | '30m'
+  | '1h'
+  | '2h'
+  | '1d'
+  | '2d'
+  | '1w'
+  | 'custom';
+
+export interface ReminderConfig {
+  enabled: boolean;
+  date: string; // YYYY-MM-DD or ''
+  time: string; // HH:MM
+  repeat: ReminderRepeat;
+  daysOfWeek?: number[]; // 0 (Sun) - 6 (Sat)
+  leadTime?: ReminderLeadTime;
+}
 
 export interface SubTask {
   id: string;
@@ -38,6 +71,8 @@ export interface Task {
   status: TaskStatus;
   estimatedMinutes: number;
   subtasks: SubTask[];
+  attachments?: AttachmentItem[];
+  reminder?: ReminderConfig;
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -61,6 +96,7 @@ export interface CalendarEvent {
   description: string;
   category: string;
   sourceTaskId?: string;
+  reminder?: ReminderConfig;
   createdAt: string;
   updatedAt: string;
 }
@@ -75,6 +111,8 @@ export interface Habit {
   targetCount: number;
   activeDays: number[]; // 0 (Sun) - 6 (Sat)
   completedDates: string[]; // YYYY-MM-DD[]
+  attachments?: AttachmentItem[];
+  reminder?: ReminderConfig;
   createdAt: string;
   updatedAt: string;
 }
@@ -105,6 +143,8 @@ export interface Goal {
   nextStep: string;
   status: 'aktif' | 'tercapai' | 'ditunda';
   history: GoalHistoryEntry[];
+  attachments?: AttachmentItem[];
+  reminder?: ReminderConfig;
   createdAt: string;
   updatedAt: string;
 }
@@ -119,6 +159,8 @@ export interface NoteItem {
   tags: string[];
   favorite: boolean;
   date: string; // YYYY-MM-DD
+  attachments?: AttachmentItem[];
+  reminder?: ReminderConfig;
   createdAt: string;
   updatedAt: string;
 }
@@ -157,6 +199,8 @@ export interface BudgetItem {
   category: string;
   month: string; // YYYY-MM
   limitAmount: number;
+  linkedCategories?: string[];
+  targetPercent?: number;
 }
 
 export interface SavingsGoal {
@@ -177,6 +221,7 @@ export interface DebtItem {
   dueDate: string;
   isPaid: boolean;
   note: string;
+  reminder?: ReminderConfig;
   createdAt: string;
 }
 
@@ -188,6 +233,7 @@ export interface FinanceSubscription {
   walletId: string;
   nextDate: string;
   status: 'aktif' | 'jeda' | 'berhenti';
+  reminder?: ReminderConfig;
   createdAt: string;
 }
 
@@ -248,6 +294,7 @@ export interface ImportantDate {
   date: string;
   recurringYearly: boolean;
   note: string;
+  reminder?: ReminderConfig;
   createdAt: string;
 }
 
@@ -297,6 +344,10 @@ export interface UserSettings {
   language?: 'id' | 'en';
   deviceNotifications?: boolean;
   timerSound?: boolean;
+  universalReminderEnabled?: boolean;
+  universalReminderIntervalDays?: number;
+  universalReminderTime?: string; // HH:MM
+  universalReminderAnchorDate?: string; // YYYY-MM-DD
   dateFormat: 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD' | 'D MMM YYYY';
   monthlyNetIncome?: number;
   focusPresets?: FocusPreset[];
@@ -310,6 +361,8 @@ export type NotificationCategory =
   | 'habit'
   | 'finance'
   | 'goal'
+  | 'note'
+  | 'health'
   | 'system';
 
 export interface NotificationHistoryItem {
@@ -397,4 +450,46 @@ export interface TrashItem {
     events?: CalendarEvent[];
     activities?: ActivityEntry[];
   };
+}
+
+export interface PublicUserProfile {
+  uid: string;
+  registrationId: string;
+  displayName: string;
+  searchName: string;
+  searchRegId: string;
+  avatarType: 'preset' | 'upload';
+  avatarPreset: string;
+  avatarPhoto: string;
+}
+
+export interface FriendshipRecord {
+  id: string;
+  participants: string[];
+  requesterUid: string;
+  recipientUid: string;
+  status: 'pending' | 'accepted';
+  participantNames: Record<string, string>;
+  participantRegIds: Record<string, string>;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface ChatRoomRecord {
+  id: string;
+  participants: string[];
+  lastMessage: string;
+  lastSenderUid: string;
+  lastSenderName: string;
+  lastMessageAtMs: number;
+}
+
+export interface ChatMessageRecord {
+  id: string;
+  pairId: string;
+  senderUid: string;
+  senderName: string;
+  text: string;
+  attachment?: AttachmentItem;
+  createdAtMs: number;
 }

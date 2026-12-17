@@ -4,15 +4,18 @@ import { useLifeSync } from '../context/LifeSyncContext';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
 import { DropdownSelect } from '../components/ui/DropdownSelect';
-import { Goal, GoalMilestone } from '../types/lifesync';
-import { createTrashItem, formatDate, generateId, partitionActivities, syncActivityTitles } from '../utils/storage';
+import { ReminderFields } from '../components/ui/ReminderFields';
+import { AttachmentListPreview, AttachmentManager } from '../components/ui/AttachmentManager';
+import { AttachmentItem, Goal, GoalMilestone, ReminderConfig } from '../types/lifesync';
+import { createTrashItem, formatDate, generateId, getTodayISO, partitionActivities, syncActivityTitles } from '../utils/storage';
 import { translateStoredCategory } from '../utils/activitySync';
+import { createDefaultReminder, normalizeReminderForSave } from '../utils/reminders';
 
 const GOAL_CARD_ACCENTS = [
-  { wrap: 'pastel-amber', bar: 'bg-[#D97706] dark:bg-[#F59E0B]' },
-  { wrap: 'pastel-sky', bar: 'bg-[#2563EB] dark:bg-[#60A5FA]' },
-  { wrap: 'pastel-rose', bar: 'bg-[#C93B4B] dark:bg-[#EC6473]' },
-  { wrap: 'pastel-sage', bar: 'bg-[#1B7A56] dark:bg-[#32A779]' },
+  { wrap: 'pastel-amber', bar: 'bg-[#E08724] dark:bg-[#F2C179]' },
+  { wrap: 'pastel-sky', bar: 'bg-[#3B9EE8] dark:bg-[#74D2F5]' },
+  { wrap: 'pastel-rose', bar: 'bg-[#E24A72] dark:bg-[#F69AB6]' },
+  { wrap: 'pastel-sage', bar: 'bg-gradient-to-r from-[#746DF0] to-[#4FB4D6]' },
 ];
 
 export const GoalsModule: React.FC = () => {
@@ -42,6 +45,10 @@ export const GoalsModule: React.FC = () => {
     status: 'aktif' as Goal['status'],
     progressNote: '',
   });
+  const [goalReminder, setGoalReminder] = useState<ReminderConfig>(() =>
+    createDefaultReminder(getTodayISO(), '09:00', 'weekly', false)
+  );
+  const [goalAttachments, setGoalAttachments] = useState<AttachmentItem[]>([]);
   const [formError, setFormError] = useState('');
 
   const [historyGoal, setHistoryGoal] = useState<Goal | null>(null);
@@ -62,6 +69,8 @@ export const GoalsModule: React.FC = () => {
       status: 'aktif',
       progressNote: '',
     });
+    setGoalReminder(createDefaultReminder(getTodayISO(), '09:00', 'weekly', false));
+    setGoalAttachments([]);
     setFormError('');
     setModalOpen(true);
   };
@@ -82,6 +91,12 @@ export const GoalsModule: React.FC = () => {
       status: g.status,
       progressNote: '',
     });
+    setGoalReminder(
+      g.reminder
+        ? { ...g.reminder }
+        : createDefaultReminder(g.targetDate || getTodayISO(), '09:00', 'weekly', false)
+    );
+    setGoalAttachments(g.attachments ? [...g.attachments] : []);
     setFormError('');
     setModalOpen(true);
   };
@@ -109,6 +124,11 @@ export const GoalsModule: React.FC = () => {
         : Math.max(0, Math.min(100, Number.isFinite(rawPct) ? Math.round(rawPct) : 0));
 
     const finalStatus: Goal['status'] = computedProgress === 100 ? 'tercapai' : form.status;
+    const normalizedReminder = normalizeReminderForSave(
+      goalReminder,
+      form.targetDate || getTodayISO(),
+      '09:00'
+    );
 
     if (editingGoal) {
       const changed = computedProgress !== editingGoal.progress || form.progressNote.trim().length > 0;
@@ -143,6 +163,8 @@ export const GoalsModule: React.FC = () => {
                   nextStep: form.nextStep.trim(),
                   status: finalStatus,
                   history: nextHistory,
+                  attachments: goalAttachments,
+                  reminder: normalizedReminder,
                   updatedAt: now,
                 }
               : g
@@ -173,6 +195,8 @@ export const GoalsModule: React.FC = () => {
             progress: computedProgress,
           },
         ],
+        attachments: goalAttachments,
+        reminder: normalizedReminder,
         createdAt: now,
         updatedAt: now,
       };
@@ -294,13 +318,13 @@ export const GoalsModule: React.FC = () => {
   });
 
   return (
-    <div className="space-y-5 sm:space-y-7">
+    <div className="space-y-6 sm:space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
         <div>
-          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#141413] dark:text-[#F3F5F2]">
+          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF]">
             {isEn ? 'Goals' : 'Tujuan'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#72776F] dark:text-[#939A90] mt-0.5 tabular-nums">
+          <p className="text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] mt-0.5 tabular-nums">
             {data.goals.filter((g) => g.status === 'aktif').length} {isEn ? 'active' : 'aktif'} · {data.goals.filter((g) => g.status === 'tercapai').length} {isEn ? 'achieved' : 'tercapai'}
           </p>
         </div>
@@ -348,27 +372,28 @@ export const GoalsModule: React.FC = () => {
           onAction={openCreate}
         />
       ) : filtered.length === 0 ? (
-        <div className="paper-card p-8 sm:p-10 text-center text-xs sm:text-sm text-[#72776F] dark:text-[#939A90]">
+        <div className="paper-card p-8 sm:p-10 text-center text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2]">
           {isEn ? 'No goals match the selected filter.' : 'Tidak ada tujuan yang sesuai filter.'}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 items-stretch">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch">
           {filtered.map((goal, idx) => {
             const hasStages = goal.milestones && goal.milestones.length > 0;
             const palette = GOAL_CARD_ACCENTS[idx % GOAL_CARD_ACCENTS.length];
+            const cardTone = idx % 2 === 0 ? 'paper-card' : 'card-tasks-vibrant';
             return (
               <div
                 key={goal.id}
-                className="paper-card paper-card-hover p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 h-full min-w-0"
+                className={`${cardTone} paper-card-hover p-5 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 h-full min-w-0`}
               >
                 <div className="space-y-3.5">
                   <div className={`${palette.wrap} p-3.5 sm:p-4 flex items-start justify-between gap-3`}>
                     <div className="min-w-0">
-                      <p className="text-[11px] sm:text-xs font-medium text-[#141413]/75 dark:text-white/75 truncate">
+                      <p className="text-[11px] sm:text-xs font-medium text-[#14162D]/75 dark:text-white/75 truncate">
                         {goal.term === 'jangka_pendek' ? (isEn ? 'Short Term' : 'Jangka Pendek') : isEn ? 'Long Term' : 'Jangka Panjang'} · {translateStoredCategory(goal.category, resolvedLanguage)} ·{' '}
                         <span className="font-bold">{STATUS_TEXT[goal.status]}</span>
                       </p>
-                      <h3 className="font-display text-sm sm:text-base font-bold text-[#141413] dark:text-white mt-0.5 sm:mt-1">
+                      <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-white mt-0.5 sm:mt-1">
                         {goal.title}
                       </h3>
                     </div>
@@ -402,30 +427,32 @@ export const GoalsModule: React.FC = () => {
                   </div>
 
                   {goal.description && (
-                    <p className="text-xs text-[#4B534E] dark:text-[#BFC7C2] leading-relaxed">
+                    <p className="text-xs text-[#4B5174] dark:text-[#BFC4E2] leading-relaxed">
                       {goal.description}
                     </p>
                   )}
 
+                  <AttachmentListPreview attachments={goal.attachments} compact />
+
                   {goal.reason && (
-                    <p className="text-xs text-[#707872] dark:text-[#8B958F]">
-                      <span className="font-semibold text-[#161A18] dark:text-[#EEF1EF]">{isEn ? 'Why:' : 'Alasan:'}</span> {goal.reason}
+                    <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
+                      <span className="font-semibold text-[#14162D] dark:text-[#F0F2FF]">{isEn ? 'Why:' : 'Alasan:'}</span> {goal.reason}
                     </p>
                   )}
 
                   {/* Progress Bar + Direct Numeric Edit */}
                   <div>
                     <div className="flex items-center justify-between text-xs mb-1.5 gap-2">
-                      <span className="text-[#707872] dark:text-[#8B958F] tabular-nums">
+                      <span className="text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
                         {goal.targetDate ? `${isEn ? 'Target' : 'Target'}: ${formatDate(goal.targetDate, data.settings.dateFormat, resolvedLanguage)}` : isEn ? 'No deadline' : 'Tanpa batas waktu'}
                       </span>
                       {hasStages ? (
-                        <span className="font-mono font-bold text-[#161A18] dark:text-[#EEF1EF] tabular-nums">
+                        <span className="font-mono font-bold text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
                           {goal.progress}%
                         </span>
                       ) : (
-                        <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4B534E] dark:text-[#BFC7C2]">
-                          <span className="text-[#707872] dark:text-[#8B958F]">{isEn ? 'Progress:' : 'Capaian:'}</span>
+                        <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4B5174] dark:text-[#BFC4E2]">
+                          <span className="text-[#7C82A6] dark:text-[#858CB2]">{isEn ? 'Progress:' : 'Capaian:'}</span>
                           <input
                             type="number"
                             min={0}
@@ -439,7 +466,7 @@ export const GoalsModule: React.FC = () => {
                         </label>
                       )}
                     </div>
-                    <div className="w-full h-2 bg-[#EFF2EF] dark:bg-[#1E2421] rounded-full overflow-hidden">
+                    <div className="w-full h-2 bg-[#F3F5FF] dark:bg-[#1D223B] rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${palette.bar}`}
                         style={{ width: `${goal.progress}%` }}
@@ -450,7 +477,7 @@ export const GoalsModule: React.FC = () => {
                   {/* Tahap Pencapaian */}
                   {hasStages && (
                     <div className="pt-1 space-y-1.5 sm:space-y-2">
-                      <p className="text-xs font-bold text-[#161A18] dark:text-[#EEF1EF]">
+                      <p className="text-xs font-bold text-[#14162D] dark:text-[#F0F2FF]">
                         {isEn ? 'Milestones' : 'Tahap Pencapaian'} ({goal.milestones.filter((m) => m.done).length}/{goal.milestones.length})
                       </p>
                       <div className="space-y-1.5">
@@ -459,18 +486,18 @@ export const GoalsModule: React.FC = () => {
                             key={m.id}
                             type="button"
                             onClick={() => toggleMilestoneInline(goal, m.id)}
-                            className="interactive-row w-full rounded-xl border border-[#DDE2DC] dark:border-[#29312D] flex items-center gap-2.5 text-left text-xs px-3.5 py-2 sm:py-2.5 bg-[#EFF2EF] dark:bg-[#1E2421] cursor-pointer"
+                            className="interactive-row w-full rounded-xl border border-[#DCE1F7] dark:border-[#293052] flex items-center gap-2.5 text-left text-xs px-3.5 py-2 sm:py-2.5 bg-[#F3F5FF] dark:bg-[#1D223B] cursor-pointer"
                           >
                             <span
                               className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-all ${
                                 m.done
-                                  ? 'bg-[#276749] border-transparent text-white shadow-xs'
-                                  : 'border-[#C5CDC4] dark:border-[#39443F] bg-white dark:bg-[#171B19]'
+                                  ? 'bg-gradient-to-br from-[#746DF0] to-[#4FB4D6] border-transparent text-white shadow-xs'
+                                  : 'border-[#BFC7EC] dark:border-[#3B4470] bg-white dark:bg-[#161A2E]'
                               }`}
                             >
                               {m.done && <Check className="w-3 h-3" />}
                             </span>
-                            <span className={m.done ? 'line-through text-[#72776F] dark:text-[#939A90]' : 'text-[#141413] dark:text-[#F3F5F2] font-semibold'}>
+                            <span className={m.done ? 'line-through text-[#7C82A6] dark:text-[#858CB2]' : 'text-[#14162D] dark:text-[#F0F2FF] font-semibold'}>
                               {m.title}
                             </span>
                           </button>
@@ -481,8 +508,8 @@ export const GoalsModule: React.FC = () => {
                 </div>
 
                 {goal.nextStep && (
-                  <div className="paper-well px-4 py-3 text-xs text-[#4B4F49] dark:text-[#C7CDC4]">
-                    <span className="font-bold text-[#141413] dark:text-[#F3F5F2]">{isEn ? 'Next step:' : 'Langkah berikutnya:'}</span>{' '}
+                  <div className="paper-well px-4 py-3 text-xs text-[#4B5174] dark:text-[#BFC4E2]">
+                    <span className="font-bold text-[#14162D] dark:text-[#F0F2FF]">{isEn ? 'Next step:' : 'Langkah berikutnya:'}</span>{' '}
                     {goal.nextStep}
                   </div>
                 )}
@@ -506,7 +533,7 @@ export const GoalsModule: React.FC = () => {
             </p>
           )}
           <div>
-            <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
               {isEn ? 'Goal Title *' : 'Judul Tujuan *'}
             </label>
             <input
@@ -520,7 +547,7 @@ export const GoalsModule: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                 {isEn ? 'Timeframe' : 'Jangka Waktu'}
               </label>
               <DropdownSelect
@@ -535,7 +562,7 @@ export const GoalsModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                 {isEn ? 'Target Date' : 'Target Tanggal'}
               </label>
               <input
@@ -546,7 +573,7 @@ export const GoalsModule: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1.5">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                 {isEn ? 'Status' : 'Status'}
               </label>
               <DropdownSelect
@@ -565,7 +592,7 @@ export const GoalsModule: React.FC = () => {
 
           {milestoneInputs.length === 0 && (
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4]">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2]">
                 {isEn ? 'Current Progress (%)' : 'Capaian Saat Ini (%)'}
               </label>
               <div className="flex flex-wrap items-center gap-2">
@@ -578,7 +605,7 @@ export const GoalsModule: React.FC = () => {
                     onChange={(e) => setForm({ ...form, progress: e.target.value })}
                     className="editorial-input w-full px-3 py-2 pr-7 text-sm font-mono tabular-nums"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#72776F]">%</span>
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#7C82A6] dark:text-[#858CB2]">%</span>
                 </div>
                 <DropdownSelect
                   value={[0, 25, 50, 75, 100].includes(Number(form.progress)) ? String(Number(form.progress)) : ''}
@@ -597,14 +624,24 @@ export const GoalsModule: React.FC = () => {
             </div>
           )}
 
-          <details className="rounded-2xl border border-[#E4EAE2] dark:border-[#292D28] bg-[#F6F9F5]/60 dark:bg-[#212420]/60 p-3.5 space-y-3">
-            <summary className="text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] cursor-pointer select-none">
+          <AttachmentManager attachments={goalAttachments} onChange={setGoalAttachments} />
+
+          <ReminderFields
+            value={goalReminder}
+            onChange={setGoalReminder}
+            lang={resolvedLanguage}
+            fallbackDate={form.targetDate || getTodayISO()}
+            fallbackTime="09:00"
+          />
+
+          <details className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF]/70 dark:bg-[#1D223B]/70 p-3.5 space-y-3">
+            <summary className="text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer select-none">
               {isEn ? 'Details & milestones (category, reason, steps)' : 'Detail & tahapan (kategori, alasan, langkah kecil)'}
             </summary>
             <div className="pt-3 space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">{isEn ? 'Category' : 'Kategori'}</label>
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Category' : 'Kategori'}</label>
                   <input
                     type="text"
                     value={form.category}
@@ -613,7 +650,7 @@ export const GoalsModule: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">{isEn ? 'Next Step' : 'Langkah Berikutnya'}</label>
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Next Step' : 'Langkah Berikutnya'}</label>
                   <input
                     type="text"
                     value={form.nextStep}
@@ -624,7 +661,7 @@ export const GoalsModule: React.FC = () => {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">{isEn ? 'Reason' : 'Alasan'}</label>
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Reason' : 'Alasan'}</label>
                 <input
                   type="text"
                   value={form.reason}
@@ -634,7 +671,7 @@ export const GoalsModule: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">{isEn ? 'Description' : 'Keterangan'}</label>
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Description' : 'Keterangan'}</label>
                 <textarea
                   rows={2}
                   value={form.description}
@@ -644,7 +681,7 @@ export const GoalsModule: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                   {isEn ? 'Milestones (auto-calculates %)' : 'Tahap Pencapaian (otomatis hitung %)'}
                 </label>
                 <div className="flex gap-2">
@@ -670,11 +707,11 @@ export const GoalsModule: React.FC = () => {
                   </button>
                 </div>
                 {milestoneInputs.length > 0 && (
-                  <div className="mt-2.5 rounded-2xl border border-[#E4EAE2] dark:border-[#292D28] divide-y divide-[#E4EAE2] dark:divide-[#292D28] overflow-hidden">
+                  <div className="mt-2.5 rounded-2xl border border-[#DCE1F7] dark:border-[#293052] divide-y divide-[#DCE1F7] dark:divide-[#293052] overflow-hidden">
                     {milestoneInputs.map((m) => (
                       <div
                         key={m.id}
-                        className="flex items-center justify-between gap-2 px-3.5 py-2 text-xs bg-white dark:bg-[#191B18]"
+                        className="flex items-center justify-between gap-2 px-3.5 py-2 text-xs bg-white dark:bg-[#161A2E]"
                       >
                         <label className="flex items-center gap-2 cursor-pointer flex-1">
                           <input
@@ -685,16 +722,16 @@ export const GoalsModule: React.FC = () => {
                                 prev.map((x) => (x.id === m.id ? { ...x, done: !x.done } : x))
                               )
                             }
-                            className="accent-[#141413] dark:accent-[#F3F5F2]"
+                            className="accent-[#746DF0] dark:accent-[#9C96FB]"
                           />
-                          <span className={m.done ? 'line-through text-[#72776F]' : 'text-[#141413] dark:text-[#F3F5F2]'}>
+                          <span className={m.done ? 'line-through text-[#7C82A6]' : 'text-[#14162D] dark:text-[#F0F2FF]'}>
                             {m.title}
                           </span>
                         </label>
                         <button
                           type="button"
                           onClick={() => setMilestoneInputs((prev) => prev.filter((x) => x.id !== m.id))}
-                          className="text-[#72776F] hover:text-rose-600 font-medium cursor-pointer"
+                          className="text-[#7C82A6] hover:text-[#E24A72] font-medium cursor-pointer"
                         >
                           {isEn ? 'Delete' : 'Hapus'}
                         </button>
@@ -706,7 +743,7 @@ export const GoalsModule: React.FC = () => {
 
               {editingGoal && (
                 <div>
-                  <label className="block text-xs font-semibold text-[#4B4F49] dark:text-[#C7CDC4] mb-1">
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                     {isEn ? 'Progress Note' : 'Catatan Perkembangan'}
                   </label>
                   <input
@@ -748,21 +785,21 @@ export const GoalsModule: React.FC = () => {
         {historyGoal && (
           <div>
             {(!historyGoal.history || historyGoal.history.length === 0) ? (
-              <p className="text-sm text-[#72776F] text-center py-6">{isEn ? 'No history entries yet.' : 'Belum ada catatan riwayat.'}</p>
+              <p className="text-sm text-[#7C82A6] dark:text-[#858CB2] text-center py-6">{isEn ? 'No history entries yet.' : 'Belum ada catatan riwayat.'}</p>
             ) : (
-              <div className="divide-y divide-[#E4EAE2] dark:divide-[#292D28]">
+              <div className="divide-y divide-[#DCE1F7] dark:divide-[#293052]">
                 {historyGoal.history.map((h) => (
                   <div
                     key={h.id}
                     className="flex items-start justify-between gap-3 py-3 text-xs"
                   >
                     <div>
-                      <p className="font-semibold text-[#141413] dark:text-[#F3F5F2]">{h.note}</p>
-                      <p className="text-[#72776F] dark:text-[#939A90] mt-0.5 tabular-nums">
+                      <p className="font-semibold text-[#14162D] dark:text-[#F0F2FF]">{h.note}</p>
+                      <p className="text-[#7C82A6] dark:text-[#858CB2] mt-0.5 tabular-nums">
                         {formatDate(h.date.slice(0, 10), data.settings.dateFormat, resolvedLanguage)}
                       </p>
                     </div>
-                    <span className="font-mono font-bold text-[#141413] dark:text-[#F3F5F2] tabular-nums shrink-0">
+                    <span className="font-mono font-bold text-[#14162D] dark:text-[#F0F2FF] tabular-nums shrink-0">
                       {h.progress}%
                     </span>
                   </div>

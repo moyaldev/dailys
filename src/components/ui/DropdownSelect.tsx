@@ -186,14 +186,14 @@ export const DropdownSelect: React.FC<DropdownSelectProps> = ({
         aria-label={ariaLabel}
         title={title}
         className={`editorial-input inline-flex items-center justify-between gap-2 text-left select-none cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
-          open ? 'border-[#1B7A56] dark:border-[#279369] bg-white dark:bg-[#151D1A]' : ''
+          open ? 'border-[#746DF0] dark:border-[#827BF5] bg-white dark:bg-[#161A2E]' : ''
         } ${className}`}
       >
         <span className="flex items-center gap-1.5 min-w-0 flex-1">
           {leadingIcon && <span className="shrink-0 flex items-center">{leadingIcon}</span>}
           <span
             className={`truncate ${
-              selectedOption ? '' : 'text-[#707872] dark:text-[#84998F]'
+              selectedOption ? '' : 'text-[#7C82A6] dark:text-[#858CB2]'
             }`}
           >
             {selectedOption ? selectedOption.label : placeholder || ''}
@@ -223,7 +223,7 @@ export const DropdownSelect: React.FC<DropdownSelectProps> = ({
               maxHeight: coords.maxHeight,
               zIndex: 130,
             }}
-            className={`overflow-y-auto overscroll-contain rounded-2xl border border-[#D4E2D9] dark:border-[#2C3E37] bg-white dark:bg-[#17211D] text-[#13201B] dark:text-[#EEF4F0] shadow-[0_18px_40px_-12px_rgba(19,55,42,0.24)] dark:shadow-[0_20px_44px_-12px_rgba(0,0,0,0.68)] p-1.5 space-y-0.5 ${menuClassName}`}
+            className={`overflow-y-auto overscroll-contain rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-white dark:bg-[#161A2E] text-[#14162D] dark:text-[#F0F2FF] shadow-[0_18px_40px_-12px_rgba(82,92,168,0.24)] dark:shadow-[0_20px_44px_-12px_rgba(0,0,0,0.68)] p-1.5 space-y-0.5 ${menuClassName}`}
           >
             {options.map((opt) => {
               const isSelected = opt.value === value;
@@ -239,8 +239,8 @@ export const DropdownSelect: React.FC<DropdownSelectProps> = ({
                     opt.disabled
                       ? 'opacity-45 cursor-not-allowed'
                       : isSelected
-                      ? 'bg-[#E5F5EC] dark:bg-[#1C382B] text-[#146345] dark:text-[#6EE7B7] font-semibold cursor-pointer'
-                      : 'text-[#1E2E27] dark:text-[#DCE6E0] hover:bg-[#F2F7F4] dark:hover:bg-[#212E29] font-medium cursor-pointer'
+                      ? 'bg-[#ECEBFF] dark:bg-[#242454] text-[#4E46C8] dark:text-[#A59FFB] font-semibold cursor-pointer'
+                      : 'text-[#14162D] dark:text-[#E2E5F8] hover:bg-[#F3F5FF] dark:hover:bg-[#1D223B] font-medium cursor-pointer'
                   }`}
                 >
                   <span className="truncate leading-snug">{opt.label}</span>
