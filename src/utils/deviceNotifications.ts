@@ -1,7 +1,7 @@
 import { AppLanguage } from './i18n';
 
-const TIMER_NOTIF_TAG = 'lifesync-focus-timer';
-const COMPLETE_NOTIF_TAG = 'lifesync-focus-complete';
+const TIMER_NOTIF_TAG = 'dailys-focus-timer';
+const COMPLETE_NOTIF_TAG = 'dailys-focus-complete';
 const ALARM_DURATION_MS = 30_000;
 const ALARM_PULSE_INTERVAL_MS = 1_150;
 
@@ -64,8 +64,18 @@ export function registerNotificationServiceWorker(): Promise<ServiceWorkerRegist
   }
   if (!swRegisterPromise) {
     swRegisterPromise = navigator.serviceWorker
-      .register(resolveAppUrl('sw.js'))
-      .then(async (reg) => {
+      .getRegistration()
+      .then(async (existing) => {
+        if (existing) {
+          if (existing.active) return existing;
+          const ready = await withTimeout<ServiceWorkerRegistration | null>(
+            navigator.serviceWorker.ready,
+            1200,
+            existing
+          );
+          return ready || existing;
+        }
+        const reg = await navigator.serviceWorker.register(resolveAppUrl('sw.js'));
         if (reg.active) return reg;
         const readyReg = await withTimeout<ServiceWorkerRegistration | null>(
           navigator.serviceWorker.ready,
@@ -406,8 +416,8 @@ export async function updateLiveTimerDeviceNotification(params: {
     params.label || (isBreak ? (isEn ? 'Short Break' : 'Istirahat Singkat') : isEn ? 'Focus Session' : 'Sesi Fokus');
 
   const title = isBreak
-    ? `LifeSync · ${isEn ? 'Break' : 'Istirahat'} ${clock}`
-    : `LifeSync · ${isEn ? 'Focus' : 'Fokus'} ${clock}`;
+    ? `Dailys · ${isEn ? 'Break' : 'Istirahat'} ${clock}`
+    : `Dailys · ${isEn ? 'Focus' : 'Fokus'} ${clock}`;
 
   const body = isEn ? `${cleanLabel} · ${pct}% complete` : `${cleanLabel} · ${pct}% selesai`;
 
@@ -457,11 +467,11 @@ export async function sendFocusCompleteDeviceNotification(params: {
 
   const title = isBreak
     ? isEn
-      ? 'LifeSync · Break Time Finished!'
-      : 'LifeSync · Waktu Istirahat Selesai!'
+      ? 'Dailys · Break Time Finished!'
+      : 'Dailys · Waktu Istirahat Selesai!'
     : isEn
-    ? 'LifeSync · Focus Session Complete!'
-    : 'LifeSync · Sesi Fokus Selesai!';
+    ? 'Dailys · Focus Session Complete!'
+    : 'Dailys · Sesi Fokus Selesai!';
 
   const body = isBreak
     ? isEn
@@ -489,7 +499,7 @@ export async function sendUnifiedDeviceNotification(params: {
 }): Promise<boolean> {
   return dispatchDeviceNotification(params.title, {
     body: params.body,
-    tag: params.tag || `lifesync-alert-${Date.now()}`,
+    tag: params.tag || `dailys-alert-${Date.now()}`,
     silent: params.silent ?? false,
     requireInteraction: params.requireInteraction ?? false,
     renotify: !(params.silent ?? false),
@@ -504,6 +514,6 @@ export async function sendReminderDeviceNotification(
   return sendUnifiedDeviceNotification({
     title,
     body,
-    tag: tag || `lifesync-reminder-${Date.now()}`,
+    tag: tag || `dailys-reminder-${Date.now()}`,
   });
 }

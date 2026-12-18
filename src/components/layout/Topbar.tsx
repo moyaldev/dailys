@@ -41,7 +41,7 @@ import {
   unlockAlarmAudio,
 } from '../../utils/deviceNotifications';
 import { UserAvatar } from '../ui/UserAvatar';
-import { LifeSyncLogo } from '../ui/LifeSyncLogo';
+import { DailysLogo } from '../ui/DailysLogo';
 
 interface TopbarProps {
   onOpenMobileNav: () => void;
@@ -289,7 +289,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
     );
   };
 
-  const userName = data.settings.userName || 'LifeSync';
+  const userName = data.settings.userName || 'Dailys';
 
   const fmtSec = (sec: number) => {
     const m = Math.floor(sec / 60);
@@ -315,9 +315,9 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
             type="button"
             onClick={() => setActiveModule('dashboard')}
             className="flex items-center min-w-0 cursor-pointer active:scale-95 transition-transform shrink-0"
-            title={isEn ? 'LifeSync — Home' : 'LifeSync — Beranda'}
+            title={isEn ? 'Dailys — Home' : 'Dailys — Beranda'}
           >
-            <LifeSyncLogo markClassName="w-7 h-7 sm:w-8 sm:h-8" textClassName="text-sm sm:text-base" tone="badge" />
+            <DailysLogo markClassName="w-7 h-7 sm:w-8 sm:h-8" textClassName="text-sm sm:text-base" tone="badge" />
           </button>
         </div>
 

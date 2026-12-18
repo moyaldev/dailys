@@ -7,7 +7,6 @@ import {
   Target,
   BookOpen,
   Wallet,
-  Users,
   BarChart3,
   Trash2,
   HelpCircle,
@@ -20,7 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLifeSync } from '../../context/LifeSyncContext';
 import { ModuleId } from '../../types/lifesync';
 import { getNavLabel } from '../../utils/i18n';
-import { LifeSyncLogo, LifeSyncMark } from '../ui/LifeSyncLogo';
+import { DailysLogo, DailysMark } from '../ui/DailysLogo';
 
 interface NavItem {
   id: ModuleId;
@@ -37,7 +36,6 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'goals', label: 'Tujuan', shortLabel: 'Tujuan', icon: Target },
   { id: 'notes', label: 'Jurnal & Catatan', shortLabel: 'Catatan', icon: BookOpen },
   { id: 'finance', label: 'Keuangan', shortLabel: 'Keuangan', icon: Wallet },
-  { id: 'friends', label: 'Teman & Chat', shortLabel: 'Teman', icon: Users },
   { id: 'analytics', label: 'Perkembangan', shortLabel: 'Progres', icon: BarChart3 },
   { id: 'trash', label: 'Sampah', shortLabel: 'Sampah', icon: Trash2 },
   { id: 'help', label: 'FAQ & Bantuan', shortLabel: 'Bantuan', icon: HelpCircle },
@@ -70,9 +68,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
   const adminLabel = getNavLabel('admin', resolvedLanguage).label;
 
   const dockBtnSize =
-    'w-9 h-9 xl:w-10 xl:h-10 2xl:w-11 2xl:h-11 [@media(max-height:780px)]:w-8 [@media(max-height:780px)]:h-8 [@media(max-height:660px)]:w-7 [@media(max-height:660px)]:h-7 rounded-2xl [@media(max-height:660px)]:rounded-xl';
+    'w-11 h-11 xl:w-12 xl:h-12 2xl:w-[54px] 2xl:h-[54px] [@media(max-height:920px)]:w-11 [@media(max-height:920px)]:h-11 [@media(max-height:800px)]:w-10 [@media(max-height:800px)]:h-10 [@media(max-height:680px)]:w-8 [@media(max-height:680px)]:h-8 rounded-[18px] 2xl:rounded-[20px] [@media(max-height:800px)]:rounded-2xl';
   const dockIconSize =
-    'w-4 h-4 xl:w-[18px] xl:h-[18px] 2xl:w-5 2xl:h-5 [@media(max-height:780px)]:w-3.5 [@media(max-height:780px)]:h-3.5';
+    'w-5 h-5 xl:w-[22px] xl:h-[22px] 2xl:w-6 2xl:h-6 [@media(max-height:920px)]:w-5 [@media(max-height:920px)]:h-5 [@media(max-height:800px)]:w-[18px] [@media(max-height:800px)]:h-[18px] [@media(max-height:680px)]:w-4 [@media(max-height:680px)]:h-4';
 
   return (
     <>
@@ -83,29 +81,29 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
         />
       )}
 
-      {/* Desktop Adaptive Glass Dock */}
-      <aside className="hidden lg:flex flex-col justify-center pl-3 xl:pl-4 pr-1.5 shrink-0 sticky top-[58px] h-[calc(100vh-58px)] z-20">
+      {/* Desktop Balanced Large Glass Dock */}
+      <aside className="hidden lg:flex flex-col justify-center pl-4 xl:pl-6 pr-2 shrink-0 sticky top-[62px] h-[calc(100vh-62px)] z-20">
         <nav
           aria-label={isEn ? 'Main Navigation' : 'Navigasi Utama'}
-          className="bg-white/76 dark:bg-[#161B31]/80 backdrop-blur-2xl border border-white/85 dark:border-white/12 rounded-[26px] xl:rounded-[28px] py-2 xl:py-2.5 [@media(max-height:780px)]:py-1.5 px-1.5 xl:px-2 flex flex-col items-center gap-1 xl:gap-1.5 [@media(max-height:780px)]:gap-0.5 shadow-[0_14px_34px_-12px_rgba(74,84,160,0.22)] dark:shadow-[0_18px_38px_-12px_rgba(0,0,0,0.68)]"
+          className="bg-white/78 dark:bg-[#161B31]/82 backdrop-blur-2xl border border-white/88 dark:border-white/12 rounded-[30px] xl:rounded-[34px] py-3 xl:py-3.5 [@media(max-height:800px)]:py-2 px-2.5 xl:px-3 [@media(max-height:800px)]:px-2 flex flex-col items-center gap-1.5 xl:gap-2 [@media(max-height:920px)]:gap-1.5 [@media(max-height:800px)]:gap-1 shadow-[0_18px_40px_-14px_rgba(74,84,160,0.24)] dark:shadow-[0_20px_42px_-12px_rgba(0,0,0,0.7)]"
         >
           <button
             type="button"
             onClick={() => handleSelect('dashboard')}
-            aria-label={isEn ? 'LifeSync — Home' : 'LifeSync — Beranda'}
-            title="LifeSync"
+            aria-label={isEn ? 'Dailys — Home' : 'Dailys — Beranda'}
+            title="Dailys"
             className={`group relative ${dockBtnSize} flex items-center justify-center bg-gradient-to-br from-[#FFFFFF] via-[#EEF0FF] to-[#E3F4FF] dark:from-[#212645] dark:to-[#18273F] border border-[#D4DCF8] dark:border-[#343C66] shadow-xs hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer`}
           >
-            <LifeSyncMark
-              className="w-[18px] h-[18px] xl:w-5 xl:h-5 2xl:w-[22px] 2xl:h-[22px] [@media(max-height:780px)]:w-4 [@media(max-height:780px)]:h-4 transition-transform duration-200 group-hover:rotate-12"
+            <DailysMark
+              className="w-6 h-6 xl:w-[26px] xl:h-[26px] 2xl:w-7 2xl:h-7 [@media(max-height:800px)]:w-5 [@media(max-height:800px)]:h-5 transition-transform duration-200 group-hover:rotate-6"
               tone="auto"
             />
-            <span className="pointer-events-none opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 absolute left-full ml-3 px-3 py-1 rounded-full bg-white/95 dark:bg-[#1C213D] border border-[#DCE1F7] dark:border-[#333A63] text-[#14162D] dark:text-[#F0F2FF] text-xs font-semibold whitespace-nowrap shadow-md z-50">
-              LifeSync
+            <span className="pointer-events-none opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 absolute left-full ml-3.5 px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-[#1C213D] border border-[#DCE1F7] dark:border-[#333A63] text-[#14162D] dark:text-[#F0F2FF] text-xs font-semibold whitespace-nowrap shadow-md z-50">
+              Dailys
             </span>
           </button>
 
-          <div className="w-5 h-px bg-[#DCE1F7] dark:bg-white/10 my-0.5" aria-hidden="true" />
+          <div className="w-7 h-px bg-[#DCE1F7] dark:bg-white/10 my-0.5" aria-hidden="true" />
 
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -120,15 +118,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                 title={label}
                 className={`group relative ${dockBtnSize} flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90 ${
                   active
-                    ? 'bg-gradient-to-br from-[#665DF0] to-[#3EAAD0] text-white shadow-[0_6px_14px_-4px_rgba(102,93,240,0.52)] scale-[1.04]'
+                    ? 'tab-pill-active scale-[1.04]'
                     : 'text-[#6A7198] dark:text-[#8E95BD] hover:text-[#14162D] dark:hover:text-white hover:bg-[#ECEFFF]/90 dark:hover:bg-white/10 hover:scale-105'
                 }`}
               >
                 <Icon className={`${dockIconSize} transition-transform duration-150 group-hover:scale-110`} />
                 {item.id === 'trash' && trashCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#E53E51] ring-2 ring-white dark:ring-[#161B31]" />
+                  <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#E53E51] ring-2 ring-white dark:ring-[#161B31]" />
                 )}
-                <span className="pointer-events-none opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 absolute left-full ml-3 px-3 py-1 rounded-full bg-white/95 dark:bg-[#1C213D] border border-[#DCE1F7] dark:border-[#333A63] text-[#14162D] dark:text-[#F0F2FF] text-xs font-semibold whitespace-nowrap shadow-md z-50">
+                <span className="pointer-events-none opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 absolute left-full ml-3.5 px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-[#1C213D] border border-[#DCE1F7] dark:border-[#333A63] text-[#14162D] dark:text-[#F0F2FF] text-xs font-semibold whitespace-nowrap shadow-md z-50">
                   {item.id === 'trash' && trashCount > 0 ? `${label} (${trashCount})` : label}
                 </span>
               </button>
@@ -143,18 +141,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
               title={adminLabel}
               className={`group relative ${dockBtnSize} flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-90 ${
                 activeModule === 'admin'
-                  ? 'bg-gradient-to-br from-[#5F6AF2] to-[#3B82F6] text-white shadow-sm scale-[1.04]'
-                  : 'text-[#665DF0] dark:text-[#9D96FC] hover:text-[#14162D] dark:hover:text-white hover:bg-[#ECEFFF]/90 dark:hover:bg-white/10 hover:scale-105'
+                  ? 'tab-pill-active scale-[1.04]'
+                  : 'text-[#5B6CF0] dark:text-[#9D96FC] hover:text-[#14162D] dark:hover:text-white hover:bg-[#ECEFFF]/90 dark:hover:bg-white/10 hover:scale-105'
               }`}
             >
               <ShieldCheck className={`${dockIconSize} transition-transform duration-150 group-hover:scale-110`} />
-              <span className="pointer-events-none opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 absolute left-full ml-3 px-3 py-1 rounded-full bg-white/95 dark:bg-[#1C213D] border border-[#DCE1F7] dark:border-[#333A63] text-[#14162D] dark:text-[#F0F2FF] text-xs font-semibold whitespace-nowrap shadow-md z-50">
+              <span className="pointer-events-none opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 absolute left-full ml-3.5 px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-[#1C213D] border border-[#DCE1F7] dark:border-[#333A63] text-[#14162D] dark:text-[#F0F2FF] text-xs font-semibold whitespace-nowrap shadow-md z-50">
                 {`Admin · ${adminLabel}`}
               </span>
             </button>
           )}
 
-          <div className="w-5 h-px bg-[#DCE1F7] dark:bg-white/10 my-0.5" aria-hidden="true" />
+          <div className="w-7 h-px bg-[#DCE1F7] dark:bg-white/10 my-0.5" aria-hidden="true" />
 
           <button
             type="button"
@@ -164,7 +162,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
             className={`group relative ${dockBtnSize} flex items-center justify-center text-[#7C82A6] dark:text-[#8E95BD] hover:text-[#E53E51] hover:bg-[#FFECEF] dark:hover:bg-[#E53E51]/20 hover:scale-105 active:scale-90 transition-all duration-150 cursor-pointer`}
           >
             <LogOut className={dockIconSize} />
-            <span className="pointer-events-none opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 absolute left-full ml-3 px-3 py-1 rounded-full bg-white/95 dark:bg-[#1C213D] border border-[#DCE1F7] dark:border-[#333A63] text-[#14162D] dark:text-[#F0F2FF] text-xs font-semibold whitespace-nowrap shadow-md z-50">
+            <span className="pointer-events-none opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 absolute left-full ml-3.5 px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-[#1C213D] border border-[#DCE1F7] dark:border-[#333A63] text-[#14162D] dark:text-[#F0F2FF] text-xs font-semibold whitespace-nowrap shadow-md z-50">
               {isEn ? 'Sign Out' : 'Keluar Akun'}
             </span>
           </button>
@@ -173,7 +171,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
 
       {/* Mobile Cloud-Glass Slide-Over Drawer */}
       <aside
-        className={`fixed inset-y-3 left-3 z-50 flex flex-col bg-white/90 dark:bg-[#161A2E]/92 backdrop-blur-2xl text-[#14162D] dark:text-[#F0F2FF] border border-white/80 dark:border-[#2B3152] rounded-[24px] w-[240px] shadow-2xl transition-transform duration-200 lg:hidden ${
+        className={`fixed inset-y-3 left-3 z-50 flex flex-col bg-white/90 dark:bg-[#161A2E]/92 backdrop-blur-2xl text-[#14162D] dark:text-[#F0F2FF] border border-white/80 dark:border-[#2B3152] rounded-[24px] w-[248px] shadow-2xl transition-transform duration-200 lg:hidden ${
           mobileOpen ? 'translate-x-0' : '-translate-x-[120%]'
         }`}
       >
@@ -183,7 +181,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
             onClick={() => handleSelect('dashboard')}
             className="flex items-center text-left cursor-pointer active:scale-95 transition-transform"
           >
-            <LifeSyncLogo markClassName="w-7 h-7" textClassName="text-base" tone="badge" />
+            <DailysLogo markClassName="w-7 h-7" textClassName="text-base" tone="badge" />
           </button>
           <button
             type="button"
@@ -207,7 +205,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                 onClick={() => handleSelect(item.id)}
                 className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-[13px] transition-all cursor-pointer active:scale-[0.98] ${
                   active
-                    ? 'bg-gradient-to-r from-[#746DF0] to-[#4EB3D4] text-white font-semibold shadow-[0_6px_16px_-4px_rgba(116,109,240,0.42)]'
+                    ? 'tab-pill-active font-semibold'
                     : 'text-[#4B5174] dark:text-[#BFC4E2] hover:text-[#14162D] dark:hover:text-white hover:bg-[#F1F3FF] dark:hover:bg-white/10 font-medium'
                 }`}
               >
@@ -232,8 +230,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
               onClick={() => handleSelect('admin')}
               className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-[13px] transition-all cursor-pointer active:scale-[0.98] ${
                 activeModule === 'admin'
-                  ? 'bg-gradient-to-r from-[#5F6AF2] to-[#3B82F6] text-white font-semibold shadow-xs'
-                  : 'text-[#6D64EC] dark:text-[#9D96FC] hover:bg-[#F1F3FF] dark:hover:bg-white/10 font-medium'
+                  ? 'tab-pill-active font-semibold'
+                  : 'text-[#5B6CF0] dark:text-[#9D96FC] hover:bg-[#F1F3FF] dark:hover:bg-white/10 font-medium'
               }`}
             >
               <ShieldCheck className="w-4 h-4 shrink-0" />
@@ -277,7 +275,7 @@ export const MobileBottomNav: React.FC = () => {
             onClick={() => setActiveModule(item.id)}
             className={`flex flex-col items-center justify-center gap-0.5 rounded-full transition-all duration-150 cursor-pointer my-1 active:scale-95 ${
               active
-                ? 'bg-gradient-to-br from-[#746DF0] to-[#4EB3D4] text-white font-semibold shadow-[0_4px_12px_-3px_rgba(116,109,240,0.48)]'
+                ? 'tab-pill-active font-semibold'
                 : 'text-[#7C82A6] dark:text-[#8E95BD] hover:text-[#14162D] dark:hover:text-white font-medium'
             }`}
           >

@@ -1,26 +1,45 @@
 <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="bg" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFDF4" />
-      <stop offset="52%" stop-color="#ECF8F1" />
-      <stop offset="100%" stop-color="#E4F0FB" />
+    <linearGradient id="dyFavBg" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#EEF2FF" />
+      <stop offset="100%" stop-color="#E3F5FF" />
     </linearGradient>
-    <linearGradient id="green" x1="9" y1="28" x2="25" y2="9" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#247A53" />
-      <stop offset="100%" stop-color="#43A87A" />
+    <linearGradient id="dyFavSpine" x1="10" y1="9" x2="14.5" y2="31" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5248E5" />
+      <stop offset="100%" stop-color="#7A70F8" />
     </linearGradient>
-    <linearGradient id="blue" x1="31" y1="12" x2="15" y2="31" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2C64A3" />
-      <stop offset="100%" stop-color="#5493D3" />
+    <linearGradient id="dyFavArc" x1="16" y1="10" x2="31" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6259EE" />
+      <stop offset="55%" stop-color="#2D8FE0" />
+      <stop offset="100%" stop-color="#14AD9B" />
     </linearGradient>
-    <linearGradient id="gold" x1="17" y1="17" x2="23" y2="23" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#F9CA56" />
-      <stop offset="100%" stop-color="#DC9523" />
+    <linearGradient id="dyFavSun" x1="17" y1="13" x2="22" y2="19" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCD34D" />
+      <stop offset="100%" stop-color="#F97316" />
+    </linearGradient>
+    <linearGradient id="dyFavCheck" x1="17" y1="25" x2="26" y2="19" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E9F8E" />
+      <stop offset="100%" stop-color="#10B981" />
     </linearGradient>
   </defs>
-  <rect x="1" y="1" width="38" height="38" rx="11" fill="url(#bg)" stroke="#C8E0D2" stroke-width="1.2" />
-  <path d="M 10.17 26.88 A 12 12 0 0 1 18.95 8.05 C 23.95 7.61 26.8 10.6 24.0 15.2" stroke="url(#green)" stroke-width="3.2" stroke-linecap="round" />
-  <path d="M 29.83 13.12 A 12 12 0 0 1 21.05 31.95 C 16.05 32.39 13.2 29.4 16.0 24.8" stroke="url(#blue)" stroke-width="3.2" stroke-linecap="round" />
-  <circle cx="20" cy="20" r="4.6" fill="#FDE7B0" opacity="0.55" />
-  <circle cx="20" cy="20" r="2.8" fill="url(#gold)" />
+  <rect x="1" y="1" width="38" height="38" rx="12" fill="url(#dyFavBg)" stroke="#CFD8F7" stroke-width="1.2" />
+  <rect x="9.6" y="9" width="4.4" height="22" rx="2.2" fill="url(#dyFavSpine)" />
+  <path
+    d="M16.2 10.8 H20.4 C26.6 10.8 30.8 14.7 30.8 20 C30.8 25.3 26.6 29.2 20.4 29.2 H16.2"
+    stroke="url(#dyFavArc)"
+    stroke-width="3.9"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    fill="none"
+  />
+  <circle cx="19.5" cy="16.2" r="2.5" fill="url(#dyFavSun)" />
+  <path
+    d="M17.1 22.3 L19.9 24.9 L25.5 18.9"
+    stroke="url(#dyFavCheck)"
+    stroke-width="2.7"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    fill="none"
+  />
 </svg>

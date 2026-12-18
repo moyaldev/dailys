@@ -3,16 +3,13 @@ import {
   ArrowRight,
   CalendarClock,
   CalendarDays,
-  Camera,
   Check,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Crop,
   Droplets,
   Edit2,
-  Image as ImageIcon,
   NotebookPen,
   Play,
   Plus,
@@ -25,9 +22,9 @@ import { useAuth } from '../context/AuthContext';
 import { useLifeSync } from '../context/LifeSyncContext';
 import { SimpleBarChart } from '../components/ui/Charts';
 import { FocusTimerWidget } from '../components/ui/FocusTimerWidget';
-import { HeroImageCropperModal } from '../components/ui/HeroImageCropperModal';
 import { Modal } from '../components/ui/Modal';
 import { DropdownSelect } from '../components/ui/DropdownSelect';
+import { DayPhase } from '../utils/dayPhase';
 import {
   addDaysISO,
   addSuppressionKeys,
@@ -109,15 +106,6 @@ const MONTH_NAMES_EN = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
-
-type DayPhase = 'pagi' | 'siang' | 'sore' | 'malam';
-
-function getDayPhase(hour: number): DayPhase {
-  if (hour >= 5 && hour < 11) return 'pagi';
-  if (hour >= 11 && hour < 15) return 'siang';
-  if (hour >= 15 && hour < 18) return 'sore';
-  return 'malam';
-}
 
 const DAY_HERO_THEMES: Record<
   DayPhase,
@@ -228,6 +216,7 @@ export const DashboardModule: React.FC = () => {
     setWeeklyReviewOpen,
     showToast,
     startFocusTimer,
+    dayPhase,
     resolvedLanguage,
   } = useLifeSync();
   const isEn = resolvedLanguage === 'en';
@@ -295,17 +284,12 @@ export const DashboardModule: React.FC = () => {
   });
 
   // Time-of-day dynamic artwork phase
-  const [dayPhase, setDayPhase] = useState<DayPhase>(() => getDayPhase(new Date().getHours()));
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setDayPhase(getDayPhase(new Date().getHours()));
-    }, 60_000);
-    return () => window.clearInterval(id);
-  }, []);
   const activeDayTheme = DAY_HERO_THEMES[dayPhase];
 
   // Hero Banner Customization (persisted locally per account)
-  const HERO_STORAGE_KEY = workspaceId ? `lifesync_hero_banner_v1_${workspaceId}` : 'lifesync_hero_banner_v1';
+  const HERO_STORAGE_KEY = workspaceId ? `dailys_hero_banner_v1_${workspaceId}` : 'dailys_hero_banner_v1';
+  const LEGACY_DH_HERO_STORAGE_KEY = workspaceId ? `dailyhub_hero_banner_v1_${workspaceId}` : 'dailyhub_hero_banner_v1';
+  const LEGACY_HERO_STORAGE_KEY = workspaceId ? `lifesync_hero_banner_v1_${workspaceId}` : 'lifesync_hero_banner_v1';
   const defaultHero = useMemo(
     () => ({
       title: isEn ? 'Focus & Productivity Space' : 'Ruang Fokus & Produktivitas',
@@ -325,10 +309,14 @@ export const DashboardModule: React.FC = () => {
     subtitle: string;
     quote: string;
     author: string;
-    photoDataUrl: string;
   }>(() => {
     try {
-      const raw = localStorage.getItem(HERO_STORAGE_KEY) || localStorage.getItem('lifesync_hero_banner_v1');
+      const raw =
+        localStorage.getItem(HERO_STORAGE_KEY) ||
+        localStorage.getItem(LEGACY_DH_HERO_STORAGE_KEY) ||
+        localStorage.getItem('dailyhub_hero_banner_v1') ||
+        localStorage.getItem(LEGACY_HERO_STORAGE_KEY) ||
+        localStorage.getItem('lifesync_hero_banner_v1');
       if (raw) {
         const parsed = JSON.parse(raw);
         return {
@@ -336,18 +324,22 @@ export const DashboardModule: React.FC = () => {
           subtitle: typeof parsed.subtitle === 'string' ? parsed.subtitle : '',
           quote: typeof parsed.quote === 'string' ? parsed.quote : '',
           author: typeof parsed.author === 'string' ? parsed.author : '',
-          photoDataUrl: typeof parsed.photoDataUrl === 'string' ? parsed.photoDataUrl : '',
         };
       }
     } catch {
       // ignore storage error
     }
-    return { title: '', subtitle: '', quote: '', author: '', photoDataUrl: '' };
+    return { title: '', subtitle: '', quote: '', author: '' };
   });
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(HERO_STORAGE_KEY) || localStorage.getItem('lifesync_hero_banner_v1');
+      const raw =
+        localStorage.getItem(HERO_STORAGE_KEY) ||
+        localStorage.getItem(LEGACY_DH_HERO_STORAGE_KEY) ||
+        localStorage.getItem('dailyhub_hero_banner_v1') ||
+        localStorage.getItem(LEGACY_HERO_STORAGE_KEY) ||
+        localStorage.getItem('lifesync_hero_banner_v1');
       if (raw) {
         const parsed = JSON.parse(raw);
         setHeroBanner({
@@ -355,13 +347,12 @@ export const DashboardModule: React.FC = () => {
           subtitle: typeof parsed.subtitle === 'string' ? parsed.subtitle : '',
           quote: typeof parsed.quote === 'string' ? parsed.quote : '',
           author: typeof parsed.author === 'string' ? parsed.author : '',
-          photoDataUrl: typeof parsed.photoDataUrl === 'string' ? parsed.photoDataUrl : '',
         });
       }
     } catch {
       // ignore storage error
     }
-  }, [HERO_STORAGE_KEY]);
+  }, [HERO_STORAGE_KEY, LEGACY_DH_HERO_STORAGE_KEY, LEGACY_HERO_STORAGE_KEY]);
 
   const [heroModalOpen, setHeroModalOpen] = useState(false);
   const [heroForm, setHeroForm] = useState({
@@ -369,11 +360,7 @@ export const DashboardModule: React.FC = () => {
     subtitle: '',
     quote: '',
     author: '',
-    photoDataUrl: '',
   });
-  const heroPhotoInputRef = useRef<HTMLInputElement>(null);
-  const [cropSourceUrl, setCropSourceUrl] = useState<string | null>(null);
-  const [cropModalOpen, setCropModalOpen] = useState(false);
 
   const displayHeroTitle = heroBanner.title.trim() || defaultHero.title;
   const displayHeroSubtitle = heroBanner.subtitle.trim() || defaultHero.subtitle;
@@ -386,27 +373,8 @@ export const DashboardModule: React.FC = () => {
       subtitle: displayHeroSubtitle,
       quote: displayHeroQuote,
       author: displayHeroAuthor,
-      photoDataUrl: heroBanner.photoDataUrl || '',
     });
     setHeroModalOpen(true);
-  };
-
-  const handleHeroPhotoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      showToast(isEn ? 'Please select an image file.' : 'Pilih file gambar yang valid.', 'error');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setCropSourceUrl(reader.result);
-        setCropModalOpen(true);
-      }
-    };
-    reader.readAsDataURL(file);
   };
 
   const saveHeroEdit = (e: React.FormEvent) => {
@@ -416,29 +384,25 @@ export const DashboardModule: React.FC = () => {
       subtitle: heroForm.subtitle.trim(),
       quote: heroForm.quote.trim(),
       author: heroForm.author.trim(),
-      photoDataUrl: heroForm.photoDataUrl || '',
     };
     setHeroBanner(nextHero);
     try {
       localStorage.setItem(HERO_STORAGE_KEY, JSON.stringify(nextHero));
     } catch {
-      showToast(
-        isEn
-          ? 'Photo is too large for browser storage. Try a smaller image or reset to default.'
-          : 'Ukuran foto terlalu besar untuk penyimpanan browser. Gunakan gambar lebih kecil.',
-        'error'
-      );
-      return;
+      // ignore storage error
     }
     setHeroModalOpen(false);
     showToast(isEn ? 'Focus card updated.' : 'Kartu fokus diperbarui.');
   };
 
   const resetHeroDefaults = () => {
-    const emptyHero = { title: '', subtitle: '', quote: '', author: '', photoDataUrl: '' };
+    const emptyHero = { title: '', subtitle: '', quote: '', author: '' };
     setHeroBanner(emptyHero);
     try {
       localStorage.removeItem(HERO_STORAGE_KEY);
+      localStorage.removeItem(LEGACY_DH_HERO_STORAGE_KEY);
+      localStorage.removeItem('dailyhub_hero_banner_v1');
+      localStorage.removeItem(LEGACY_HERO_STORAGE_KEY);
       localStorage.removeItem('lifesync_hero_banner_v1');
     } catch {
       // ignore
@@ -1160,28 +1124,13 @@ export const DashboardModule: React.FC = () => {
         </button>
       </div>
 
-      {/* Hero Section: Focus & Productivity Adaptive Landscape / Custom Photo Card + Quick Shortcuts */}
+      {/* Hero Section: Focus & Productivity Adaptive Landscape Card + Quick Shortcuts */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
-        {/* Left: Adaptive Time-of-Day or Custom Photo Focus Hero Card */}
+        {/* Left: Adaptive Time-of-Day Focus Hero Card */}
         <div
-          className={`lg:col-span-7 min-w-0 relative overflow-hidden rounded-[26px] p-6 sm:p-8 min-h-[295px] sm:min-h-[330px] flex flex-col justify-between gap-6 border border-white/65 dark:border-white/15 shadow-[0_22px_48px_-18px_rgba(74,90,190,0.34)] ${
-            heroBanner.photoDataUrl ? 'bg-[#14162D]' : activeDayTheme.bgClass
-          }`}
+          className={`lg:col-span-7 min-w-0 relative overflow-hidden rounded-[26px] p-6 sm:p-8 min-h-[295px] sm:min-h-[330px] flex flex-col justify-between gap-6 border border-white/65 dark:border-white/15 shadow-[0_22px_48px_-18px_rgba(74,90,190,0.34)] ${activeDayTheme.bgClass}`}
         >
-          {heroBanner.photoDataUrl ? (
-            <>
-              <img
-                src={heroBanner.photoDataUrl}
-                alt={displayHeroTitle}
-                className="pointer-events-none absolute inset-0 w-full h-full object-cover select-none"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#14162D]/80 via-[#14162D]/45 to-[#14162D]/15"
-              />
-            </>
-          ) : (
-            <>
+          <>
               {/* Dynamic Pagi / Siang / Sore / Malam Lake Landscape SVG */}
               <svg
                 aria-hidden="true"
@@ -1310,7 +1259,6 @@ export const DashboardModule: React.FC = () => {
                 className="pointer-events-none absolute inset-0 hidden dark:block bg-gradient-to-r from-[#121636]/75 via-[#1C2150]/45 to-transparent"
               />
             </>
-          )}
 
           {/* Top Content: Title + Subtitle + Top-Right Edit Button */}
           <div className="relative z-10 flex items-start justify-between gap-4">
@@ -2724,89 +2672,6 @@ export const DashboardModule: React.FC = () => {
         title={isEn ? 'Customize Focus Card' : 'Atur Kartu Fokus'}
       >
         <form onSubmit={saveHeroEdit} className="space-y-4">
-          {/* Background Photo Upload & Crop Controls */}
-          <div className="paper-well p-3.5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#14162D] dark:text-[#F0F2FF] flex items-center gap-1.5">
-                <ImageIcon className="w-3.5 h-3.5 text-[#665DF0]" />
-                {isEn ? 'Background Image' : 'Foto / Gambar Latar'}
-              </span>
-              {!heroForm.photoDataUrl && (
-                <span className="text-[11px] font-medium text-[#6A7198] dark:text-[#8E95BD]">
-                  {isEn
-                    ? `Auto (${activeDayTheme.labelEn})`
-                    : `Bawaan (${activeDayTheme.labelId})`}
-                </span>
-              )}
-            </div>
-
-            {heroForm.photoDataUrl ? (
-              <div className="relative rounded-xl overflow-hidden aspect-[16/9] max-h-40 w-full border border-[#DCE1F7] dark:border-[#2C3358]">
-                <img
-                  src={heroForm.photoDataUrl}
-                  alt={isEn ? 'Custom focus card preview' : 'Pratinjau foto kartu fokus'}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            ) : (
-              <p className="text-[11px] text-[#6A7198] dark:text-[#8E95BD]">
-                {isEn
-                  ? 'Default background automatically adapts to morning, midday, afternoon, and night.'
-                  : 'Gambar bawaan otomatis berubah warna mengikuti waktu pagi, siang, sore, dan malam.'}
-              </p>
-            )}
-
-            <input
-              ref={heroPhotoInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleHeroPhotoFileChange}
-            />
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => heroPhotoInputRef.current?.click()}
-                className="editorial-btn editorial-secondary px-3 py-1.5 text-xs font-semibold cursor-pointer"
-              >
-                <Camera className="w-3.5 h-3.5" />
-                <span>
-                  {heroForm.photoDataUrl
-                    ? isEn
-                      ? 'Change Photo'
-                      : 'Ganti Foto'
-                    : isEn
-                    ? 'Upload Photo'
-                    : 'Pilih Foto'}
-                </span>
-              </button>
-
-              {heroForm.photoDataUrl && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCropSourceUrl(heroForm.photoDataUrl);
-                      setCropModalOpen(true);
-                    }}
-                    className="editorial-btn btn-edit px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                  >
-                    <Crop className="w-3.5 h-3.5" />
-                    <span>{isEn ? 'Adjust Crop' : 'Atur Crop'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHeroForm({ ...heroForm, photoDataUrl: '' })}
-                    className="editorial-btn btn-danger-soft px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                  >
-                    {isEn ? 'Use Time-of-Day Art' : 'Pakai Gambar Bawaan'}
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-
           <div>
             <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Headline' : 'Judul Utama'}
@@ -2881,22 +2746,6 @@ export const DashboardModule: React.FC = () => {
           </div>
         </form>
       </Modal>
-
-      {/* Interactive Crop Modal for Hero Photo */}
-      <HeroImageCropperModal
-        open={cropModalOpen}
-        imageSrc={cropSourceUrl}
-        isEn={isEn}
-        onCancel={() => {
-          setCropModalOpen(false);
-          setCropSourceUrl(null);
-        }}
-        onApply={(croppedDataUrl) => {
-          setHeroForm((prev) => ({ ...prev, photoDataUrl: croppedDataUrl }));
-          setCropModalOpen(false);
-          setCropSourceUrl(null);
-        }}
-      />
     </div>
   );
 };

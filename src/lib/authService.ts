@@ -91,8 +91,14 @@ export function clearSensitiveBrowserStorage(): void {
       if (!key) continue;
       if (
         key === 'lifesync_data_v1' ||
+        key === 'dailyhub_data_v1' ||
+        key === 'dailys_data_v1' ||
         key.startsWith('lifesync_ws_cache_') ||
-        key.startsWith('lifesync_admin_bootstrapped_')
+        key.startsWith('dailyhub_ws_cache_') ||
+        key.startsWith('dailys_ws_cache_') ||
+        key.startsWith('lifesync_admin_bootstrapped_') ||
+        key.startsWith('dailyhub_admin_bootstrapped_') ||
+        key.startsWith('dailys_admin_bootstrapped_')
       ) {
         toRemove.push(key);
       }
@@ -795,8 +801,6 @@ export async function deleteRegistrationPermanently(reg: RegistrationDoc): Promi
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `lifesync_workspaces/${wsId}/profile/settings`);
     }
-
-    await deleteDoc(doc(db, 'lifesync_profiles', wsId)).catch(() => {});
   }
 
   // Delete grants and the Registration ID document itself

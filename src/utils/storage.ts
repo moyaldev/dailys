@@ -41,7 +41,9 @@ export function getDefaultFocusPresets(lang: 'id' | 'en' = 'id'): FocusPreset[] 
   return DEFAULT_FOCUS_PRESETS;
 }
 
-export const STORAGE_KEY = 'lifesync_data_v1';
+export const STORAGE_KEY = 'dailys_data_v1';
+const LEGACY_DH_STORAGE_KEY = 'dailyhub_data_v1';
+const LEGACY_STORAGE_KEY = 'lifesync_data_v1';
 
 export function generateId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -131,7 +133,10 @@ export function createEmptyData(): LifeSyncData {
 
 export function loadData(): LifeSyncData {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw =
+      localStorage.getItem(STORAGE_KEY) ||
+      localStorage.getItem(LEGACY_DH_STORAGE_KEY) ||
+      localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return createEmptyData();
     return mergeWithDefaults(JSON.parse(raw));
   } catch {
@@ -445,8 +450,8 @@ export function validateImportPayload(
       return {
         valid: false,
         error: isEn
-          ? 'Invalid JSON format. Must be a LifeSync backup object.'
-          : 'Format file JSON tidak valid. Harus berupa objek cadangan LifeSync.',
+          ? 'Invalid JSON format. Must be a Dailys backup object.'
+          : 'Format file JSON tidak valid. Harus berupa objek cadangan Dailys.',
       };
     }
     const cleanObj = stripDangerousKeys(parsed as Record<string, unknown>);
@@ -455,8 +460,8 @@ export function validateImportPayload(
       return {
         valid: false,
         error: isEn
-          ? 'JSON file is not a recognized LifeSync backup.'
-          : 'File JSON bukan cadangan LifeSync yang dikenali.',
+          ? 'JSON file is not a recognized Dailys backup.'
+          : 'File JSON bukan cadangan Dailys yang dikenali.',
       };
     }
     return { valid: true, data: mergeWithDefaults(cleanObj) };

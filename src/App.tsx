@@ -9,7 +9,7 @@ import { ToastContainer } from './components/ui/ToastContainer';
 import { WeeklyReviewModal } from './components/ui/WeeklyReviewModal';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { LoginPage } from './components/auth/LoginPage';
-import { LifeSyncLogo } from './components/ui/LifeSyncLogo';
+import { DailysLogo } from './components/ui/DailysLogo';
 import { DashboardModule } from './modules/DashboardModule';
 import { TasksModule } from './modules/TasksModule';
 import { CalendarModule } from './modules/CalendarModule';
@@ -17,7 +17,6 @@ import { HabitsModule } from './modules/HabitsModule';
 import { GoalsModule } from './modules/GoalsModule';
 import { NotesModule } from './modules/NotesModule';
 import { FinanceModule } from './modules/FinanceModule';
-import { FriendsModule } from './modules/FriendsModule';
 import { AnalyticsModule } from './modules/AnalyticsModule';
 import { TrashModule } from './modules/TrashModule';
 import { SettingsModule } from './modules/SettingsModule';
@@ -57,8 +56,6 @@ const AppContent: React.FC = () => {
         return <NotesModule />;
       case 'finance':
         return <FinanceModule />;
-      case 'friends':
-        return <FriendsModule />;
       case 'analytics':
         return <AnalyticsModule />;
       case 'trash':
@@ -76,12 +73,12 @@ const AppContent: React.FC = () => {
 
   if (workspaceLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-4 bg-[#EDF0FF] dark:bg-[#0D0F1D]">
-        <LifeSyncLogo markClassName="w-11 h-11" textClassName="text-xl" tone="badge" />
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-4">
+        <DailysLogo markClassName="w-11 h-11" textClassName="text-xl" tone="badge" />
         <p className="text-xs font-medium text-[#7C82A6] dark:text-[#858CB2]">
           {resolvedLanguage === 'en'
-            ? 'Loading your LifeSync workspace...'
-            : 'Memuat ruang kerja LifeSync Anda...'}
+            ? 'Loading your Dailys workspace...'
+            : 'Memuat ruang kerja Dailys Anda...'}
         </p>
       </div>
     );
@@ -119,8 +116,8 @@ const AuthGate: React.FC = () => {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-4 bg-[#EDF0FF] dark:bg-[#0D0F1D]">
-        <LifeSyncLogo markClassName="w-11 h-11" textClassName="text-xl" tone="badge" />
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-4">
+        <DailysLogo markClassName="w-11 h-11" textClassName="text-xl" tone="badge" />
         <p className="text-xs font-medium text-[#7C82A6] dark:text-[#858CB2]">
           {uiLang === 'en' ? 'Checking session...' : 'Memeriksa sesi autentikasi...'}
         </p>

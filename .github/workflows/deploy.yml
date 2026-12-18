@@ -1,4 +1,4 @@
-name: Deploy LifeSync to GitHub Pages
+name: Deploy Dailys to GitHub Pages
 
 on:
   push:

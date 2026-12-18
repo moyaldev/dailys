@@ -19,7 +19,11 @@ import {
   restoreTrashItemIntoData,
 } from '../utils/storage';
 import { useAuth } from './AuthContext';
-import { syncMyPublicProfile } from '../lib/friendsService';
+import {
+  applyDayPhaseToDocument,
+  DayPhase,
+  getDayPhase,
+} from '../utils/dayPhase';
 import {
   clearWorkspaceData,
   hasRecordDeletionsBetween,
@@ -127,6 +131,7 @@ interface LifeSyncContextValue {
   weeklyReviewOpen: boolean;
   setWeeklyReviewOpen: (open: boolean) => void;
   resolvedTheme: 'light' | 'dark';
+  dayPhase: DayPhase;
   resolvedLanguage: AppLanguage;
   focusTimer: FocusTimerState;
   timerAlarmRinging: boolean;
@@ -168,7 +173,7 @@ function saveWorkspaceCache(workspaceId: string, data: LifeSyncData): void {
 }
 
 export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, accessGrant, workspaceId, isAdmin } = useAuth();
+  const { workspaceId, isAdmin } = useAuth();
   const [data, setData] = useState<LifeSyncData>(() => createEmptyData());
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [syncingCloud, setSyncingCloud] = useState(false);
@@ -202,6 +207,14 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const focusTimerRef = useRef<FocusTimerState>(focusTimer);
   focusTimerRef.current = focusTimer;
   const [timerAlarmRinging, setTimerAlarmRinging] = useState(false);
+  const [dayPhase, setDayPhase] = useState<DayPhase>(() => getDayPhase());
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setDayPhase(getDayPhase());
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -283,32 +296,6 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
   }, [workspaceId, isAdmin, showToast]);
 
-  // Keep public friend-directory profile in sync whenever user/settings load or change
-  useEffect(() => {
-    if (!user?.uid || workspaceLoading || !workspaceReadyRef.current) return;
-    const regId = accessGrant?.registrationId || (isAdmin ? 'ADMIN' : 'USER');
-    const timer = setTimeout(() => {
-      void syncMyPublicProfile({
-        uid: user.uid,
-        registrationId: regId,
-        displayName: data.settings.userName || regId,
-        avatarType: data.settings.avatarType,
-        avatarPreset: data.settings.avatarPreset,
-        avatarPhoto: data.settings.avatarPhoto,
-      }).catch(() => {});
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [
-    user?.uid,
-    accessGrant?.registrationId,
-    isAdmin,
-    workspaceLoading,
-    data.settings.userName,
-    data.settings.avatarType,
-    data.settings.avatarPreset,
-    data.settings.avatarPhoto,
-  ]);
-
   // Guard admin-only module
   useEffect(() => {
     if (activeModule === 'admin' && !isAdmin) {
@@ -345,7 +332,8 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (resolvedTheme === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
     root.style.colorScheme = resolvedTheme;
-  }, [resolvedTheme]);
+    applyDayPhaseToDocument(dayPhase, resolvedTheme);
+  }, [resolvedTheme, dayPhase]);
 
   useEffect(() => {
     const activeLang = workspaceReadyRef.current ? resolvedLanguage : getStoredUiLanguage();
@@ -592,8 +580,8 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const sendTestDeviceNotification = useCallback(async (): Promise<boolean> => {
     const isEnLang = resolvedLanguageRef.current === 'en';
     const title = isEnLang
-      ? 'LifeSync · Device Alerts Connected'
-      : 'LifeSync · Notifikasi Perangkat Aktif';
+      ? 'Dailys · Device Alerts Connected'
+      : 'Dailys · Notifikasi Perangkat Aktif';
     const body = isEnLang
       ? 'Calendar, birthday, tasks, timer, and finance alerts are now synced with your device.'
       : 'Pengingat kalender, ulang tahun, tugas, timer, dan keuangan kini terhubung ke perangkat Anda.';
@@ -606,7 +594,7 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       sent = await sendUnifiedDeviceNotification({
         title,
         body,
-        tag: `lifesync-test-${Date.now()}`,
+        tag: `dailys-test-${Date.now()}`,
       });
     }
 
@@ -1625,6 +1613,7 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         weeklyReviewOpen,
         setWeeklyReviewOpen,
         resolvedTheme,
+        dayPhase,
         resolvedLanguage,
         focusTimer,
         timerAlarmRinging,

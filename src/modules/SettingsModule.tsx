@@ -17,7 +17,7 @@ import { useLifeSync } from '../context/LifeSyncContext';
 import { UserSettings } from '../types/lifesync';
 import { getBirthdayOccurrenceInfo, getTodayISO, validateImportPayload } from '../utils/storage';
 import { exportLifeSyncToXlsx } from '../utils/exportXlsx';
-import { LIFESYNC_AVATARS, UserAvatar } from '../components/ui/UserAvatar';
+import { DAILYS_AVATARS, UserAvatar } from '../components/ui/UserAvatar';
 import { DropdownSelect } from '../components/ui/DropdownSelect';
 import { AppLanguage, saveUiLanguagePreference } from '../utils/i18n';
 import {
@@ -354,7 +354,7 @@ export const SettingsModule: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `LifeSync-Backup-${getTodayISO()}.json`;
+    a.download = `Dailys-Backup-${getTodayISO()}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast(isEn ? 'JSON backup downloaded.' : 'Cadangan data JSON berhasil diunduh.');
@@ -449,16 +449,16 @@ export const SettingsModule: React.FC = () => {
                 <UserAvatar settings={form} sizeClass="w-14 h-14 sm:w-16 sm:h-16" textClass="text-lg sm:text-xl" />
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-[#14162D] dark:text-[#F0F2FF] truncate">
-                    {form.userName.trim() || (isEn ? 'LifeSync User' : 'Pengguna LifeSync')}
+                    {form.userName.trim() || (isEn ? 'Dailys User' : 'Pengguna Dailys')}
                   </p>
                   <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] mt-0.5">
                     {avatarMode === 'upload' && form.avatarPhoto
                       ? isEn
                         ? 'Using uploaded photo'
                         : 'Menggunakan foto unggahan'
-                      : `LifeSync Avatar · ${
+                      : `Dailys Avatar · ${
                           (() => {
-                            const found = LIFESYNC_AVATARS.find((a) => a.id === (form.avatarPreset || 'initials'));
+                            const found = DAILYS_AVATARS.find((a) => a.id === (form.avatarPreset || 'initials'));
                             return found ? (isEn ? found.labelEn : found.label) : isEn ? 'Initials' : 'Inisial';
                           })()
                         }`}
@@ -487,7 +487,7 @@ export const SettingsModule: React.FC = () => {
                   ariaLabel={isEn ? 'Avatar mode' : 'Mode foto profil'}
                   className="w-full px-3 py-2 text-xs font-semibold"
                   options={[
-                    { value: 'preset', label: isEn ? 'LifeSync Avatars' : 'Avatar LifeSync' },
+                    { value: 'preset', label: isEn ? 'Dailys Avatars' : 'Avatar Dailys' },
                     { value: 'upload', label: isEn ? 'Upload Photo' : 'Upload Foto' },
                   ]}
                 />
@@ -496,7 +496,7 @@ export const SettingsModule: React.FC = () => {
 
             {avatarMode === 'preset' ? (
               <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 sm:gap-2 pt-1">
-                {LIFESYNC_AVATARS.map((preset) => {
+                {DAILYS_AVATARS.map((preset) => {
                   const selected = (form.avatarPreset || 'initials') === preset.id;
                   return (
                     <button

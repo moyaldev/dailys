@@ -679,7 +679,7 @@ export function exportLifeSyncToXlsx(data: LifeSyncData, lang: UiLanguage = 'id'
     isEn
   );
 
-  const fileName = `LifeSync-Data-${getTodayISO()}.xlsx`;
+  const fileName = `Dailys-Data-${getTodayISO()}.xlsx`;
   XLSX.writeFile(wb, fileName);
   return fileName;
 }

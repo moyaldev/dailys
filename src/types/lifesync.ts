@@ -6,7 +6,6 @@ export type ModuleId =
   | 'goals'
   | 'notes'
   | 'finance'
-  | 'friends'
   | 'analytics'
   | 'trash'
   | 'help'
@@ -450,46 +449,4 @@ export interface TrashItem {
     events?: CalendarEvent[];
     activities?: ActivityEntry[];
   };
-}
-
-export interface PublicUserProfile {
-  uid: string;
-  registrationId: string;
-  displayName: string;
-  searchName: string;
-  searchRegId: string;
-  avatarType: 'preset' | 'upload';
-  avatarPreset: string;
-  avatarPhoto: string;
-}
-
-export interface FriendshipRecord {
-  id: string;
-  participants: string[];
-  requesterUid: string;
-  recipientUid: string;
-  status: 'pending' | 'accepted';
-  participantNames: Record<string, string>;
-  participantRegIds: Record<string, string>;
-  createdAtMs: number;
-  updatedAtMs: number;
-}
-
-export interface ChatRoomRecord {
-  id: string;
-  participants: string[];
-  lastMessage: string;
-  lastSenderUid: string;
-  lastSenderName: string;
-  lastMessageAtMs: number;
-}
-
-export interface ChatMessageRecord {
-  id: string;
-  pairId: string;
-  senderUid: string;
-  senderName: string;
-  text: string;
-  attachment?: AttachmentItem;
-  createdAtMs: number;
 }

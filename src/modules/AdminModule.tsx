@@ -146,18 +146,18 @@ export const AdminModule: React.FC = () => {
     const isReset = (reg.resetVersion || 0) > 0 && reg.status === 'pending';
     const message = isEn
       ? [
-          'LifeSync Access (Pro Plan)',
+          'Dailys Access (Pro Plan)',
           `Registration ID: ${reg.registrationId}`,
           isReset
-            ? 'Instructions: Open LifeSync, choose the "Create Password" tab, enter the Registration ID above, and create a new password (or reuse your previous password). All your data remains safe.'
-            : 'Instructions: Open LifeSync, choose the "Create Password" tab, enter the Registration ID above, and create a personal password of at least 8 characters.',
+            ? 'Instructions: Open Dailys, choose the "Create Password" tab, enter the Registration ID above, and create a new password (or reuse your previous password). All your data remains safe.'
+            : 'Instructions: Open Dailys, choose the "Create Password" tab, enter the Registration ID above, and create a personal password of at least 8 characters.',
         ].join('\n')
       : [
-          'Akses LifeSync (Paket Pro)',
+          'Akses Dailys (Paket Pro)',
           `ID Registrasi: ${reg.registrationId}`,
           isReset
-            ? 'Petunjuk: Buka aplikasi LifeSync, pilih tab "Buat Password", masukkan ID Registrasi di atas, lalu buat password baru (atau gunakan kembali password sebelumnya). Seluruh data Anda tetap aman.'
-            : 'Petunjuk: Buka aplikasi LifeSync, pilih tab "Buat Password", masukkan ID Registrasi di atas, dan buat password pribadi minimal 8 karakter.',
+            ? 'Petunjuk: Buka aplikasi Dailys, pilih tab "Buat Password", masukkan ID Registrasi di atas, lalu buat password baru (atau gunakan kembali password sebelumnya). Seluruh data Anda tetap aman.'
+            : 'Petunjuk: Buka aplikasi Dailys, pilih tab "Buat Password", masukkan ID Registrasi di atas, dan buat password pribadi minimal 8 karakter.',
         ].join('\n');
     void handleCopyText(
       message,
@@ -241,8 +241,8 @@ export const AdminModule: React.FC = () => {
     requestConfirm({
       title: isEn ? 'Clean Up Legacy Data' : 'Bersihkan Sisa Data Lama',
       message: isEn
-        ? 'Deletes all unused legacy system documents. Your current LifeSync account data will not be affected.'
-        : 'Menghapus seluruh dokumen sisa dari sistem versi lama yang sudah tidak terpakai. Data akun LifeSync terbaru Anda tidak akan terpengaruh.',
+        ? 'Deletes all unused legacy system documents. Your current Dailys account data will not be affected.'
+        : 'Menghapus seluruh dokumen sisa dari sistem versi lama yang sudah tidak terpakai. Data akun Dailys terbaru Anda tidak akan terpengaruh.',
       confirmLabel: isEn ? 'Clean Up Legacy Data' : 'Bersihkan Data Lama',
       danger: true,
       onConfirm: async () => {
@@ -302,7 +302,7 @@ export const AdminModule: React.FC = () => {
       const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, isEn ? 'Registration IDs' : 'ID Registrasi');
-      XLSX.writeFile(wb, `LifeSync-${isEn ? 'Registration' : 'Registrasi'}-${getTodayISO()}.xlsx`);
+      XLSX.writeFile(wb, `Dailys-${isEn ? 'Registration' : 'Registrasi'}-${getTodayISO()}.xlsx`);
       showToast(isEn ? 'Registration IDs exported to Excel (.xlsx).' : 'Daftar ID Registrasi diekspor ke Excel (.xlsx).');
     } catch {
       showToast(isEn ? 'Failed to export Excel.' : 'Gagal mengekspor Excel.', 'error');
@@ -341,8 +341,8 @@ export const AdminModule: React.FC = () => {
           </h2>
           <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
             {isEn
-              ? 'Create, monitor, disable, or reset LifeSync Pro buyer access directly.'
-              : 'Buat, pantau, nonaktifkan, atau reset akses pembeli LifeSync Pro secara langsung.'}
+              ? 'Create, monitor, disable, or reset Dailys Pro buyer access directly.'
+              : 'Buat, pantau, nonaktifkan, atau reset akses pembeli Dailys Pro secara langsung.'}
           </p>
         </div>
 

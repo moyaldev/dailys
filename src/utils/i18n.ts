@@ -4,7 +4,7 @@ export type AppLanguage = 'id' | 'en';
 
 export const CS_WHATSAPP_NUMBER = '+62 819-9752-5144';
 export const CS_WHATSAPP_URL =
-  'https://wa.me/6281997525144?text=Halo%20CS%20LifeSync%2C%20saya%20membutuhkan%20bantuan%20terkait%20akun%20LifeSync%20saya.';
+  'https://wa.me/6281997525144?text=Halo%20CS%20Dailys%2C%20saya%20membutuhkan%20bantuan%20terkait%20akun%20Dailys%20saya.';
 
 export function getNavLabel(id: ModuleId, lang: AppLanguage = 'id'): { label: string; shortLabel: string } {
   const isEn = lang === 'en';
@@ -23,8 +23,6 @@ export function getNavLabel(id: ModuleId, lang: AppLanguage = 'id'): { label: st
       return { label: isEn ? 'Journal & Notes' : 'Jurnal & Catatan', shortLabel: isEn ? 'Notes' : 'Catatan' };
     case 'finance':
       return { label: isEn ? 'Finance' : 'Keuangan', shortLabel: isEn ? 'Finance' : 'Keuangan' };
-    case 'friends':
-      return { label: isEn ? 'Friends & Chat' : 'Teman & Chat', shortLabel: isEn ? 'Friends' : 'Teman' };
     case 'analytics':
       return { label: isEn ? 'Progress' : 'Perkembangan', shortLabel: isEn ? 'Progress' : 'Progres' };
     case 'trash':
@@ -36,13 +34,16 @@ export function getNavLabel(id: ModuleId, lang: AppLanguage = 'id'): { label: st
     case 'admin':
       return { label: isEn ? 'License Manager' : 'Manajemen ID', shortLabel: 'Admin' };
     default:
-      return { label: 'LifeSync', shortLabel: 'LifeSync' };
+      return { label: 'Dailys', shortLabel: 'Dailys' };
   }
 }
 
 export function getStoredUiLanguage(): AppLanguage {
   try {
-    const raw = localStorage.getItem('lifesync_ui_lang');
+    const raw =
+      localStorage.getItem('dailys_ui_lang') ||
+      localStorage.getItem('dailyhub_ui_lang') ||
+      localStorage.getItem('lifesync_ui_lang');
     return raw === 'en' ? 'en' : 'id';
   } catch {
     return 'id';
@@ -51,7 +52,7 @@ export function getStoredUiLanguage(): AppLanguage {
 
 export function saveUiLanguagePreference(lang: AppLanguage): void {
   try {
-    localStorage.setItem('lifesync_ui_lang', lang);
+    localStorage.setItem('dailys_ui_lang', lang);
   } catch {
     // ignore storage errors
   }
@@ -59,7 +60,10 @@ export function saveUiLanguagePreference(lang: AppLanguage): void {
 
 export function getStoredDeviceNotifPreference(): boolean {
   try {
-    const raw = localStorage.getItem('lifesync_ui_device_notif');
+    const raw =
+      localStorage.getItem('dailys_ui_device_notif') ??
+      localStorage.getItem('dailyhub_ui_device_notif') ??
+      localStorage.getItem('lifesync_ui_device_notif');
     return raw !== 'off';
   } catch {
     return true;
@@ -68,7 +72,7 @@ export function getStoredDeviceNotifPreference(): boolean {
 
 export function saveDeviceNotifPreference(enabled: boolean): void {
   try {
-    localStorage.setItem('lifesync_ui_device_notif', enabled ? 'on' : 'off');
+    localStorage.setItem('dailys_ui_device_notif', enabled ? 'on' : 'off');
   } catch {
     // ignore storage errors
   }
@@ -76,7 +80,10 @@ export function saveDeviceNotifPreference(enabled: boolean): void {
 
 export function getStoredTimerSoundPreference(): boolean {
   try {
-    const raw = localStorage.getItem('lifesync_ui_timer_sound');
+    const raw =
+      localStorage.getItem('dailys_ui_timer_sound') ??
+      localStorage.getItem('dailyhub_ui_timer_sound') ??
+      localStorage.getItem('lifesync_ui_timer_sound');
     return raw !== 'off';
   } catch {
     return true;
@@ -85,7 +92,7 @@ export function getStoredTimerSoundPreference(): boolean {
 
 export function saveTimerSoundPreference(enabled: boolean): void {
   try {
-    localStorage.setItem('lifesync_ui_timer_sound', enabled ? 'on' : 'off');
+    localStorage.setItem('dailys_ui_timer_sound', enabled ? 'on' : 'off');
   } catch {
     // ignore storage errors
   }
@@ -93,7 +100,6 @@ export function saveTimerSoundPreference(enabled: boolean): void {
 
 export function getLocalizedAppTitle(lang: AppLanguage): string {
   return lang === 'en'
-    ? 'LifeSync — Personal Activity, Habit & Finance Organizer'
-    : 'LifeSync — Pengatur Aktivitas, Kebiasaan & Keuangan Pribadi';
+    ? 'Dailys — Personal Activity, Habit & Finance Organizer'
+    : 'Dailys — Pengatur Aktivitas, Kebiasaan & Keuangan Pribadi';
 }
-
