@@ -790,9 +790,9 @@ export const HabitsModule: React.FC = () => {
       </div>
 
       {/* Sub-tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-        <div className="flex items-center gap-2">
-          <label htmlFor="habits-tab-select" className="text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2]">
+      <div className={tab === 'habits' ? 'grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:justify-between sm:gap-3' : 'flex items-center justify-between gap-2.5'}>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
+          <label htmlFor="habits-tab-select" className="text-[11px] sm:text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2] shrink-0">
             {isEn ? 'Section' : 'Bagian'}
           </label>
           <DropdownSelect
@@ -800,7 +800,7 @@ export const HabitsModule: React.FC = () => {
             value={tab}
             onChange={(val) => setTab(val as 'habits' | 'health')}
             ariaLabel={isEn ? 'Section' : 'Bagian'}
-            className="px-3.5 py-2 text-xs sm:text-sm font-semibold"
+            className="w-full sm:w-auto px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold"
             options={[
               { value: 'habits', label: isEn ? 'Daily Habits' : 'Kebiasaan' },
               { value: 'health', label: isEn ? 'Health & Hydration' : 'Kesehatan' },
@@ -809,19 +809,24 @@ export const HabitsModule: React.FC = () => {
         </div>
 
         {tab === 'habits' && (
-          <DropdownSelect
-            value={filterCat}
-            onChange={(val) => setFilterCat(val)}
-            ariaLabel={isEn ? 'Filter category' : 'Filter kategori'}
-            className="px-3 sm:px-3.5 py-1.5 text-xs"
-            options={[
-              { value: 'semua', label: isEn ? 'All Categories' : 'Semua Kategori' },
-              ...CATEGORIES.map((c) => ({
-                value: c,
-                label: translateStoredCategory(c, resolvedLanguage),
-              })),
-            ]}
-          />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
+            <span className="text-[11px] sm:hidden font-semibold text-[#7C82A6] dark:text-[#858CB2]">
+              {isEn ? 'Category' : 'Kategori'}
+            </span>
+            <DropdownSelect
+              value={filterCat}
+              onChange={(val) => setFilterCat(val)}
+              ariaLabel={isEn ? 'Filter category' : 'Filter kategori'}
+              className="w-full sm:w-auto px-3 sm:px-3.5 py-2 text-xs sm:text-sm"
+              options={[
+                { value: 'semua', label: isEn ? 'All Categories' : 'Semua Kategori' },
+                ...CATEGORIES.map((c) => ({
+                  value: c,
+                  label: translateStoredCategory(c, resolvedLanguage),
+                })),
+              ]}
+            />
+          </div>
         )}
       </div>
 

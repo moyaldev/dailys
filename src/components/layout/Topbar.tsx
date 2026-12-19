@@ -51,7 +51,7 @@ const CENTER_PILL_TABS: { id: ModuleId; icon: React.ComponentType<{ className?: 
   { id: 'dashboard', icon: Sun },
   { id: 'tasks', icon: CheckSquare },
   { id: 'calendar', icon: CalendarDays },
-  { id: 'habits', icon: Repeat },
+  { id: 'notes', icon: BookOpen },
   { id: 'finance', icon: Wallet },
 ];
 
@@ -324,7 +324,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
         {/* Center Zone: Floating Cloud Glass Pill Navigation */}
         <nav
           aria-label={isEn ? 'Quick Navigation' : 'Menu Cepat Utama'}
-          className="hidden md:flex items-center gap-0.5 lg:gap-1 p-1 rounded-full bg-white/85 dark:bg-[#161B31]/85 backdrop-blur-xl border border-white/95 dark:border-white/10 shadow-[0_8px_24px_-10px_rgba(74,84,160,0.18)]"
+          className="hidden lg:flex items-center gap-0.5 lg:gap-1 p-1 rounded-full bg-white/85 dark:bg-[#161B31]/85 backdrop-blur-xl border border-white/95 dark:border-white/10 shadow-[0_8px_24px_-10px_rgba(74,84,160,0.18)]"
         >
           {CENTER_PILL_TABS.map((tab) => {
             const Icon = tab.icon;

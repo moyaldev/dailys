@@ -1116,8 +1116,8 @@ export const TasksModule: React.FC = () => {
               )}
 
               {/* Filters */}
-              <div className="paper-card p-3.5 sm:p-4 flex flex-col sm:flex-row gap-3">
-                <div className="relative flex-1">
+              <div className="paper-card p-3 sm:p-4 flex flex-col sm:flex-row gap-2.5 sm:gap-3">
+                <div className="relative flex-1 min-w-0">
                   <Search className="w-4 h-4 text-[#7C82A6] dark:text-[#858CB2] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
@@ -1127,30 +1127,32 @@ export const TasksModule: React.FC = () => {
                     className="editorial-input w-full pl-9 pr-3 py-2 text-xs"
                   />
                 </div>
-                <DropdownSelect
-                  value={filterPriority}
-                  onChange={(val) => setFilterPriority(val)}
-                  ariaLabel={isEn ? 'Filter priority' : 'Filter prioritas'}
-                  className="px-3 py-2 text-xs"
-                  options={[
-                    { value: 'semua', label: isEn ? 'All Priorities' : 'Semua Prioritas' },
-                    { value: 'tinggi', label: isEn ? 'High' : 'Tinggi' },
-                    { value: 'sedang', label: isEn ? 'Medium' : 'Sedang' },
-                    { value: 'rendah', label: isEn ? 'Low' : 'Rendah' },
-                  ]}
-                />
-                {projects.length > 0 && (
+                <div className={`grid ${projects.length > 0 ? 'grid-cols-2' : 'grid-cols-1'} sm:flex items-center gap-2 shrink-0`}>
                   <DropdownSelect
-                    value={filterProject}
-                    onChange={(val) => setFilterProject(val)}
-                    ariaLabel={isEn ? 'Filter project' : 'Filter proyek'}
-                    className="px-3 py-2 text-xs"
+                    value={filterPriority}
+                    onChange={(val) => setFilterPriority(val)}
+                    ariaLabel={isEn ? 'Filter priority' : 'Filter prioritas'}
+                    className="w-full sm:w-auto px-3 py-2 text-xs"
                     options={[
-                      { value: 'semua', label: isEn ? 'All Projects' : 'Semua Proyek' },
-                      ...projects.map((p) => ({ value: p, label: p })),
+                      { value: 'semua', label: isEn ? 'All Priorities' : 'Semua Prioritas' },
+                      { value: 'tinggi', label: isEn ? 'High' : 'Tinggi' },
+                      { value: 'sedang', label: isEn ? 'Medium' : 'Sedang' },
+                      { value: 'rendah', label: isEn ? 'Low' : 'Rendah' },
                     ]}
                   />
-                )}
+                  {projects.length > 0 && (
+                    <DropdownSelect
+                      value={filterProject}
+                      onChange={(val) => setFilterProject(val)}
+                      ariaLabel={isEn ? 'Filter project' : 'Filter proyek'}
+                      className="w-full sm:w-auto px-3 py-2 text-xs"
+                      options={[
+                        { value: 'semua', label: isEn ? 'All Projects' : 'Semua Proyek' },
+                        ...projects.map((p) => ({ value: p, label: p })),
+                      ]}
+                    />
+                  )}
+                </div>
               </div>
 
               {viewMode === 'matrix' ? (

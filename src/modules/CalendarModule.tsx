@@ -314,17 +314,47 @@ export const CalendarModule: React.FC = () => {
   return (
     <div className="space-y-6 sm:space-y-8">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 sm:gap-4">
-        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 sm:gap-3">
-          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
-            {isEn
-              ? `${MONTH_NAMES[curMonth - 1]} ${Number(selectedDate.slice(8))}, ${curYear}`
-              : `${Number(selectedDate.slice(8))} ${MONTH_NAMES[curMonth - 1]} ${curYear}`}
-          </h2>
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+          <div className="flex items-center justify-between sm:justify-start gap-2">
+            <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF] tabular-nums">
+              {isEn
+                ? `${MONTH_NAMES[curMonth - 1]} ${Number(selectedDate.slice(8))}, ${curYear}`
+                : `${Number(selectedDate.slice(8))} ${MONTH_NAMES[curMonth - 1]} ${curYear}`}
+            </h2>
+            <div className="flex sm:hidden items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="editorial-btn editorial-secondary w-8 h-8 p-0 cursor-pointer"
+                aria-label={isEn ? 'Previous day' : 'Hari sebelumnya'}
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedDate(today);
+                  setCursorDate(today);
+                }}
+                className="editorial-btn editorial-secondary min-h-[32px] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+              >
+                {isEn ? 'Today' : 'Hari Ini'}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(1)}
+                className="editorial-btn editorial-secondary w-8 h-8 p-0 cursor-pointer"
+                aria-label={isEn ? 'Next day' : 'Hari berikutnya'}
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+          <div className="hidden sm:flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="editorial-btn editorial-secondary w-8 h-8 sm:w-9 sm:h-9 p-0 cursor-pointer"
+              className="editorial-btn editorial-secondary w-9 h-9 p-0 cursor-pointer"
               aria-label={isEn ? 'Previous day' : 'Hari sebelumnya'}
             >
               <ChevronLeft className="w-4 h-4" />
@@ -335,14 +365,14 @@ export const CalendarModule: React.FC = () => {
                 setSelectedDate(today);
                 setCursorDate(today);
               }}
-              className="editorial-btn editorial-secondary min-h-[32px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold cursor-pointer"
+              className="editorial-btn editorial-secondary min-h-[36px] px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
             >
               {isEn ? 'Today' : 'Hari Ini'}
             </button>
             <button
               type="button"
               onClick={() => navigate(1)}
-              className="editorial-btn editorial-secondary w-8 h-8 sm:w-9 sm:h-9 p-0 cursor-pointer"
+              className="editorial-btn editorial-secondary w-9 h-9 p-0 cursor-pointer"
               aria-label={isEn ? 'Next day' : 'Hari berikutnya'}
             >
               <ChevronRight className="w-4 h-4" />
@@ -355,18 +385,29 @@ export const CalendarModule: React.FC = () => {
                 setSelectedDate(val);
                 setCursorDate(val);
               }}
-              className="editorial-input min-h-[32px] sm:min-h-[36px] px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs"
+              className="editorial-input min-h-[36px] px-3 py-1 text-xs"
               aria-label={isEn ? 'Pick calendar date' : 'Pilih tanggal kalender'}
             />
           </div>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-2">
+        <div className="grid grid-cols-3 sm:flex items-center gap-2">
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => {
+              const val = e.target.value || today;
+              setSelectedDate(val);
+              setCursorDate(val);
+            }}
+            className="sm:hidden editorial-input w-full min-h-[36px] px-2 py-1 text-[11px] min-w-0"
+            aria-label={isEn ? 'Pick calendar date' : 'Pilih tanggal kalender'}
+          />
           <DropdownSelect
             value={view}
             onChange={(val) => setView(val as 'month' | 'week' | 'day')}
             ariaLabel={isEn ? 'Calendar view mode' : 'Tampilan kalender'}
-            className="min-h-[34px] sm:min-h-[38px] px-3 py-1 text-xs font-semibold"
+            className="w-full sm:w-auto min-h-[36px] sm:min-h-[38px] px-2.5 sm:px-3 py-1 text-xs font-semibold"
             options={[
               { value: 'month', label: isEn ? 'Month' : 'Bulan' },
               { value: 'week', label: isEn ? 'Week' : 'Minggu' },
@@ -376,10 +417,11 @@ export const CalendarModule: React.FC = () => {
           <button
             type="button"
             onClick={() => openCreateModal(selectedDate)}
-            className="editorial-btn editorial-primary min-h-[34px] sm:min-h-[38px] px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold cursor-pointer whitespace-nowrap"
+            className="editorial-btn editorial-primary w-full sm:w-auto justify-center min-h-[36px] sm:min-h-[38px] px-2.5 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span>{isEn ? 'New Event' : 'Acara Baru'}</span>
+            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="sm:hidden">{isEn ? 'Event' : 'Acara'}</span>
+            <span className="hidden sm:inline">{isEn ? 'New Event' : 'Acara Baru'}</span>
           </button>
         </div>
       </div>
@@ -395,7 +437,7 @@ export const CalendarModule: React.FC = () => {
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-7 gap-1.5 sm:gap-2 p-2 sm:p-3.5">
+              <div className="grid grid-cols-7 gap-1 sm:gap-2 p-1.5 sm:p-3.5">
                 {monthGridDays.map((cell) => {
                   const { events, tasks, important, isUserBirthday } = getItemsForDate(cell.dateISO);
                   const isToday = cell.dateISO === today;
@@ -404,15 +446,16 @@ export const CalendarModule: React.FC = () => {
                     <button
                       key={cell.dateISO}
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => {
                         setSelectedDate(cell.dateISO);
                         setCursorDate(cell.dateISO);
                       }}
-                      className={`interactive-tile min-h-[48px] sm:min-h-[86px] min-w-0 p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between cursor-pointer ${
+                      className={`interactive-tile min-h-[48px] sm:min-h-[86px] min-w-0 p-1.5 sm:p-2 rounded-xl sm:rounded-2xl text-left flex flex-col justify-between cursor-pointer transition-all ${
                         isSelected
-                          ? 'bg-[#ECEAFF] dark:bg-[#22244A] border-[#746DF0] dark:border-[#9C96FB] shadow-xs'
-                          : 'bg-[#F9FAFF] dark:bg-[#191E36] border-[#DCE1F7] dark:border-[#293052] hover:border-[#BFC7EC] dark:hover:border-[#3B4470]'
-                      } ${!cell.inMonth ? 'opacity-40' : ''}`}
+                          ? 'bg-[var(--accent-soft)] border-2 border-[var(--accent)] ring-2 ring-[var(--accent-border)] shadow-sm relative z-10'
+                          : 'bg-[#F9FAFF] dark:bg-[#191E36] border border-[#DCE1F7] dark:border-[#293052] hover:border-[#BFC7EC] dark:hover:border-[#3B4470]'
+                      } ${!cell.inMonth ? (isSelected ? 'opacity-90' : 'opacity-40') : ''}`}
                     >
                       <span
                         className={`w-5 h-5 sm:w-6 sm:h-6 text-[11px] sm:text-xs font-mono flex items-center justify-center rounded-md sm:rounded-lg tabular-nums ${
@@ -470,8 +513,10 @@ export const CalendarModule: React.FC = () => {
                       setSelectedDate(dISO);
                       setCursorDate(dISO);
                     }}
-                    className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-5 cursor-pointer transition-colors ${
-                      selectedDate === dISO ? 'bg-[#ECEAFF]/85 dark:bg-[#22244A]' : 'hover:bg-[#F3F5FF] dark:hover:bg-[#1D223B]'
+                    className={`p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-5 cursor-pointer transition-all ${
+                      selectedDate === dISO
+                        ? 'bg-[var(--accent-soft)] ring-2 ring-inset ring-[var(--accent)] rounded-xl relative z-10'
+                        : 'hover:bg-[#F3F5FF] dark:hover:bg-[#1D223B]'
                     }`}
                   >
                     <div className="w-36 shrink-0">

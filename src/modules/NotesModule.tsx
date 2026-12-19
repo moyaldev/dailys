@@ -576,9 +576,9 @@ export const NotesModule: React.FC = () => {
       </div>
 
       {/* Filter & View Dropdowns */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="flex items-center gap-2">
-          <label htmlFor="notes-tab-select" className="text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2]">
+      <div className={tab === 'notes' ? 'grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3' : 'flex items-center gap-2.5'}>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
+          <label htmlFor="notes-tab-select" className="text-[11px] sm:text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2] shrink-0">
             {isEn ? 'Section' : 'Bagian'}
           </label>
           <DropdownSelect
@@ -586,7 +586,7 @@ export const NotesModule: React.FC = () => {
             value={tab}
             onChange={(val) => setTab(val as 'notes' | 'mood' | 'bookmarks')}
             ariaLabel={isEn ? 'Section' : 'Bagian'}
-            className="px-3.5 py-2 text-xs sm:text-sm font-semibold"
+            className="w-full sm:w-auto px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold"
             options={[
               { value: 'notes', label: isEn ? 'Notes & Journal' : 'Catatan & Jurnal' },
               { value: 'mood', label: isEn ? 'Mood & Reflection' : 'Suasana Hati' },
@@ -596,8 +596,8 @@ export const NotesModule: React.FC = () => {
         </div>
 
         {tab === 'notes' && (
-          <div className="flex items-center gap-2">
-            <label htmlFor="notes-group-select" className="text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2]">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
+            <label htmlFor="notes-group-select" className="text-[11px] sm:text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2] shrink-0">
               {isEn ? 'Group' : 'Kelompok'}
             </label>
             <DropdownSelect
@@ -605,7 +605,7 @@ export const NotesModule: React.FC = () => {
               value={filterSection}
               onChange={(val) => setFilterSection(val as 'semua' | ParaType)}
               ariaLabel={isEn ? 'Group' : 'Kelompok'}
-              className="px-3.5 py-2 text-xs sm:text-sm font-semibold"
+              className="w-full sm:w-auto px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold"
               options={[
                 { value: 'semua', label: isEn ? 'All Groups' : 'Semua Kelompok' },
                 ...SECTION_LABELS.map((p) => ({
@@ -622,44 +622,46 @@ export const NotesModule: React.FC = () => {
       {tab === 'notes' && (
         <>
 
-          <div className="paper-card p-3.5 sm:p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
-            <div className="relative flex-1">
+          <div className="paper-card p-3 sm:p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
+            <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 text-[#7C82A6] dark:text-[#858CB2] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={isEn ? 'Search notes...' : 'Cari catatan...'}
-                className="editorial-input w-full pl-9 pr-3.5 py-2 text-sm"
+                className="editorial-input w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm"
               />
             </div>
-            <DropdownSelect
-              value={filterType}
-              onChange={(val) => setFilterType(val as typeof filterType)}
-              ariaLabel={isEn ? 'Filter type' : 'Filter jenis'}
-              className="px-3.5 py-2 text-sm"
-              options={[
-                { value: 'semua', label: isEn ? 'All Types' : 'Semua Jenis' },
-                { value: 'catatan', label: isEn ? 'Notes' : 'Catatan' },
-                { value: 'jurnal', label: isEn ? 'Journal' : 'Jurnal' },
-                { value: 'favorit', label: isEn ? 'Favorites' : 'Favorit' },
-              ]}
-            />
-            {categories.length > 0 && (
+            <div className={`grid ${categories.length > 0 ? 'grid-cols-2' : 'grid-cols-1'} sm:flex items-center gap-2 shrink-0`}>
               <DropdownSelect
-                value={selectedCategory}
-                onChange={(val) => setSelectedCategory(val)}
-                ariaLabel={isEn ? 'Filter category' : 'Filter kategori'}
-                className="px-3.5 py-2 text-sm"
+                value={filterType}
+                onChange={(val) => setFilterType(val as typeof filterType)}
+                ariaLabel={isEn ? 'Filter type' : 'Filter jenis'}
+                className="w-full sm:w-auto px-3 sm:px-3.5 py-2 text-xs sm:text-sm"
                 options={[
-                  { value: 'semua', label: isEn ? 'All Categories' : 'Semua Kategori' },
-                  ...categories.map((c) => ({
-                    value: c,
-                    label: translateStoredCategory(c, resolvedLanguage),
-                  })),
+                  { value: 'semua', label: isEn ? 'All Types' : 'Semua Jenis' },
+                  { value: 'catatan', label: isEn ? 'Notes' : 'Catatan' },
+                  { value: 'jurnal', label: isEn ? 'Journal' : 'Jurnal' },
+                  { value: 'favorit', label: isEn ? 'Favorites' : 'Favorit' },
                 ]}
               />
-            )}
+              {categories.length > 0 && (
+                <DropdownSelect
+                  value={selectedCategory}
+                  onChange={(val) => setSelectedCategory(val)}
+                  ariaLabel={isEn ? 'Filter category' : 'Filter kategori'}
+                  className="w-full sm:w-auto px-3 sm:px-3.5 py-2 text-xs sm:text-sm"
+                  options={[
+                    { value: 'semua', label: isEn ? 'All Categories' : 'Semua Kategori' },
+                    ...categories.map((c) => ({
+                      value: c,
+                      label: translateStoredCategory(c, resolvedLanguage),
+                    })),
+                  ]}
+                />
+              )}
+            </div>
           </div>
 
           {data.notes.length === 0 ? (
@@ -675,7 +677,7 @@ export const NotesModule: React.FC = () => {
               {isEn ? 'No matching notes found.' : 'Tidak ada catatan yang cocok.'}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6 items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-5 xl:gap-6 items-stretch">
               {filtered.map((note, idx) => {
                 const badgeTint =
                   note.paraType === 'projects'
@@ -781,7 +783,7 @@ export const NotesModule: React.FC = () => {
               <p className="text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-2.5">
                 {isEn ? 'Select your mood' : 'Pilih suasana hati Anda'}
               </p>
-              <div className="grid grid-cols-5 gap-2 sm:gap-2.5">
+              <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
                 {MOOD_OPTIONS.map((m) => {
                   const selected = moodForm.mood === m.val;
                   return (
@@ -790,14 +792,14 @@ export const NotesModule: React.FC = () => {
                       type="button"
                       onClick={() => setMoodForm({ ...moodForm, mood: m.val })}
                       aria-pressed={selected}
-                      className={`interactive-tile rounded-2xl border p-2.5 sm:p-3 flex flex-col items-center gap-1.5 text-center cursor-pointer transition-all ${
+                      className={`interactive-tile rounded-xl sm:rounded-2xl border p-1.5 sm:p-3 flex flex-col items-center gap-1 sm:gap-1.5 text-center cursor-pointer transition-all min-w-0 ${
                         selected
                           ? m.tileGlow
                           : 'bg-white/80 dark:bg-[#1D223B]/80 border-[#DCE1F7] dark:border-[#293052] hover:border-[#746DF0]/50'
                       }`}
                     >
                       {renderMoodFace(m.val)}
-                      <span className={`text-[11px] font-semibold truncate w-full ${selected ? 'text-[#14162D] dark:text-[#F0F2FF]' : 'text-[#7C82A6] dark:text-[#858CB2]'}`}>
+                      <span className={`text-[10px] sm:text-[11px] font-semibold truncate w-full ${selected ? 'text-[#14162D] dark:text-[#F0F2FF]' : 'text-[#7C82A6] dark:text-[#858CB2]'}`}>
                         {m.label}
                       </span>
                     </button>

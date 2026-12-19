@@ -42,7 +42,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'settings', label: 'Pengaturan', shortLabel: 'Atur', icon: Settings },
 ];
 
-const MOBILE_PRIMARY_IDS: ModuleId[] = ['dashboard', 'tasks', 'habits', 'notes', 'finance'];
+const MOBILE_PRIMARY_IDS: ModuleId[] = ['dashboard', 'tasks', 'calendar', 'notes', 'finance'];
 
 interface SidebarProps {
   mobileOpen: boolean;
@@ -67,10 +67,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
 
   const adminLabel = getNavLabel('admin', resolvedLanguage).label;
 
-  const dockBtnSize =
-    'w-11 h-11 xl:w-12 xl:h-12 2xl:w-[54px] 2xl:h-[54px] [@media(max-height:920px)]:w-11 [@media(max-height:920px)]:h-11 [@media(max-height:800px)]:w-10 [@media(max-height:800px)]:h-10 [@media(max-height:680px)]:w-8 [@media(max-height:680px)]:h-8 rounded-[18px] 2xl:rounded-[20px] [@media(max-height:800px)]:rounded-2xl';
-  const dockIconSize =
-    'w-5 h-5 xl:w-[22px] xl:h-[22px] 2xl:w-6 2xl:h-6 [@media(max-height:920px)]:w-5 [@media(max-height:920px)]:h-5 [@media(max-height:800px)]:w-[18px] [@media(max-height:800px)]:h-[18px] [@media(max-height:680px)]:w-4 [@media(max-height:680px)]:h-4';
+  const dockBtnSize = 'w-9 flex-1 min-h-[22px] max-h-9 shrink rounded-[14px]';
+  const dockIconSize = 'w-[17px] h-[17px]';
 
   return (
     <>
@@ -81,11 +79,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
         />
       )}
 
-      {/* Desktop Balanced Large Glass Dock */}
+      {/* Desktop Compact Glass Dock (50px × 70% height) */}
       <aside className="hidden lg:flex flex-col justify-center pl-4 xl:pl-6 pr-2 shrink-0 sticky top-[62px] h-[calc(100vh-62px)] z-20">
         <nav
           aria-label={isEn ? 'Main Navigation' : 'Navigasi Utama'}
-          className="bg-white/78 dark:bg-[#161B31]/82 backdrop-blur-2xl border border-white/88 dark:border-white/12 rounded-[30px] xl:rounded-[34px] py-3 xl:py-3.5 [@media(max-height:800px)]:py-2 px-2.5 xl:px-3 [@media(max-height:800px)]:px-2 flex flex-col items-center gap-1.5 xl:gap-2 [@media(max-height:920px)]:gap-1.5 [@media(max-height:800px)]:gap-1 shadow-[0_18px_40px_-14px_rgba(74,84,160,0.24)] dark:shadow-[0_20px_42px_-12px_rgba(0,0,0,0.7)]"
+          className="w-[50px] h-[70%] overflow-visible bg-white/78 dark:bg-[#161B31]/82 backdrop-blur-2xl border border-white/88 dark:border-white/12 rounded-[30px] xl:rounded-[34px] py-2.5 px-1 flex flex-col items-center justify-between gap-0.5 shadow-[0_18px_40px_-14px_rgba(74,84,160,0.24)] dark:shadow-[0_20px_42px_-12px_rgba(0,0,0,0.7)]"
         >
           <button
             type="button"
@@ -95,7 +93,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
             className={`group relative ${dockBtnSize} flex items-center justify-center bg-gradient-to-br from-[#FFFFFF] via-[#EEF0FF] to-[#E3F4FF] dark:from-[#212645] dark:to-[#18273F] border border-[#D4DCF8] dark:border-[#343C66] shadow-xs hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer`}
           >
             <DailysMark
-              className="w-6 h-6 xl:w-[26px] xl:h-[26px] 2xl:w-7 2xl:h-7 [@media(max-height:800px)]:w-5 [@media(max-height:800px)]:h-5 transition-transform duration-200 group-hover:rotate-6"
+              className="w-5 h-5 transition-transform duration-200 group-hover:rotate-6"
               tone="auto"
             />
             <span className="pointer-events-none opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 absolute left-full ml-3.5 px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-[#1C213D] border border-[#DCE1F7] dark:border-[#333A63] text-[#14162D] dark:text-[#F0F2FF] text-xs font-semibold whitespace-nowrap shadow-md z-50">
@@ -103,7 +101,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
             </span>
           </button>
 
-          <div className="w-7 h-px bg-[#DCE1F7] dark:bg-white/10 my-0.5" aria-hidden="true" />
+          <div className="w-5 h-px shrink-0 bg-[#DCE1F7] dark:bg-white/10 my-0.5" aria-hidden="true" />
 
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -124,7 +122,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
               >
                 <Icon className={`${dockIconSize} transition-transform duration-150 group-hover:scale-110`} />
                 {item.id === 'trash' && trashCount > 0 && (
-                  <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#E53E51] ring-2 ring-white dark:ring-[#161B31]" />
+                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#E53E51] ring-2 ring-white dark:ring-[#161B31]" />
                 )}
                 <span className="pointer-events-none opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 absolute left-full ml-3.5 px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-[#1C213D] border border-[#DCE1F7] dark:border-[#333A63] text-[#14162D] dark:text-[#F0F2FF] text-xs font-semibold whitespace-nowrap shadow-md z-50">
                   {item.id === 'trash' && trashCount > 0 ? `${label} (${trashCount})` : label}
@@ -152,7 +150,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
             </button>
           )}
 
-          <div className="w-7 h-px bg-[#DCE1F7] dark:bg-white/10 my-0.5" aria-hidden="true" />
+          <div className="w-5 h-px shrink-0 bg-[#DCE1F7] dark:bg-white/10 my-0.5" aria-hidden="true" />
 
           <button
             type="button"

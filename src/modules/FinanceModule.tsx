@@ -1260,37 +1260,39 @@ export const FinanceModule: React.FC = () => {
               <h3 className="font-display text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
                 {isEn ? 'Transaction History' : 'Riwayat Transaksi'}
               </h3>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto">
                 <input
                   type="text"
                   value={txSearch}
                   onChange={(e) => setTxSearch(e.target.value)}
                   placeholder={isEn ? 'Search transactions...' : 'Cari transaksi...'}
-                  className="editorial-input px-3.5 py-1.5 text-xs"
+                  className="editorial-input w-full sm:w-44 md:w-48 px-3.5 py-2 sm:py-1.5 text-xs"
                 />
-                <DropdownSelect
-                  value={txFilterType}
-                  onChange={(val) => setTxFilterType(val as typeof txFilterType)}
-                  ariaLabel={isEn ? 'Filter transaction type' : 'Filter jenis transaksi'}
-                  className="px-3.5 py-1.5 text-xs"
-                  options={[
-                    { value: 'semua', label: isEn ? 'All Types' : 'Semua Jenis' },
-                    { value: 'pemasukan', label: isEn ? 'Income' : 'Pemasukan' },
-                    { value: 'pengeluaran', label: isEn ? 'Expense' : 'Pengeluaran' },
-                  ]}
-                />
-                {data.finance.wallets.length > 0 && (
+                <div className={`grid ${data.finance.wallets.length > 0 ? 'grid-cols-2' : 'grid-cols-1'} sm:flex items-center gap-2 shrink-0`}>
                   <DropdownSelect
-                    value={txFilterWallet}
-                    onChange={(val) => setTxFilterWallet(val)}
-                    ariaLabel={isEn ? 'Filter wallet' : 'Filter dompet'}
-                    className="px-3.5 py-1.5 text-xs"
+                    value={txFilterType}
+                    onChange={(val) => setTxFilterType(val as typeof txFilterType)}
+                    ariaLabel={isEn ? 'Filter transaction type' : 'Filter jenis transaksi'}
+                    className="w-full sm:w-auto px-3 sm:px-3.5 py-2 sm:py-1.5 text-xs"
                     options={[
-                      { value: 'semua', label: isEn ? 'All Wallets' : 'Semua Dompet' },
-                      ...data.finance.wallets.map((w) => ({ value: w.id, label: w.name })),
+                      { value: 'semua', label: isEn ? 'All Types' : 'Semua Jenis' },
+                      { value: 'pemasukan', label: isEn ? 'Income' : 'Pemasukan' },
+                      { value: 'pengeluaran', label: isEn ? 'Expense' : 'Pengeluaran' },
                     ]}
                   />
-                )}
+                  {data.finance.wallets.length > 0 && (
+                    <DropdownSelect
+                      value={txFilterWallet}
+                      onChange={(val) => setTxFilterWallet(val)}
+                      ariaLabel={isEn ? 'Filter wallet' : 'Filter dompet'}
+                      className="w-full sm:w-auto px-3 sm:px-3.5 py-2 sm:py-1.5 text-xs"
+                      options={[
+                        { value: 'semua', label: isEn ? 'All Wallets' : 'Semua Dompet' },
+                        ...data.finance.wallets.map((w) => ({ value: w.id, label: w.name })),
+                      ]}
+                    />
+                  )}
+                </div>
               </div>
             </div>
 
