@@ -67,7 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
 
   const adminLabel = getNavLabel('admin', resolvedLanguage).label;
 
-  const dockBtnSize = 'w-9 flex-1 min-h-[22px] max-h-9 shrink rounded-[14px]';
+  const dockBtnSize = 'w-9 flex-1 min-h-[24px] max-h-10 shrink rounded-[14px]';
   const dockIconSize = 'w-[17px] h-[17px]';
 
   return (
@@ -79,11 +79,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
         />
       )}
 
-      {/* Desktop Compact Glass Dock (50px × 70% height) */}
+      {/* Desktop Compact Glass Dock (50px × 90% height) */}
       <aside className="hidden lg:flex flex-col justify-center pl-4 xl:pl-6 pr-2 shrink-0 sticky top-[62px] h-[calc(100vh-62px)] z-20">
         <nav
           aria-label={isEn ? 'Main Navigation' : 'Navigasi Utama'}
-          className="w-[50px] h-[70%] overflow-visible bg-white/78 dark:bg-[#161B31]/82 backdrop-blur-2xl border border-white/88 dark:border-white/12 rounded-[30px] xl:rounded-[34px] py-2.5 px-1 flex flex-col items-center justify-between gap-0.5 shadow-[0_18px_40px_-14px_rgba(74,84,160,0.24)] dark:shadow-[0_20px_42px_-12px_rgba(0,0,0,0.7)]"
+          className="w-[50px] h-[90%] overflow-visible bg-white/78 dark:bg-[#161B31]/82 backdrop-blur-2xl border border-white/88 dark:border-white/12 rounded-[30px] xl:rounded-[34px] py-3 px-1 flex flex-col items-center justify-between gap-1 shadow-[0_18px_40px_-14px_rgba(74,84,160,0.24)] dark:shadow-[0_20px_42px_-12px_rgba(0,0,0,0.7)]"
         >
           <button
             type="button"
