@@ -1327,7 +1327,7 @@ export const DashboardModule: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-[#858CB2] shrink-0" />
+              <Plus className="w-4 h-4 text-[#6A7198] dark:text-[#8E95BD] shrink-0" />
             </button>
 
             <button
@@ -1348,7 +1348,7 @@ export const DashboardModule: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-[#858CB2] shrink-0" />
+              <Plus className="w-4 h-4 text-[#6A7198] dark:text-[#8E95BD] shrink-0" />
             </button>
 
             <button
@@ -1369,7 +1369,7 @@ export const DashboardModule: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-[#858CB2] shrink-0" />
+              <Plus className="w-4 h-4 text-[#6A7198] dark:text-[#8E95BD] shrink-0" />
             </button>
 
             <button
@@ -1390,7 +1390,7 @@ export const DashboardModule: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-[#858CB2] shrink-0" />
+              <Plus className="w-4 h-4 text-[#6A7198] dark:text-[#8E95BD] shrink-0" />
             </button>
           </div>
         </div>

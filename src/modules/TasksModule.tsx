@@ -11,6 +11,7 @@ import {
   Edit2,
   Home,
   Kanban,
+  Layers,
   LayoutGrid,
   List,
   Play,
@@ -19,6 +20,7 @@ import {
   Search,
   ShoppingCart,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useLifeSync } from '../context/LifeSyncContext';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -130,8 +132,10 @@ export const TasksModule: React.FC = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [taskKind, setTaskKind] = useState<'todo' | 'block'>('todo');
   const [subtaskDrafts, setSubtaskDrafts] = useState<SubTask[]>([]);
   const [newSubtaskText, setNewSubtaskText] = useState('');
+  const [inlineSubtaskDraft, setInlineSubtaskDraft] = useState<Record<string, string>>({});
   const [syncToCalendarEvent, setSyncToCalendarEvent] = useState(false);
   const [form, setForm] = useState({
     title: '',
@@ -175,11 +179,16 @@ export const TasksModule: React.FC = () => {
     }
   }, [quickCreate, setQuickCreate]);
 
-  const openCreateModal = (defaultDate?: string, defaultQuadrant?: EisenhowerQuadrant) => {
+  const openCreateModal = (
+    defaultDate?: string,
+    defaultQuadrant?: EisenhowerQuadrant,
+    defaultKind: 'todo' | 'block' = 'todo'
+  ) => {
     const chosenDate = defaultDate ?? (scope === 'kalender' ? selectedCalDate : today);
     const chosenQuad = defaultQuadrant ?? 'q2';
     const chosenPriority: TaskPriority = chosenQuad === 'q1' ? 'tinggi' : chosenQuad === 'q2' ? 'sedang' : 'rendah';
     setEditingTask(null);
+    setTaskKind(defaultKind);
     setSubtaskDrafts([]);
     setNewSubtaskText('');
     setSyncToCalendarEvent(false);
@@ -204,6 +213,7 @@ export const TasksModule: React.FC = () => {
 
   const openEditModal = (task: Task) => {
     setEditingTask(task);
+    setTaskKind(task.isBlock ? 'block' : 'todo');
     setSubtaskDrafts(task.subtasks ? [...task.subtasks] : []);
     setNewSubtaskText('');
     setSyncToCalendarEvent(false);
@@ -256,7 +266,13 @@ export const TasksModule: React.FC = () => {
         } else if (scope === 'selesai') {
           if (t.status !== 'selesai') return false;
         }
-        if (q && !t.title.toLowerCase().includes(q) && !t.description.toLowerCase().includes(q) && !t.project.toLowerCase().includes(q)) {
+        if (
+          q &&
+          !t.title.toLowerCase().includes(q) &&
+          !t.description.toLowerCase().includes(q) &&
+          !t.project.toLowerCase().includes(q) &&
+          !(t.subtasks || []).some((s) => s.title.toLowerCase().includes(q))
+        ) {
           return false;
         }
         if (filterPriority !== 'semua' && t.priority !== filterPriority) return false;
@@ -273,7 +289,15 @@ export const TasksModule: React.FC = () => {
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim()) {
-      setFormError(isEn ? 'Task name is required.' : 'Nama tugas wajib diisi.');
+      setFormError(
+        taskKind === 'block'
+          ? isEn
+            ? 'Task block title is required.'
+            : 'Judul blok tugas wajib diisi.'
+          : isEn
+          ? 'Task name is required.'
+          : 'Nama tugas wajib diisi.'
+      );
       return;
     }
     const mins = Number(form.estimatedMinutes) || 0;
@@ -307,6 +331,7 @@ export const TasksModule: React.FC = () => {
                   status: form.status,
                   estimatedMinutes: mins,
                   subtasks: subtaskDrafts,
+                  isBlock: taskKind === 'block',
                   attachments: taskAttachments,
                   reminder: normalizedReminder,
                   completedAt: nextCompletedAt,
@@ -375,6 +400,7 @@ export const TasksModule: React.FC = () => {
         status: form.status,
         estimatedMinutes: mins,
         subtasks: subtaskDrafts,
+        isBlock: taskKind === 'block',
         attachments: taskAttachments,
         reminder: normalizedReminder,
         completedAt: form.status === 'selesai' ? now : null,
@@ -411,11 +437,15 @@ export const TasksModule: React.FC = () => {
       showToast(
         linkedEvent
           ? isEn
-            ? 'Task added and synced to Calendar.'
-            : 'Tugas ditambahkan dan masuk ke Jadwal Kalender.'
+            ? 'Saved and synced to Calendar.'
+            : 'Ditambahkan dan masuk ke Jadwal Kalender.'
+          : taskKind === 'block'
+          ? isEn
+            ? 'New task block created.'
+            : 'Blok tugas baru ditambahkan.'
           : isEn
-          ? 'New task added.'
-          : 'Tugas baru ditambahkan.'
+          ? 'New to-do added.'
+          : 'To-do baru ditambahkan.'
       );
     }
     setModalOpen(false);
@@ -515,17 +545,87 @@ export const TasksModule: React.FC = () => {
   };
 
   const toggleSubtaskInline = (task: Task, subId: string) => {
+    const now = new Date().toISOString();
+    updateData((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) => {
+        if (t.id !== task.id) return t;
+        const nextSubs = (t.subtasks || []).map((s) => (s.id === subId ? { ...s, done: !s.done } : s));
+        if (t.isBlock && nextSubs.length > 0) {
+          const doneCount = nextSubs.filter((s) => s.done).length;
+          const nextStatus: TaskStatus =
+            doneCount === nextSubs.length
+              ? 'selesai'
+              : doneCount > 0
+              ? 'sedang_dikerjakan'
+              : 'belum_dimulai';
+          return {
+            ...t,
+            subtasks: nextSubs,
+            status: nextStatus,
+            completedAt: nextStatus === 'selesai' ? t.completedAt || now : null,
+            updatedAt: now,
+          };
+        }
+        return {
+          ...t,
+          subtasks: nextSubs,
+          updatedAt: now,
+        };
+      }),
+    }));
+  };
+
+  const addSubtaskToTask = (task: Task, rawTitle: string) => {
+    const title = rawTitle.trim();
+    if (!title) return;
+    const now = new Date().toISOString();
     updateData((prev) => ({
       ...prev,
       tasks: prev.tasks.map((t) =>
         t.id === task.id
           ? {
               ...t,
-              subtasks: (t.subtasks || []).map((s) => (s.id === subId ? { ...s, done: !s.done } : s)),
-              updatedAt: new Date().toISOString(),
+              subtasks: [...(t.subtasks || []), { id: generateId(), title, done: false }],
+              status: t.isBlock && t.status === 'selesai' ? 'sedang_dikerjakan' : t.status,
+              completedAt: t.isBlock && t.status === 'selesai' ? null : t.completedAt,
+              updatedAt: now,
             }
           : t
       ),
+    }));
+    setInlineSubtaskDraft((prev) => ({ ...prev, [task.id]: '' }));
+  };
+
+  const deleteSubtaskFromTask = (task: Task, subId: string) => {
+    const now = new Date().toISOString();
+    updateData((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) => {
+        if (t.id !== task.id) return t;
+        const nextSubs = (t.subtasks || []).filter((s) => s.id !== subId);
+        if (t.isBlock && nextSubs.length > 0) {
+          const doneCount = nextSubs.filter((s) => s.done).length;
+          const nextStatus: TaskStatus =
+            doneCount === nextSubs.length
+              ? 'selesai'
+              : doneCount > 0
+              ? 'sedang_dikerjakan'
+              : 'belum_dimulai';
+          return {
+            ...t,
+            subtasks: nextSubs,
+            status: nextStatus,
+            completedAt: nextStatus === 'selesai' ? t.completedAt || now : null,
+            updatedAt: now,
+          };
+        }
+        return {
+          ...t,
+          subtasks: nextSubs,
+          updatedAt: now,
+        };
+      }),
     }));
   };
 
@@ -717,13 +817,13 @@ export const TasksModule: React.FC = () => {
             {data.tasks.filter((t) => t.status !== 'selesai').length} {isEn ? 'active' : 'aktif'} · {todayFocusTotalMin} {isEn ? 'min focus today' : 'mnt fokus hari ini'}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           {scope !== 'belanja_rumah' && (
             <DropdownSelect
               value={viewMode}
               onChange={(val) => setViewMode(val as 'list' | 'matrix' | 'kanban')}
               ariaLabel={isEn ? 'Task view mode' : 'Mode tampilan tugas'}
-              className="min-h-[38px] sm:min-h-[40px] px-3 py-1.5 text-xs font-semibold"
+              className="w-full sm:w-auto min-h-[38px] sm:min-h-[40px] px-3 py-1.5 text-xs font-semibold"
               options={[
                 { value: 'list', label: isEn ? 'List' : 'Daftar' },
                 { value: 'matrix', label: isEn ? 'Priority' : 'Prioritas' },
@@ -731,14 +831,24 @@ export const TasksModule: React.FC = () => {
               ]}
             />
           )}
-          <button
-            type="button"
-            onClick={() => openCreateModal()}
-            className="editorial-btn editorial-primary min-h-[38px] sm:min-h-[40px] px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold whitespace-nowrap cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{isEn ? 'New Task' : 'Tugas Baru'}</span>
-          </button>
+          <div className="grid grid-cols-2 sm:flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openCreateModal(undefined, undefined, 'block')}
+              className="editorial-btn editorial-secondary justify-center min-h-[38px] sm:min-h-[40px] px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs font-semibold whitespace-nowrap cursor-pointer"
+            >
+              <Layers className="w-4 h-4 shrink-0" />
+              <span>{isEn ? 'Task Block' : 'Blok Tugas'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openCreateModal(undefined, undefined, 'todo')}
+              className="editorial-btn editorial-primary justify-center min-h-[38px] sm:min-h-[40px] px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold whitespace-nowrap cursor-pointer"
+            >
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>{isEn ? 'New To-Do' : 'To-Do Baru'}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1204,11 +1314,17 @@ export const TasksModule: React.FC = () => {
                                   </button>
                                   <span
                                     onClick={() => openEditModal(tk)}
-                                    className={`text-xs font-semibold truncate cursor-pointer hover:text-[#746DF0] dark:hover:text-[#9C96FB] ${
+                                    className={`text-xs font-semibold truncate cursor-pointer hover:text-[#746DF0] dark:hover:text-[#9C96FB] inline-flex items-center gap-1.5 min-w-0 ${
                                       tk.status === 'selesai' ? 'line-through text-[#7C82A6]' : 'text-[#14162D] dark:text-[#F0F2FF]'
                                     }`}
                                   >
-                                    {tk.title}
+                                    {tk.isBlock && <Layers className="w-3 h-3 text-[var(--accent)] shrink-0" />}
+                                    <span className="truncate">{tk.title}</span>
+                                    {tk.isBlock && (tk.subtasks || []).length > 0 && (
+                                      <span className="text-[10px] font-mono text-[#7C82A6] dark:text-[#858CB2] shrink-0">
+                                        ({(tk.subtasks || []).filter((s) => s.done).length}/{(tk.subtasks || []).length})
+                                      </span>
+                                    )}
                                   </span>
                                 </div>
                                 <DropdownSelect
@@ -1233,13 +1349,29 @@ export const TasksModule: React.FC = () => {
                   })}
                 </div>
               ) : data.tasks.length === 0 ? (
-                <EmptyState
-                  icon={CheckSquare}
-                  title={isEn ? 'No tasks yet' : 'Belum ada tugas'}
-                  description={isEn ? 'Create your first task to start organizing your daily schedule.' : 'Buat tugas pertama Anda untuk mulai mengatur jadwal harian.'}
-                  actionLabel={isEn ? 'Add Task' : 'Tambah Tugas'}
-                  onAction={() => openCreateModal()}
-                />
+                <div className="space-y-3">
+                  <EmptyState
+                    icon={CheckSquare}
+                    title={isEn ? 'No tasks yet' : 'Belum ada tugas'}
+                    description={
+                      isEn
+                        ? 'Create a direct to-do item or group multiple to-dos inside a task block.'
+                        : 'Buat to-do list langsung atau kelompokkan beberapa to-do di dalam satu blok tugas.'
+                    }
+                    actionLabel={isEn ? 'New To-Do' : 'To-Do Baru'}
+                    onAction={() => openCreateModal(undefined, undefined, 'todo')}
+                  />
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => openCreateModal(undefined, undefined, 'block')}
+                      className="editorial-btn editorial-secondary px-4 py-2 text-xs font-semibold cursor-pointer"
+                    >
+                      <Layers className="w-4 h-4" />
+                      <span>{isEn ? 'Create Task Block' : 'Buat Blok Tugas'}</span>
+                    </button>
+                  </div>
+                </div>
               ) : filteredTasks.length === 0 ? (
                 <div className="paper-card p-10 text-center text-xs text-[#7C82A6] dark:text-[#858CB2]">
                   {isEn ? 'No tasks match this date or filter.' : 'Tidak ada tugas pada tanggal atau filter ini.'}
@@ -1256,10 +1388,20 @@ export const TasksModule: React.FC = () => {
                         : 'bg-[#858CB2]';
                     const subDone = (task.subtasks || []).filter((s) => s.done).length;
                     const subTotal = (task.subtasks || []).length;
+                    const blockPct = subTotal > 0 ? Math.round((subDone / subTotal) * 100) : task.status === 'selesai' ? 100 : 0;
                     const isEditingInline = inlineEditId === task.id;
+                    const isBlock = Boolean(task.isBlock);
+                    const draftText = inlineSubtaskDraft[task.id] || '';
 
                     return (
-                      <div key={task.id} className="p-3.5 sm:p-5 interactive-row group first:rounded-t-[20px] sm:first:rounded-t-[24px] last:rounded-b-[20px] sm:last:rounded-b-[24px]">
+                      <div
+                        key={task.id}
+                        className={`p-3.5 sm:p-5 group first:rounded-t-[20px] sm:first:rounded-t-[24px] last:rounded-b-[20px] sm:last:rounded-b-[24px] ${
+                          isBlock
+                            ? 'bg-[var(--accent-soft)]/50 dark:bg-[#1B213D]/70 border-l-4 border-l-[var(--accent)]'
+                            : 'interactive-row'
+                        }`}
+                      >
                         <div className="flex items-start gap-3">
                           <button
                             type="button"
@@ -1306,6 +1448,12 @@ export const TasksModule: React.FC = () => {
                                   {task.title}
                                 </h3>
                               )}
+                              {isBlock && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/85 dark:bg-[#161A2E] text-[var(--accent)] border border-[var(--accent-border)] tabular-nums">
+                                  <Layers className="w-3 h-3" />
+                                  {isEn ? 'Task Block' : 'Blok Tugas'} · {subDone}/{subTotal}
+                                </span>
+                              )}
                               {overdue && (
                                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
                                   <AlertCircle className="w-3 h-3" />
@@ -1320,30 +1468,114 @@ export const TasksModule: React.FC = () => {
 
                             <AttachmentListPreview attachments={task.attachments} compact />
 
-                            {subTotal > 0 && (
-                              <div className="mt-2 space-y-1 pl-1">
-                                {task.subtasks.map((st) => (
+                            {isBlock ? (
+                              <div className="mt-3 rounded-2xl border border-[var(--accent-border)] bg-white/85 dark:bg-[#151A30]/90 p-3 space-y-2.5">
+                                {subTotal > 0 && (
+                                  <div className="space-y-1">
+                                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#4B5174] dark:text-[#BFC4E2] tabular-nums">
+                                      <span>{isEn ? 'To-Do Progress' : 'Progres To-Do'}</span>
+                                      <span className="text-[var(--accent)] font-mono">{blockPct}% ({subDone}/{subTotal})</span>
+                                    </div>
+                                    <div className="h-1.5 rounded-full bg-[#ECEFFF] dark:bg-[#252B4A] overflow-hidden">
+                                      <div
+                                        className="h-full rounded-full bg-[var(--accent)] transition-all duration-200"
+                                        style={{ width: `${blockPct}%` }}
+                                      />
+                                    </div>
+                                  </div>
+                                )}
+
+                                {subTotal > 0 ? (
+                                  <div className="divide-y divide-[#ECEFFF] dark:divide-[#252B4A]">
+                                    {task.subtasks.map((st) => (
+                                      <div key={st.id} className="flex items-center justify-between gap-2 py-1.5 group/todo">
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleSubtaskInline(task, st.id)}
+                                          className="flex items-center gap-2 text-xs text-left cursor-pointer flex-1 min-w-0 hover:text-[#14162D] dark:hover:text-[#F0F2FF]"
+                                        >
+                                          <span
+                                            className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                              st.done
+                                                ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
+                                                : 'border-[#BFC7EC] dark:border-[#3B4470]'
+                                            }`}
+                                          >
+                                            {st.done && <Check className="w-2.5 h-2.5" />}
+                                          </span>
+                                          <span className={`truncate ${st.done ? 'line-through text-[#7C82A6]' : 'text-[#14162D] dark:text-[#E2E5F8] font-medium'}`}>
+                                            {st.title}
+                                          </span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => deleteSubtaskFromTask(task, st.id)}
+                                          aria-label={isEn ? 'Remove to-do' : 'Hapus to-do'}
+                                          className="w-6 h-6 rounded-full flex items-center justify-center text-[#858CB2] hover:text-[#E24A72] hover:bg-[#FFECEF] dark:hover:bg-[#34181F] opacity-100 sm:opacity-60 sm:group-hover/todo:opacity-100 transition-all cursor-pointer shrink-0"
+                                        >
+                                          <X className="w-3 h-3" />
+                                        </button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <p className="text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
+                                    {isEn ? 'No to-do items in this block yet.' : 'Belum ada to-do di dalam blok ini.'}
+                                  </p>
+                                )}
+
+                                <form
+                                  onSubmit={(e) => {
+                                    e.preventDefault();
+                                    addSubtaskToTask(task, draftText);
+                                  }}
+                                  className="flex items-center gap-2 pt-1"
+                                >
+                                  <input
+                                    type="text"
+                                    value={draftText}
+                                    onChange={(e) =>
+                                      setInlineSubtaskDraft((prev) => ({ ...prev, [task.id]: e.target.value }))
+                                    }
+                                    placeholder={isEn ? 'Add to-do to this block...' : 'Tambah to-do ke blok ini...'}
+                                    className="editorial-input flex-1 min-w-0 px-3 py-1.5 text-xs"
+                                  />
                                   <button
-                                    key={st.id}
-                                    type="button"
-                                    onClick={() => toggleSubtaskInline(task, st.id)}
-                                    className="flex items-center gap-2 text-xs text-left cursor-pointer hover:text-[#14162D] dark:hover:text-[#F0F2FF]"
+                                    type="submit"
+                                    disabled={!draftText.trim()}
+                                    aria-label={isEn ? 'Add to-do' : 'Tambah to-do'}
+                                    className="editorial-btn editorial-primary w-8 h-8 p-0 shrink-0 cursor-pointer disabled:opacity-45"
                                   >
-                                    <span
-                                      className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
-                                        st.done
-                                          ? 'bg-[#746DF0] border-[#746DF0] dark:bg-[#9C96FB] dark:border-[#9C96FB] text-white dark:text-[#0E1124]'
-                                          : 'border-[#BFC7EC] dark:border-[#3B4470]'
-                                      }`}
-                                    >
-                                      {st.done && <Check className="w-2.5 h-2.5" />}
-                                    </span>
-                                    <span className={st.done ? 'line-through text-[#7C82A6]' : 'text-[#4B5174] dark:text-[#BFC4E2]'}>
-                                      {st.title}
-                                    </span>
+                                    <Plus className="w-3.5 h-3.5" />
                                   </button>
-                                ))}
+                                </form>
                               </div>
+                            ) : (
+                              subTotal > 0 && (
+                                <div className="mt-2 space-y-1 pl-1">
+                                  {task.subtasks.map((st) => (
+                                    <button
+                                      key={st.id}
+                                      type="button"
+                                      onClick={() => toggleSubtaskInline(task, st.id)}
+                                      className="flex items-center gap-2 text-xs text-left cursor-pointer hover:text-[#14162D] dark:hover:text-[#F0F2FF]"
+                                    >
+                                      <span
+                                        className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
+                                          st.done
+                                            ? 'bg-[#746DF0] border-[#746DF0] dark:bg-[#9C96FB] dark:border-[#9C96FB] text-white dark:text-[#0E1124]'
+                                            : 'border-[#BFC7EC] dark:border-[#3B4470]'
+                                        }`}
+                                      >
+                                        {st.done && <Check className="w-2.5 h-2.5" />}
+                                      </span>
+                                      <span className={st.done ? 'line-through text-[#7C82A6]' : 'text-[#4B5174] dark:text-[#BFC4E2]'}>
+                                        {st.title}
+                                      </span>
+                                    </button>
+                                  ))}
+                                </div>
+                              )
                             )}
 
                             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-2 text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
@@ -1385,7 +1617,7 @@ export const TasksModule: React.FC = () => {
                                   </span>
                                 </>
                               )}
-                              {subTotal > 0 && (
+                              {!isBlock && subTotal > 0 && (
                                 <>
                                   <span>·</span>
                                   <span className="tabular-nums">{subDone}/{subTotal} {isEn ? 'steps' : 'langkah'}</span>
@@ -1484,7 +1716,15 @@ export const TasksModule: React.FC = () => {
                           {colTasks.map((tk) => (
                             <div key={tk.id} className="paper-well p-3.5 space-y-2.5 interactive-row rounded-2xl">
                               <div className="flex items-start justify-between gap-2">
-                                <p className="text-xs font-bold text-[#14162D] dark:text-[#F0F2FF]">{tk.title}</p>
+                                <div className="min-w-0 space-y-1">
+                                  {tk.isBlock && (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] tabular-nums">
+                                      <Layers className="w-2.5 h-2.5" />
+                                      {isEn ? 'Block' : 'Blok'} {(tk.subtasks || []).filter((s) => s.done).length}/{(tk.subtasks || []).length}
+                                    </span>
+                                  )}
+                                  <p className="text-xs font-bold text-[#14162D] dark:text-[#F0F2FF]">{tk.title}</p>
+                                </div>
                                 <button
                                   type="button"
                                   onClick={() => openEditModal(tk)}
@@ -1616,26 +1856,130 @@ export const TasksModule: React.FC = () => {
       </div>
 
       {/* Create/Edit Task Modal */}
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editingTask ? (isEn ? 'Edit Task' : 'Ubah Tugas') : (isEn ? 'Add Task' : 'Tambah Tugas')}>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={
+          editingTask
+            ? taskKind === 'block'
+              ? isEn ? 'Edit Task Block' : 'Ubah Blok Tugas'
+              : isEn ? 'Edit To-Do' : 'Ubah To-Do'
+            : taskKind === 'block'
+            ? isEn ? 'New Task Block' : 'Blok Tugas Baru'
+            : isEn ? 'New To-Do' : 'To-Do Baru'
+        }
+      >
         <form onSubmit={handleSave} className="space-y-4">
           {formError && (
             <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 px-3 py-2 rounded-2xl">
               {formError}
             </p>
           )}
+
+          {/* 2-mode switcher: direct To-Do vs Task Block */}
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#F3F5FF] dark:bg-[#1D223B] border border-[#DCE1F7] dark:border-[#293052]">
+            <button
+              type="button"
+              onClick={() => setTaskKind('todo')}
+              className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                taskKind === 'todo'
+                  ? 'bg-white dark:bg-[#151A30] text-[var(--accent)] shadow-xs'
+                  : 'text-[#6A7198] dark:text-[#8E95BD] hover:text-[#14162D] dark:hover:text-white'
+              }`}
+            >
+              <CheckSquare className="w-3.5 h-3.5" />
+              <span>{isEn ? 'To-Do List' : 'To-Do List'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTaskKind('block')}
+              className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                taskKind === 'block'
+                  ? 'bg-white dark:bg-[#151A30] text-[var(--accent)] shadow-xs'
+                  : 'text-[#6A7198] dark:text-[#8E95BD] hover:text-[#14162D] dark:hover:text-white'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>{isEn ? 'Task Block' : 'Blok Tugas'}</span>
+            </button>
+          </div>
+
           <div>
             <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
-              {isEn ? 'Task Name *' : 'Nama Tugas *'}
+              {taskKind === 'block'
+                ? isEn ? 'Block Title *' : 'Judul Blok Tugas *'
+                : isEn ? 'To-Do Name *' : 'Nama To-Do *'}
             </label>
             <input
               type="text"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder={isEn ? 'e.g. Prepare presentation slides' : 'Contoh: Siapkan bahan presentasi'}
+              placeholder={
+                taskKind === 'block'
+                  ? isEn ? 'e.g. Trip Preparation, Final Assignment' : 'Contoh: Persiapan Liburan, Tugas Kuliah'
+                  : isEn ? 'e.g. Prepare presentation slides' : 'Contoh: Siapkan bahan presentasi'
+              }
               className="editorial-input w-full px-3.5 py-2 text-sm"
               required
             />
           </div>
+
+          {taskKind === 'block' && (
+            <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/50 dark:bg-[#1B213D]/70 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-[#14162D] dark:text-[#F0F2FF] inline-flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  <span>{isEn ? 'To-Do Items Inside Block' : 'Daftar To-Do di Dalam Blok'}</span>
+                </label>
+                <span className="text-[11px] font-mono text-[var(--accent)] font-semibold tabular-nums">
+                  {subtaskDrafts.length} {isEn ? 'items' : 'item'}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newSubtaskText}
+                  onChange={(e) => setNewSubtaskText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addSubtaskDraft();
+                    }
+                  }}
+                  placeholder={isEn ? 'Type a to-do item and press Enter...' : 'Ketik item to-do lalu tekan Enter...'}
+                  className="editorial-input flex-1 px-3 py-2 text-xs bg-white dark:bg-[#151A30]"
+                />
+                <button
+                  type="button"
+                  onClick={addSubtaskDraft}
+                  className="editorial-btn editorial-primary px-3 py-2 text-xs font-semibold cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isEn ? 'Add' : 'Tambah'}</span>
+                </button>
+              </div>
+              {subtaskDrafts.length > 0 && (
+                <div className="rounded-xl border border-[#DCE1F7] dark:border-[#293052] divide-y divide-[#DCE1F7] dark:divide-[#293052] overflow-hidden max-h-44 overflow-y-auto">
+                  {subtaskDrafts.map((st, idx) => (
+                    <div key={st.id} className="flex items-center justify-between gap-2 text-xs px-3 py-2 bg-white dark:bg-[#161A2E]">
+                      <span className="truncate min-w-0">
+                        <span className="text-[#858CB2] font-mono mr-1.5">{idx + 1}.</span>
+                        {st.title}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSubtaskDrafts((prev) => prev.filter((x) => x.id !== st.id))}
+                        className="text-[#E24A72] dark:text-[#F69AB6] hover:underline font-medium cursor-pointer shrink-0"
+                      >
+                        {isEn ? 'Delete' : 'Hapus'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
               {isEn ? 'Notes' : 'Catatan'}
@@ -1712,7 +2056,9 @@ export const TasksModule: React.FC = () => {
 
           <details className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF]/70 dark:bg-[#1D223B]/70 p-3.5 space-y-3">
             <summary className="text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer select-none">
-              {isEn ? 'More options (category, repeat, subtasks)' : 'Opsi tambahan (kategori, ulangi, langkah kecil)'}
+              {taskKind === 'block'
+                ? isEn ? 'More options (category, repeat)' : 'Opsi tambahan (kategori, ulangi)'
+                : isEn ? 'More options (category, repeat, subtasks)' : 'Opsi tambahan (kategori, ulangi, langkah kecil)'}
             </summary>
             <div className="pt-3 space-y-3">
               <div className="grid grid-cols-2 gap-3">
@@ -1784,45 +2130,47 @@ export const TasksModule: React.FC = () => {
                 </label>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
-                  {isEn ? 'Subtasks' : 'Langkah Kecil'}
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={newSubtaskText}
-                    onChange={(e) => setNewSubtaskText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addSubtaskDraft();
-                      }
-                    }}
-                    placeholder={isEn ? 'Add a step...' : 'Tambah langkah...'}
-                    className="editorial-input flex-1 px-3 py-1.5 text-xs"
-                  />
-                  <button type="button" onClick={addSubtaskDraft} className="editorial-btn editorial-secondary px-3 py-1.5 text-xs font-semibold cursor-pointer">
-                    {isEn ? 'Add' : 'Tambah'}
-                  </button>
-                </div>
-                {subtaskDrafts.length > 0 && (
-                  <div className="mt-2 rounded-2xl border border-[#DCE1F7] dark:border-[#293052] divide-y divide-[#DCE1F7] dark:divide-[#293052] overflow-hidden">
-                    {subtaskDrafts.map((st) => (
-                      <div key={st.id} className="flex items-center justify-between text-xs px-3.5 py-2 bg-white dark:bg-[#161A2E]">
-                        <span>{st.title}</span>
-                        <button
-                          type="button"
-                          onClick={() => setSubtaskDrafts((prev) => prev.filter((x) => x.id !== st.id))}
-                          className="text-[#E24A72] dark:text-[#F69AB6] hover:underline font-medium cursor-pointer"
-                        >
-                          {isEn ? 'Delete' : 'Hapus'}
-                        </button>
-                      </div>
-                    ))}
+              {taskKind === 'todo' && (
+                <div>
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
+                    {isEn ? 'Subtasks' : 'Langkah Kecil'}
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newSubtaskText}
+                      onChange={(e) => setNewSubtaskText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addSubtaskDraft();
+                        }
+                      }}
+                      placeholder={isEn ? 'Add a step...' : 'Tambah langkah...'}
+                      className="editorial-input flex-1 px-3 py-1.5 text-xs"
+                    />
+                    <button type="button" onClick={addSubtaskDraft} className="editorial-btn editorial-secondary px-3 py-1.5 text-xs font-semibold cursor-pointer">
+                      {isEn ? 'Add' : 'Tambah'}
+                    </button>
                   </div>
-                )}
-              </div>
+                  {subtaskDrafts.length > 0 && (
+                    <div className="mt-2 rounded-2xl border border-[#DCE1F7] dark:border-[#293052] divide-y divide-[#DCE1F7] dark:divide-[#293052] overflow-hidden">
+                      {subtaskDrafts.map((st) => (
+                        <div key={st.id} className="flex items-center justify-between text-xs px-3.5 py-2 bg-white dark:bg-[#161A2E]">
+                          <span>{st.title}</span>
+                          <button
+                            type="button"
+                            onClick={() => setSubtaskDrafts((prev) => prev.filter((x) => x.id !== st.id))}
+                            className="text-[#E24A72] dark:text-[#F69AB6] hover:underline font-medium cursor-pointer"
+                          >
+                            {isEn ? 'Delete' : 'Hapus'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </details>
 
@@ -1831,7 +2179,11 @@ export const TasksModule: React.FC = () => {
               {isEn ? 'Cancel' : 'Batal'}
             </button>
             <button type="submit" className="editorial-btn editorial-primary min-h-[40px] px-5 py-2 text-sm font-semibold cursor-pointer">
-              {editingTask ? (isEn ? 'Save Changes' : 'Simpan Perubahan') : (isEn ? 'Save Task' : 'Simpan Tugas')}
+              {editingTask
+                ? isEn ? 'Save Changes' : 'Simpan Perubahan'
+                : taskKind === 'block'
+                ? isEn ? 'Save Task Block' : 'Simpan Blok Tugas'
+                : isEn ? 'Save To-Do' : 'Simpan To-Do'}
             </button>
           </div>
         </form>

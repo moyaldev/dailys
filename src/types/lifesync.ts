@@ -70,6 +70,7 @@ export interface Task {
   status: TaskStatus;
   estimatedMinutes: number;
   subtasks: SubTask[];
+  isBlock?: boolean;
   attachments?: AttachmentItem[];
   reminder?: ReminderConfig;
   completedAt: string | null;
