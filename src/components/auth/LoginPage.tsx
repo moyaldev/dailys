@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { DailysLogo } from '../ui/DailysLogo';
+import { DailystLogo } from '../ui/DailystLogo';
 import { DropdownSelect } from '../ui/DropdownSelect';
 import {
   getLoginHistory,
@@ -163,7 +163,7 @@ export const LoginPage: React.FC = () => {
       {/* Main Centered Clean Card */}
       <div className="w-full max-w-[440px] space-y-6">
         <div className="flex flex-col items-center text-center gap-2.5">
-          <DailysLogo markClassName="w-11 h-11" textClassName="text-xl" tone="badge" />
+          <DailystLogo markClassName="w-11 h-11" textClassName="text-xl" tone="badge" />
           <p className="text-xs sm:text-sm text-[#4B5174] dark:text-[#BFC4E2]">
             {isEn
               ? 'Manage tasks, habits, and finances with calm.'
@@ -469,8 +469,8 @@ export const LoginPage: React.FC = () => {
 
         <p className="text-center text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
           {isEn
-            ? 'Dailys Pro · Private & Isolated Access'
-            : 'Dailys Pro · Akses Privat & Terlindungi'}
+            ? 'Dailyst Pro · Private & Isolated Access'
+            : 'Dailyst Pro · Akses Privat & Terlindungi'}
         </p>
       </div>
 

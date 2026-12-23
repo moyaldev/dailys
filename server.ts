@@ -51,7 +51,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Dailys server running on port ${PORT}`);
+    console.log(`Dailyst server running on port ${PORT}`);
   });
 }
 

@@ -319,48 +319,58 @@ export const GoalsModule: React.FC = () => {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-        <div>
-          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF]">
-            {isEn ? 'Goals' : 'Tujuan'}
-          </h2>
-          <p className="text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] mt-0.5 tabular-nums">
-            {data.goals.filter((g) => g.status === 'aktif').length} {isEn ? 'active' : 'aktif'} · {data.goals.filter((g) => g.status === 'tercapai').length} {isEn ? 'achieved' : 'tercapai'}
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-          <div className="grid grid-cols-2 sm:flex items-center gap-2">
-            <DropdownSelect
-              value={filterTerm}
-              onChange={(val) => setFilterTerm(val as typeof filterTerm)}
-              ariaLabel={isEn ? 'Filter timeframe' : 'Filter jangka waktu'}
-              className="w-full sm:w-auto min-h-[36px] sm:min-h-[40px] px-3 sm:px-3.5 py-1.5 text-xs font-medium"
-              options={[
-                { value: 'semua', label: isEn ? 'All Timeframes' : 'Semua Waktu' },
-                { value: 'jangka_pendek', label: isEn ? 'Short Term' : 'Jangka Pendek' },
-                { value: 'jangka_panjang', label: isEn ? 'Long Term' : 'Jangka Panjang' },
-              ]}
-            />
-            <DropdownSelect
-              value={filterStatus}
-              onChange={(val) => setFilterStatus(val as typeof filterStatus)}
-              ariaLabel={isEn ? 'Filter goal status' : 'Filter status tujuan'}
-              className="w-full sm:w-auto min-h-[36px] sm:min-h-[40px] px-3 sm:px-3.5 py-1.5 text-xs font-medium"
-              options={[
-                { value: 'semua', label: isEn ? 'All Statuses' : 'Semua Status' },
-                { value: 'aktif', label: isEn ? 'Active' : 'Aktif' },
-                { value: 'tercapai', label: isEn ? 'Achieved' : 'Tercapai' },
-                { value: 'ditunda', label: isEn ? 'Paused' : 'Ditunda' },
-              ]}
-            />
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF]">
+              {isEn ? 'Goals' : 'Tujuan'}
+            </h2>
+            <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] mt-0.5 tabular-nums">
+              {data.goals.filter((g) => g.status === 'aktif').length} {isEn ? 'active' : 'aktif'} · {data.goals.filter((g) => g.status === 'tercapai').length} {isEn ? 'done' : 'selesai'}
+            </p>
           </div>
           <button
             type="button"
             onClick={openCreate}
-            className="editorial-btn editorial-primary min-h-[36px] sm:min-h-[40px] px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold whitespace-nowrap cursor-pointer w-full sm:w-auto justify-center"
+            className="sm:hidden editorial-btn editorial-primary w-9 h-9 p-0 cursor-pointer shrink-0"
+            title={isEn ? 'New Goal' : 'Tujuan Baru'}
+            aria-label={isEn ? 'New Goal' : 'Tujuan Baru'}
           >
             <Plus className="w-4 h-4" />
-            <span>{isEn ? 'New Goal' : 'Tujuan Baru'}</span>
+          </button>
+        </div>
+        <div className="grid grid-cols-2 sm:flex items-center gap-2">
+          <DropdownSelect
+            value={filterTerm}
+            onChange={(val) => setFilterTerm(val as typeof filterTerm)}
+            ariaLabel={isEn ? 'Filter timeframe' : 'Filter jangka waktu'}
+            className="w-full sm:w-auto min-h-[38px] sm:min-h-[40px] px-3 sm:px-3.5 py-1.5 text-xs font-medium"
+            options={[
+              { value: 'semua', label: isEn ? 'All Timeframes' : 'Semua Waktu' },
+              { value: 'jangka_pendek', label: isEn ? 'Short Term' : 'Jangka Pendek' },
+              { value: 'jangka_panjang', label: isEn ? 'Long Term' : 'Jangka Panjang' },
+            ]}
+          />
+          <DropdownSelect
+            value={filterStatus}
+            onChange={(val) => setFilterStatus(val as typeof filterStatus)}
+            ariaLabel={isEn ? 'Filter goal status' : 'Filter status tujuan'}
+            className="w-full sm:w-auto min-h-[38px] sm:min-h-[40px] px-3 sm:px-3.5 py-1.5 text-xs font-medium"
+            options={[
+              { value: 'semua', label: isEn ? 'All Statuses' : 'Semua Status' },
+              { value: 'aktif', label: isEn ? 'Active' : 'Aktif' },
+              { value: 'tercapai', label: isEn ? 'Achieved' : 'Tercapai' },
+              { value: 'ditunda', label: isEn ? 'Paused' : 'Ditunda' },
+            ]}
+          />
+          <button
+            type="button"
+            onClick={openCreate}
+            className="hidden sm:inline-flex editorial-btn editorial-primary w-10 h-10 p-0 cursor-pointer shrink-0"
+            title={isEn ? 'New Goal' : 'Tujuan Baru'}
+            aria-label={isEn ? 'New Goal' : 'Tujuan Baru'}
+          >
+            <Plus className="w-4 h-4" />
           </button>
         </div>
       </div>

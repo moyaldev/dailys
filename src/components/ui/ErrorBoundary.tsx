@@ -1,5 +1,5 @@
 import React from 'react';
-import { DailysLogo } from './DailysLogo';
+import { DailystLogo } from './DailystLogo';
 import { getStoredUiLanguage } from '../../utils/i18n';
 
 interface ErrorBoundaryState {
@@ -41,7 +41,7 @@ export class ErrorBoundary extends React.Component<
         <div className="min-h-screen flex items-center justify-center p-4">
           <div className="paper-card max-w-md w-full p-6 space-y-4 text-center">
             <div className="flex justify-center">
-              <DailysLogo markClassName="w-10 h-10" textClassName="text-lg" tone="badge" />
+              <DailystLogo markClassName="w-10 h-10" textClassName="text-lg" tone="badge" />
             </div>
             <h2 className="font-display text-lg font-bold text-[#14162D] dark:text-[#F0F2FF]">
               {isEn ? 'Session Needs Refresh' : 'Sesi Perlu Dimuat Ulang'}

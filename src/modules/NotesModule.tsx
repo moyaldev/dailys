@@ -542,79 +542,71 @@ export const NotesModule: React.FC = () => {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-        <div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF] tracking-tight">
             {isEn ? 'Notes' : 'Catatan'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] mt-0.5 sm:mt-1 tabular-nums">
-            {data.notes.length} {isEn ? 'notes' : 'catatan'} · {data.wellness.length} {isEn ? 'reflections' : 'refleksi'} · {data.bookmarks.length} {isEn ? 'links' : 'tautan'}
+          <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] mt-0.5 tabular-nums truncate">
+            {data.notes.length} · {data.wellness.length} · {data.bookmarks.length}
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 shrink-0">
           {tab === 'notes' && (
             <button
               type="button"
               onClick={() => openCreate('catatan')}
-              className="inline-flex items-center gap-1.5 editorial-btn editorial-primary min-h-[38px] sm:min-h-[40px] px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="editorial-btn editorial-primary w-9 h-9 sm:w-10 sm:h-10 p-0 cursor-pointer"
+              title={isEn ? 'New Note' : 'Catatan Baru'}
+              aria-label={isEn ? 'New Note' : 'Catatan Baru'}
             >
               <Plus className="w-4 h-4" />
-              <span>{isEn ? 'New Note' : 'Catatan Baru'}</span>
             </button>
           )}
           {tab === 'bookmarks' && (
             <button
               type="button"
               onClick={openBookmarkCreate}
-              className="inline-flex items-center gap-1.5 editorial-btn editorial-primary min-h-[38px] sm:min-h-[40px] px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="editorial-btn editorial-primary w-9 h-9 sm:w-10 sm:h-10 p-0 cursor-pointer"
+              title={isEn ? 'New Link' : 'Tautan Baru'}
+              aria-label={isEn ? 'New Link' : 'Tautan Baru'}
             >
               <Plus className="w-4 h-4" />
-              <span>{isEn ? 'New Link' : 'Tautan Baru'}</span>
             </button>
           )}
         </div>
       </div>
 
       {/* Filter & View Dropdowns */}
-      <div className={tab === 'notes' ? 'grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3' : 'flex items-center gap-2.5'}>
-        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
-          <label htmlFor="notes-tab-select" className="text-[11px] sm:text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2] shrink-0">
-            {isEn ? 'Section' : 'Bagian'}
-          </label>
-          <DropdownSelect
-            id="notes-tab-select"
-            value={tab}
-            onChange={(val) => setTab(val as 'notes' | 'mood' | 'bookmarks')}
-            ariaLabel={isEn ? 'Section' : 'Bagian'}
-            className="w-full sm:w-auto px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold"
-            options={[
-              { value: 'notes', label: isEn ? 'Notes & Journal' : 'Catatan & Jurnal' },
-              { value: 'mood', label: isEn ? 'Mood & Reflection' : 'Suasana Hati' },
-              { value: 'bookmarks', label: isEn ? 'Saved Links' : 'Tautan' },
-            ]}
-          />
-        </div>
+      <div className={tab === 'notes' ? 'grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5' : 'flex items-center gap-2.5'}>
+        <DropdownSelect
+          id="notes-tab-select"
+          value={tab}
+          onChange={(val) => setTab(val as 'notes' | 'mood' | 'bookmarks')}
+          ariaLabel={isEn ? 'Section' : 'Bagian'}
+          className="w-full sm:w-auto px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold"
+          options={[
+            { value: 'notes', label: isEn ? 'Notes & Journal' : 'Catatan & Jurnal' },
+            { value: 'mood', label: isEn ? 'Mood & Reflection' : 'Suasana Hati' },
+            { value: 'bookmarks', label: isEn ? 'Saved Links' : 'Tautan' },
+          ]}
+        />
 
         {tab === 'notes' && (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
-            <label htmlFor="notes-group-select" className="text-[11px] sm:text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2] shrink-0">
-              {isEn ? 'Group' : 'Kelompok'}
-            </label>
-            <DropdownSelect
-              id="notes-group-select"
-              value={filterSection}
-              onChange={(val) => setFilterSection(val as 'semua' | ParaType)}
-              ariaLabel={isEn ? 'Group' : 'Kelompok'}
-              className="w-full sm:w-auto px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold"
-              options={[
-                { value: 'semua', label: isEn ? 'All Groups' : 'Semua Kelompok' },
-                ...SECTION_LABELS.map((p) => ({
-                  value: p.id,
-                  label: p.label,
-                })),
-              ]}
-            />
-          </div>
+          <DropdownSelect
+            id="notes-group-select"
+            value={filterSection}
+            onChange={(val) => setFilterSection(val as 'semua' | ParaType)}
+            ariaLabel={isEn ? 'Group' : 'Kelompok'}
+            className="w-full sm:w-auto px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold"
+            options={[
+              { value: 'semua', label: isEn ? 'All Groups' : 'Semua Kelompok' },
+              ...SECTION_LABELS.map((p) => ({
+                value: p.id,
+                label: p.label,
+              })),
+            ]}
+          />
         )}
       </div>
 

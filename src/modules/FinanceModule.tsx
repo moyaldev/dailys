@@ -110,6 +110,7 @@ export const FinanceModule: React.FC = () => {
 
   const [debtModal, setDebtModal] = useState(false);
   const [editingDebt, setEditingDebt] = useState<DebtItem | null>(null);
+  const [debtFilter, setDebtFilter] = useState<'all' | 'utang' | 'piutang'>('all');
   const [debtForm, setDebtForm] = useState({ person: '', type: 'utang' as DebtItem['type'], amount: '', dueDate: '', note: '' });
   const [debtReminder, setDebtReminder] = useState<ReminderConfig>(() =>
     createDefaultReminder(getTodayISO(), '09:00', 'once', false)
@@ -916,33 +917,26 @@ export const FinanceModule: React.FC = () => {
   return (
     <div className="space-y-6 sm:space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-        <div>
-          <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF]">
-            {isEn ? 'Finance' : 'Keuangan'}
-          </h2>
-          <p className="text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] mt-0.5 sm:mt-1 tabular-nums">
-            {isEn ? 'Balance:' : 'Saldo:'}{' '}
-            <span className="font-mono font-semibold text-[#14162D] dark:text-[#F0F2FF]">
-              {formatCurrency(totalBalance)}
-            </span>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF]">
+          {isEn ? 'Finance' : 'Keuangan'}
+        </h2>
+        <div className="flex items-center gap-2 shrink-0">
           <input
             type="month"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
-            className="editorial-input min-h-[38px] sm:min-h-[40px] px-3 sm:px-3.5 py-1.5 text-xs"
+            className="editorial-input min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3.5 py-1.5 text-xs"
             aria-label={isEn ? 'Select month' : 'Pilih bulan'}
           />
           <button
             type="button"
             onClick={() => openTxCreate('pengeluaran')}
-            className="editorial-btn editorial-primary min-h-[38px] sm:min-h-[40px] px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
+            className="editorial-btn editorial-primary w-9 h-9 sm:w-10 sm:h-10 p-0 cursor-pointer shrink-0"
+            title={isEn ? 'New Transaction' : 'Transaksi Baru'}
+            aria-label={isEn ? 'New Transaction' : 'Transaksi Baru'}
           >
             <Plus className="w-4 h-4" />
-            <span>{isEn ? 'New Transaction' : 'Transaksi Baru'}</span>
           </button>
         </div>
       </div>
@@ -1037,7 +1031,7 @@ export const FinanceModule: React.FC = () => {
             { value: 'wallets', label: isEn ? 'Wallets' : 'Dompet' },
             { value: 'budgets', label: isEn ? 'Budgets' : 'Anggaran' },
             { value: 'savings', label: isEn ? 'Savings' : 'Tabungan' },
-            { value: 'debts', label: isEn ? 'Debts' : 'Utang' },
+            { value: 'debts', label: isEn ? 'Debt & Lent' : 'Utang & Piutang' },
             { value: 'subscriptions', label: isEn ? 'Bills' : 'Tagihan' },
           ]}
         />
@@ -1827,41 +1821,127 @@ export const FinanceModule: React.FC = () => {
       )}
 
       {/* TAB 5: Debts & Receivables */}
-      {tab === 'debts' && (
+      {tab === 'debts' && (() => {
+        const filteredDebts =
+          debtFilter === 'all'
+            ? data.finance.debts
+            : data.finance.debts.filter((d) => d.type === debtFilter);
+        const openDebtCreate = (kind: DebtItem['type']) => {
+          setEditingDebt(null);
+          setDebtForm({ person: '', type: kind, amount: '', dueDate: '', note: '' });
+          setDebtReminder(createDefaultReminder(getTodayISO(), '09:00', 'once', false));
+          setFormError('');
+          setDebtModal(true);
+        };
+        return (
         <div className="space-y-4">
-          <div className="flex justify-end">
+          {/* Interactive Summary Cards */}
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <button
               type="button"
-              onClick={() => {
-                setEditingDebt(null);
-                setDebtForm({ person: '', type: 'utang', amount: '', dueDate: '', note: '' });
-                setDebtReminder(createDefaultReminder(getTodayISO(), '09:00', 'once', false));
-                setFormError('');
-                setDebtModal(true);
-              }}
-              className="editorial-btn editorial-primary px-4 py-2 text-xs font-semibold cursor-pointer"
+              onClick={() => setDebtFilter((prev) => (prev === 'utang' ? 'all' : 'utang'))}
+              className={`pastel-rose interactive-tile text-left p-3.5 sm:p-4 cursor-pointer ${
+                debtFilter === 'utang' ? 'ring-2 ring-[#E24A72] dark:ring-[#F69AB6]' : ''
+              }`}
             >
-              <Plus className="w-4 h-4" />
-              <span>{isEn ? 'New Record' : 'Catatan Baru'}</span>
+              <p className="text-[11px] sm:text-xs font-semibold text-[#B83259] dark:text-[#F69AB6] flex items-center gap-1.5">
+                <ArrowDownLeft className="w-3.5 h-3.5" />
+                <span>{isEn ? 'Borrowed' : 'Utang'}</span>
+              </p>
+              <p className="text-base sm:text-lg font-bold font-mono text-[#B83259] dark:text-[#F69AB6] mt-1 tabular-nums truncate">
+                {formatCurrency(integratedSummary.unpaidDebts)}
+              </p>
+              <p className="text-[10px] sm:text-[11px] text-[#4B5174] dark:text-[#BFC4E2] mt-0.5">
+                {isEn ? 'To repay' : 'Pinjam uang'}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDebtFilter((prev) => (prev === 'piutang' ? 'all' : 'piutang'))}
+              className={`pastel-sage interactive-tile text-left p-3.5 sm:p-4 cursor-pointer ${
+                debtFilter === 'piutang' ? 'ring-2 ring-[#0D9D8E] dark:ring-[#6DE2D5]' : ''
+              }`}
+            >
+              <p className="text-[11px] sm:text-xs font-semibold text-[#0D9D8E] dark:text-[#6DE2D5] flex items-center gap-1.5">
+                <ArrowUpRight className="w-3.5 h-3.5" />
+                <span>{isEn ? 'Lent' : 'Piutang'}</span>
+              </p>
+              <p className="text-base sm:text-lg font-bold font-mono text-[#0D9D8E] dark:text-[#6DE2D5] mt-1 tabular-nums truncate">
+                {formatCurrency(integratedSummary.unpaidReceivables)}
+              </p>
+              <p className="text-[10px] sm:text-[11px] text-[#4B5174] dark:text-[#BFC4E2] mt-0.5">
+                {isEn ? 'Money lent out' : 'Beri utang'}
+              </p>
             </button>
           </div>
-          {data.finance.debts.length === 0 ? (
+
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="inline-flex items-center p-0.5 rounded-full border border-[#DCE1F7] dark:border-[#293052] bg-white/80 dark:bg-[#161A2E]/80">
+              {([
+                { id: 'all', label: isEn ? 'All' : 'Semua' },
+                { id: 'utang', label: isEn ? 'Debt' : 'Utang' },
+                { id: 'piutang', label: isEn ? 'Lent' : 'Piutang' },
+              ] as const).map((opt) => {
+                const active = debtFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setDebtFilter(opt.id)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#746DF0] dark:bg-[#9C96FB] text-white dark:text-[#12152A] shadow-xs'
+                        : 'text-[#6A7198] dark:text-[#8E95BD] hover:text-[#14162D] dark:hover:text-[#F0F2FF]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openDebtCreate('utang')}
+                className="editorial-btn btn-expense-soft px-3.5 py-2 text-xs font-semibold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{isEn ? 'Debt' : 'Utang'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openDebtCreate('piutang')}
+                className="editorial-btn btn-income-soft px-3.5 py-2 text-xs font-semibold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{isEn ? 'Lend' : 'Beri Utang'}</span>
+              </button>
+            </div>
+          </div>
+
+          {filteredDebts.length === 0 ? (
             <EmptyState
               icon={Receipt}
-              title={isEn ? 'No debt records yet' : 'Belum ada catatan utang'}
-              description={isEn ? 'Record debts or receivables to track them easily.' : 'Catat utang atau piutang agar mudah dipantau.'}
-              actionLabel={isEn ? 'New Record' : 'Catatan Baru'}
-              onAction={() => {
-                setEditingDebt(null);
-                setDebtForm({ person: '', type: 'utang', amount: '', dueDate: '', note: '' });
-                setDebtReminder(createDefaultReminder(getTodayISO(), '09:00', 'once', false));
-                setFormError('');
-                setDebtModal(true);
-              }}
+              title={
+                debtFilter === 'utang'
+                  ? isEn ? 'No debts yet' : 'Belum ada catatan utang'
+                  : debtFilter === 'piutang'
+                  ? isEn ? 'No loans given yet' : 'Belum ada catatan beri utang'
+                  : isEn ? 'No debt or loan records' : 'Belum ada utang / piutang'
+              }
+              description={isEn ? 'Track money you borrow or lend.' : 'Catat uang yang Anda pinjam atau pinjamkan.'}
+              actionLabel={
+                debtFilter === 'piutang'
+                  ? isEn ? 'Lend Money' : 'Beri Utang'
+                  : isEn ? 'Add Debt' : 'Catat Utang'
+              }
+              onAction={() => openDebtCreate(debtFilter === 'piutang' ? 'piutang' : 'utang')}
             />
           ) : (
             <div className="paper-card p-4 sm:p-6 divide-y divide-[#DCE1F7] dark:divide-[#293052]">
-              {data.finance.debts.map((d) => (
+              {filteredDebts.map((d) => (
                 <div key={d.id} className="py-3.5 sm:py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 interactive-row px-2 -mx-2 rounded-xl">
                   <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                     <button
@@ -1992,7 +2072,8 @@ export const FinanceModule: React.FC = () => {
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 6: Finance Subscriptions */}
       {tab === 'subscriptions' && (
@@ -2586,24 +2667,67 @@ export const FinanceModule: React.FC = () => {
               {formError}
             </p>
           )}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Type' : 'Jenis'}</label>
-              <DropdownSelect
-                value={debtForm.type}
-                onChange={(val) => setDebtForm({ ...debtForm, type: val as DebtItem['type'] })}
-                ariaLabel={isEn ? 'Type' : 'Jenis'}
-                className="w-full px-3.5 py-2.5 text-sm"
-                options={[
-                  { value: 'utang', label: isEn ? 'Debt (To Pay)' : 'Utang (Harus Dibayar)' },
-                  { value: 'piutang', label: isEn ? 'Receivable (To Receive)' : 'Piutang (Akan Diterima)' },
-                ]}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Related Party *' : 'Pihak Terkait *'}</label>
-              <input type="text" value={debtForm.person} onChange={(e) => setDebtForm({ ...debtForm, person: e.target.value })} placeholder={isEn ? 'Person or institution name' : 'Nama orang/lembaga'} className="editorial-input w-full px-3.5 py-2.5 text-sm" required />
-            </div>
+          {/* Clear 2-card switcher: Utang vs Piutang */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setDebtForm({ ...debtForm, type: 'utang' })}
+              className={`rounded-2xl border p-3 text-left transition-all cursor-pointer flex items-center gap-2.5 ${
+                debtForm.type === 'utang'
+                  ? 'border-[#E24A72] bg-[#FFE6EE]/70 dark:bg-[#311A28] ring-1 ring-[#E24A72]/40'
+                  : 'border-[#DCE1F7] dark:border-[#293052] bg-[#F8F9FF] dark:bg-[#161A2E]'
+              }`}
+            >
+              <span
+                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                  debtForm.type === 'utang'
+                    ? 'bg-[#E24A72] text-white'
+                    : 'bg-white dark:bg-[#1D223B] text-[#6A7198] dark:text-[#8E95BD]'
+                }`}
+              >
+                <ArrowDownLeft className="w-4 h-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-xs font-bold text-[#14162D] dark:text-[#F0F2FF]">
+                  {isEn ? 'Debt' : 'Utang'}
+                </span>
+                <span className="block text-[10px] text-[#7C82A6] dark:text-[#858CB2]">
+                  {isEn ? 'I borrowed' : 'Pinjam uang'}
+                </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDebtForm({ ...debtForm, type: 'piutang' })}
+              className={`rounded-2xl border p-3 text-left transition-all cursor-pointer flex items-center gap-2.5 ${
+                debtForm.type === 'piutang'
+                  ? 'border-[#0D9D8E] bg-[#DFF8F2]/70 dark:bg-[#14302D] ring-1 ring-[#0D9D8E]/40'
+                  : 'border-[#DCE1F7] dark:border-[#293052] bg-[#F8F9FF] dark:bg-[#161A2E]'
+              }`}
+            >
+              <span
+                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                  debtForm.type === 'piutang'
+                    ? 'bg-[#0D9D8E] text-white'
+                    : 'bg-white dark:bg-[#1D223B] text-[#6A7198] dark:text-[#8E95BD]'
+                }`}
+              >
+                <ArrowUpRight className="w-4 h-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-xs font-bold text-[#14162D] dark:text-[#F0F2FF]">
+                  {isEn ? 'Lent' : 'Piutang'}
+                </span>
+                <span className="block text-[10px] text-[#7C82A6] dark:text-[#858CB2]">
+                  {isEn ? 'Money lent' : 'Beri utang'}
+                </span>
+              </span>
+            </button>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">{isEn ? 'Related Party *' : 'Nama Pihak *'}</label>
+            <input type="text" value={debtForm.person} onChange={(e) => setDebtForm({ ...debtForm, person: e.target.value })} placeholder={isEn ? 'Person or institution name' : 'Nama orang/lembaga'} className="editorial-input w-full px-3.5 py-2.5 text-sm" required />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>

@@ -287,7 +287,8 @@ export const DashboardModule: React.FC = () => {
   const activeDayTheme = DAY_HERO_THEMES[dayPhase];
 
   // Hero Banner Customization (persisted locally per account)
-  const HERO_STORAGE_KEY = workspaceId ? `dailys_hero_banner_v1_${workspaceId}` : 'dailys_hero_banner_v1';
+  const HERO_STORAGE_KEY = workspaceId ? `dailyst_hero_banner_v1_${workspaceId}` : 'dailyst_hero_banner_v1';
+  const LEGACY_D_HERO_STORAGE_KEY = workspaceId ? `dailys_hero_banner_v1_${workspaceId}` : 'dailys_hero_banner_v1';
   const LEGACY_DH_HERO_STORAGE_KEY = workspaceId ? `dailyhub_hero_banner_v1_${workspaceId}` : 'dailyhub_hero_banner_v1';
   const LEGACY_HERO_STORAGE_KEY = workspaceId ? `lifesync_hero_banner_v1_${workspaceId}` : 'lifesync_hero_banner_v1';
   const defaultHero = useMemo(
@@ -313,6 +314,8 @@ export const DashboardModule: React.FC = () => {
     try {
       const raw =
         localStorage.getItem(HERO_STORAGE_KEY) ||
+        localStorage.getItem(LEGACY_D_HERO_STORAGE_KEY) ||
+        localStorage.getItem('dailys_hero_banner_v1') ||
         localStorage.getItem(LEGACY_DH_HERO_STORAGE_KEY) ||
         localStorage.getItem('dailyhub_hero_banner_v1') ||
         localStorage.getItem(LEGACY_HERO_STORAGE_KEY) ||
@@ -336,6 +339,8 @@ export const DashboardModule: React.FC = () => {
     try {
       const raw =
         localStorage.getItem(HERO_STORAGE_KEY) ||
+        localStorage.getItem(LEGACY_D_HERO_STORAGE_KEY) ||
+        localStorage.getItem('dailys_hero_banner_v1') ||
         localStorage.getItem(LEGACY_DH_HERO_STORAGE_KEY) ||
         localStorage.getItem('dailyhub_hero_banner_v1') ||
         localStorage.getItem(LEGACY_HERO_STORAGE_KEY) ||
@@ -400,6 +405,8 @@ export const DashboardModule: React.FC = () => {
     setHeroBanner(emptyHero);
     try {
       localStorage.removeItem(HERO_STORAGE_KEY);
+      localStorage.removeItem(LEGACY_D_HERO_STORAGE_KEY);
+      localStorage.removeItem('dailys_hero_banner_v1');
       localStorage.removeItem(LEGACY_DH_HERO_STORAGE_KEY);
       localStorage.removeItem('dailyhub_hero_banner_v1');
       localStorage.removeItem(LEGACY_HERO_STORAGE_KEY);

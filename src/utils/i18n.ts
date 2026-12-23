@@ -4,7 +4,7 @@ export type AppLanguage = 'id' | 'en';
 
 export const CS_WHATSAPP_NUMBER = '+62 819-9752-5144';
 export const CS_WHATSAPP_URL =
-  'https://wa.me/6281997525144?text=Halo%20CS%20Dailys%2C%20saya%20membutuhkan%20bantuan%20terkait%20akun%20Dailys%20saya.';
+  'https://wa.me/6281997525144?text=Halo%20CS%20Dailyst%2C%20saya%20membutuhkan%20bantuan%20terkait%20akun%20Dailyst%20saya.';
 
 export function getNavLabel(id: ModuleId, lang: AppLanguage = 'id'): { label: string; shortLabel: string } {
   const isEn = lang === 'en';
@@ -34,13 +34,14 @@ export function getNavLabel(id: ModuleId, lang: AppLanguage = 'id'): { label: st
     case 'admin':
       return { label: isEn ? 'License Manager' : 'Manajemen ID', shortLabel: 'Admin' };
     default:
-      return { label: 'Dailys', shortLabel: 'Dailys' };
+      return { label: 'Dailyst', shortLabel: 'Dailyst' };
   }
 }
 
 export function getStoredUiLanguage(): AppLanguage {
   try {
     const raw =
+      localStorage.getItem('dailyst_ui_lang') ||
       localStorage.getItem('dailys_ui_lang') ||
       localStorage.getItem('dailyhub_ui_lang') ||
       localStorage.getItem('lifesync_ui_lang');
@@ -52,7 +53,7 @@ export function getStoredUiLanguage(): AppLanguage {
 
 export function saveUiLanguagePreference(lang: AppLanguage): void {
   try {
-    localStorage.setItem('dailys_ui_lang', lang);
+    localStorage.setItem('dailyst_ui_lang', lang);
   } catch {
     // ignore storage errors
   }
@@ -61,6 +62,7 @@ export function saveUiLanguagePreference(lang: AppLanguage): void {
 export function getStoredDeviceNotifPreference(): boolean {
   try {
     const raw =
+      localStorage.getItem('dailyst_ui_device_notif') ??
       localStorage.getItem('dailys_ui_device_notif') ??
       localStorage.getItem('dailyhub_ui_device_notif') ??
       localStorage.getItem('lifesync_ui_device_notif');
@@ -72,7 +74,7 @@ export function getStoredDeviceNotifPreference(): boolean {
 
 export function saveDeviceNotifPreference(enabled: boolean): void {
   try {
-    localStorage.setItem('dailys_ui_device_notif', enabled ? 'on' : 'off');
+    localStorage.setItem('dailyst_ui_device_notif', enabled ? 'on' : 'off');
   } catch {
     // ignore storage errors
   }
@@ -81,6 +83,7 @@ export function saveDeviceNotifPreference(enabled: boolean): void {
 export function getStoredTimerSoundPreference(): boolean {
   try {
     const raw =
+      localStorage.getItem('dailyst_ui_timer_sound') ??
       localStorage.getItem('dailys_ui_timer_sound') ??
       localStorage.getItem('dailyhub_ui_timer_sound') ??
       localStorage.getItem('lifesync_ui_timer_sound');
@@ -92,7 +95,7 @@ export function getStoredTimerSoundPreference(): boolean {
 
 export function saveTimerSoundPreference(enabled: boolean): void {
   try {
-    localStorage.setItem('dailys_ui_timer_sound', enabled ? 'on' : 'off');
+    localStorage.setItem('dailyst_ui_timer_sound', enabled ? 'on' : 'off');
   } catch {
     // ignore storage errors
   }
@@ -100,6 +103,6 @@ export function saveTimerSoundPreference(enabled: boolean): void {
 
 export function getLocalizedAppTitle(lang: AppLanguage): string {
   return lang === 'en'
-    ? 'Dailys — Personal Activity, Habit & Finance Organizer'
-    : 'Dailys — Pengatur Aktivitas, Kebiasaan & Keuangan Pribadi';
+    ? 'Dailyst — Personal Activity, Habit & Finance Organizer'
+    : 'Dailyst — Pengatur Aktivitas, Kebiasaan & Keuangan Pribadi';
 }

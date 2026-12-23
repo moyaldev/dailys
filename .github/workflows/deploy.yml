@@ -1,4 +1,4 @@
-name: Deploy Dailys to GitHub Pages
+name: Deploy Dailyst to GitHub Pages
 
 on:
   push:

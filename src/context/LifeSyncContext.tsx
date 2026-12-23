@@ -54,6 +54,7 @@ import {
   sendUnifiedDeviceNotification,
   startTimerAlarmLoop,
   stopTimerAlarmLoop,
+  subscribeTimerAlarm,
   unlockAlarmAudio,
   updateLiveTimerDeviceNotification,
 } from '../utils/deviceNotifications';
@@ -240,7 +241,11 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => {
     void registerNotificationServiceWorker();
+    const unsubAlarm = subscribeTimerAlarm((ringing) => {
+      setTimerAlarmRinging(ringing);
+    });
     return () => {
+      unsubAlarm();
       stopTimerAlarmLoop();
     };
   }, []);
@@ -580,8 +585,8 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const sendTestDeviceNotification = useCallback(async (): Promise<boolean> => {
     const isEnLang = resolvedLanguageRef.current === 'en';
     const title = isEnLang
-      ? 'Dailys · Device Alerts Connected'
-      : 'Dailys · Notifikasi Perangkat Aktif';
+      ? 'Dailyst · Device Alerts Connected'
+      : 'Dailyst · Notifikasi Perangkat Aktif';
     const body = isEnLang
       ? 'Calendar, birthday, tasks, timer, and finance alerts are now synced with your device.'
       : 'Pengingat kalender, ulang tahun, tugas, timer, dan keuangan kini terhubung ke perangkat Anda.';
@@ -594,7 +599,7 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       sent = await sendUnifiedDeviceNotification({
         title,
         body,
-        tag: `dailys-test-${Date.now()}`,
+        tag: `dailyst-test-${Date.now()}`,
       });
     }
 

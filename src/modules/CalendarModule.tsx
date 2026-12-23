@@ -391,7 +391,7 @@ export const CalendarModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 sm:flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <input
             type="date"
             value={selectedDate}
@@ -400,14 +400,14 @@ export const CalendarModule: React.FC = () => {
               setSelectedDate(val);
               setCursorDate(val);
             }}
-            className="sm:hidden editorial-input w-full min-h-[36px] px-2 py-1 text-[11px] min-w-0"
+            className="sm:hidden editorial-input flex-1 min-h-[38px] px-2.5 py-1 text-xs min-w-0"
             aria-label={isEn ? 'Pick calendar date' : 'Pilih tanggal kalender'}
           />
           <DropdownSelect
             value={view}
             onChange={(val) => setView(val as 'month' | 'week' | 'day')}
             ariaLabel={isEn ? 'Calendar view mode' : 'Tampilan kalender'}
-            className="w-full sm:w-auto min-h-[36px] sm:min-h-[38px] px-2.5 sm:px-3 py-1 text-xs font-semibold"
+            className="min-h-[38px] px-3 py-1 text-xs font-semibold shrink-0"
             options={[
               { value: 'month', label: isEn ? 'Month' : 'Bulan' },
               { value: 'week', label: isEn ? 'Week' : 'Minggu' },
@@ -417,11 +417,11 @@ export const CalendarModule: React.FC = () => {
           <button
             type="button"
             onClick={() => openCreateModal(selectedDate)}
-            className="editorial-btn editorial-primary w-full sm:w-auto justify-center min-h-[36px] sm:min-h-[38px] px-2.5 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold cursor-pointer whitespace-nowrap"
+            className="editorial-btn editorial-primary w-9 h-9 sm:w-10 sm:h-10 p-0 cursor-pointer shrink-0"
+            title={isEn ? 'New Event' : 'Acara Baru'}
+            aria-label={isEn ? 'New Event' : 'Acara Baru'}
           >
-            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="sm:hidden">{isEn ? 'Event' : 'Acara'}</span>
-            <span className="hidden sm:inline">{isEn ? 'New Event' : 'Acara Baru'}</span>
+            <Plus className="w-4 h-4" />
           </button>
         </div>
       </div>

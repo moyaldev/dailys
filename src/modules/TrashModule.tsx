@@ -252,39 +252,37 @@ export const TrashModule: React.FC = () => {
   return (
     <div className="space-y-6 sm:space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4">
-        <div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-baseline gap-2.5 min-w-0">
           <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF] tracking-tight">
             {isEn ? 'Trash' : 'Sampah'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] mt-0.5 sm:mt-1 tabular-nums">
-            {allTrash.length === 0
-              ? isEn
-                ? 'Deleted items appear here.'
-                : 'Item yang dihapus akan muncul di sini.'
-              : isEn
-              ? `${allTrash.length} items · restore or clear permanently`
-              : `${allTrash.length} item · bisa dipulihkan atau dihapus permanen`}
-          </p>
+          {allTrash.length > 0 && (
+            <span className="text-xs font-mono font-semibold text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
+              {allTrash.length}
+            </span>
+          )}
         </div>
 
         {filteredItems.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handleRestoreAll}
-              className="editorial-btn btn-restore min-h-[34px] sm:min-h-[40px] px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="editorial-btn btn-restore w-9 h-9 p-0 cursor-pointer"
+              title={isEn ? `Restore All (${filteredItems.length})` : `Pulihkan Semua (${filteredItems.length})`}
+              aria-label={isEn ? `Restore All (${filteredItems.length})` : `Pulihkan Semua (${filteredItems.length})`}
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>{isEn ? `Restore All (${filteredItems.length})` : `Pulihkan Semua (${filteredItems.length})`}</span>
+              <RotateCcw className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={handleDeleteAll}
-              className="editorial-btn btn-danger-soft min-h-[34px] sm:min-h-[40px] px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="editorial-btn btn-danger-soft w-9 h-9 p-0 cursor-pointer"
+              title={isEn ? 'Delete All' : 'Hapus Semua'}
+              aria-label={isEn ? 'Delete All' : 'Hapus Semua'}
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>{isEn ? 'Delete All' : 'Hapus Semua'}</span>
+              <Trash2 className="w-4 h-4" />
             </button>
           </div>
         )}
@@ -305,7 +303,7 @@ export const TrashModule: React.FC = () => {
               className="w-full px-3.5 py-2 text-xs font-semibold"
               options={filterOptions.map((opt) => ({
                 value: opt.id,
-                label: isEn ? `Category: ${opt.label}` : `Kategori: ${opt.label}`,
+                label: opt.label,
               }))}
             />
           </div>
@@ -327,12 +325,8 @@ export const TrashModule: React.FC = () => {
       {allTrash.length === 0 ? (
         <EmptyState
           icon={Trash2}
-          title={isEn ? 'Trash is empty' : 'Sampah masih kosong'}
-          description={
-            isEn
-              ? 'Items deleted from any module appear here so you can restore or permanently remove them.'
-              : 'Setiap data yang Anda hapus dari modul mana pun akan masuk ke sini agar bisa dipulihkan atau dihapus permanen.'
-          }
+          title={isEn ? 'Trash is empty' : 'Sampah kosong'}
+          description=""
         />
       ) : filteredItems.length === 0 ? (
         <EmptyState
@@ -372,14 +366,15 @@ export const TrashModule: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={() => handleRestoreOne(item)}
-                    className="editorial-btn btn-restore-soft px-3 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    className="editorial-btn btn-restore-soft w-8 h-8 p-0 cursor-pointer"
+                    aria-label={isEn ? 'Restore' : 'Pulihkan'}
+                    title={isEn ? 'Restore' : 'Pulihkan'}
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{isEn ? 'Restore' : 'Pulihkan'}</span>
                   </button>
                   <button
                     type="button"

@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 
-interface DailysMarkProps {
+interface DailystMarkProps {
   className?: string;
   /**
    * 'badge': renders inside a crisp rounded tile.
@@ -10,7 +10,7 @@ interface DailysMarkProps {
   tone?: 'auto' | 'dark-surface' | 'badge';
 }
 
-export const DailysMark: React.FC<DailysMarkProps> = ({
+export const DailystMark: React.FC<DailystMarkProps> = ({
   className = 'w-8 h-8',
   tone = 'badge',
 }) => {
@@ -120,7 +120,7 @@ export const DailysMark: React.FC<DailysMarkProps> = ({
   );
 };
 
-interface DailysLogoProps {
+interface DailystLogoProps {
   markClassName?: string;
   textClassName?: string;
   showTagline?: boolean;
@@ -128,7 +128,7 @@ interface DailysLogoProps {
   wordmarkOnDark?: boolean;
 }
 
-export const DailysLogo: React.FC<DailysLogoProps> = ({
+export const DailystLogo: React.FC<DailystLogoProps> = ({
   markClassName = 'w-9 h-9',
   textClassName = 'text-base',
   showTagline = false,
@@ -139,7 +139,7 @@ export const DailysLogo: React.FC<DailysLogoProps> = ({
 
   return (
     <div className="inline-flex items-center gap-2.5 min-w-0">
-      <DailysMark className={`${markClassName} shrink-0`} tone={tone} />
+      <DailystMark className={`${markClassName} shrink-0`} tone={tone} />
       <div className="min-w-0 leading-tight">
         <span
           className={`font-display font-bold tracking-tight block ${textClassName} ${
@@ -154,7 +154,7 @@ export const DailysLogo: React.FC<DailysLogoProps> = ({
                 : 'bg-gradient-to-r from-[#5248E5] via-[#2D8FE0] to-[#10B981] bg-clip-text text-transparent dark:from-[#9D96FC] dark:to-[#6EE7B7]'
             }
           >
-            s
+            st
           </span>
         </span>
         {showTagline && (

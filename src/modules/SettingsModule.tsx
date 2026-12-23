@@ -1,23 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bell,
+  BellOff,
   BellRing,
   Calendar as CalendarIcon,
+  ChevronDown,
   Download,
-  FileJson,
   FileSpreadsheet,
+  Globe,
   LogOut,
+  Moon,
   RotateCcw,
   Save,
   ShieldCheck,
+  Sun,
   Trash2,
   Upload,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLifeSync } from '../context/LifeSyncContext';
 import { UserSettings } from '../types/lifesync';
 import { getBirthdayOccurrenceInfo, getTodayISO, validateImportPayload } from '../utils/storage';
-import { exportLifeSyncToXlsx } from '../utils/exportXlsx';
-import { DAILYS_AVATARS, UserAvatar } from '../components/ui/UserAvatar';
+import { DAILYST_AVATARS, UserAvatar } from '../components/ui/UserAvatar';
 import { DropdownSelect } from '../components/ui/DropdownSelect';
 import { AppLanguage, saveUiLanguagePreference } from '../utils/i18n';
 import {
@@ -79,6 +85,7 @@ export const SettingsModule: React.FC = () => {
   const [form, setForm] = useState<UserSettings>(data.settings);
   const [importError, setImportError] = useState('');
   const [photoError, setPhotoError] = useState('');
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
@@ -339,8 +346,9 @@ export const SettingsModule: React.FC = () => {
     showToast(isEn ? 'Settings saved.' : 'Pengaturan berhasil disimpan.');
   };
 
-  const handleExportXlsx = () => {
+  const handleExportXlsx = async () => {
     try {
+      const { exportLifeSyncToXlsx } = await import('../utils/exportXlsx');
       exportLifeSyncToXlsx(data, resolvedLanguage);
       showToast(isEn ? 'Excel (.xlsx) file downloaded.' : 'Data Excel (.xlsx) berhasil diunduh.');
     } catch {
@@ -354,7 +362,7 @@ export const SettingsModule: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Dailys-Backup-${getTodayISO()}.json`;
+    a.download = `Dailyst-Backup-${getTodayISO()}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast(isEn ? 'JSON backup downloaded.' : 'Cadangan data JSON berhasil diunduh.');
@@ -442,129 +450,144 @@ export const SettingsModule: React.FC = () => {
             </h3>
           </div>
 
-          {/* Foto Profil / Avatar Section */}
-          <div className="paper-well p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+          {/* Foto Profil / Avatar Collapsible Dropdown */}
+          <div className="paper-well overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setAvatarOpen((prev) => !prev)}
+              aria-expanded={avatarOpen}
+              aria-label={isEn ? 'Toggle profile photo options' : 'Buka atau tutup pilihan foto profil'}
+              className="w-full flex items-center justify-between gap-3 p-4 sm:p-5 text-left cursor-pointer hover:bg-white/40 dark:hover:bg-white/[0.03] transition-colors"
+            >
               <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
-                <UserAvatar settings={form} sizeClass="w-14 h-14 sm:w-16 sm:h-16" textClass="text-lg sm:text-xl" />
+                <UserAvatar settings={form} sizeClass="w-12 h-12 sm:w-14 sm:h-14" textClass="text-base sm:text-lg" />
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-[#14162D] dark:text-[#F0F2FF] truncate">
-                    {form.userName.trim() || (isEn ? 'Dailys User' : 'Pengguna Dailys')}
+                    {form.userName.trim() || (isEn ? 'Dailyst User' : 'Pengguna Dailyst')}
                   </p>
-                  <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] mt-0.5">
+                  <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] mt-0.5 truncate">
                     {avatarMode === 'upload' && form.avatarPhoto
                       ? isEn
-                        ? 'Using uploaded photo'
-                        : 'Menggunakan foto unggahan'
-                      : `Dailys Avatar · ${
+                        ? 'Uploaded photo'
+                        : 'Foto unggahan'
+                      : `Avatar · ${
                           (() => {
-                            const found = DAILYS_AVATARS.find((a) => a.id === (form.avatarPreset || 'initials'));
+                            const found = DAILYST_AVATARS.find((a) => a.id === (form.avatarPreset || 'initials'));
                             return found ? (isEn ? found.labelEn : found.label) : isEn ? 'Initials' : 'Inisial';
                           })()
                         }`}
                   </p>
                 </div>
               </div>
+              <span className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-[#DCE1F7] dark:border-[#293052] bg-white/75 dark:bg-[#161A2E]/75 text-[#4B5174] dark:text-[#BFC4E2] shrink-0">
+                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${avatarOpen ? 'rotate-180' : ''}`} />
+              </span>
+            </button>
 
-              {/* Avatar Mode Dropdown */}
-              <div className="w-full sm:w-48">
-                <label className="sr-only" htmlFor="settings-avatar-mode">
-                  {isEn ? 'Avatar mode' : 'Mode foto profil'}
-                </label>
-                <DropdownSelect
-                  id="settings-avatar-mode"
-                  value={avatarMode}
-                  onChange={(val) => {
-                    const nextMode = val === 'upload' ? 'upload' : 'preset';
-                    setForm((prev) => ({ ...prev, avatarType: nextMode }));
-                    if (nextMode === 'preset' || form.avatarPhoto) {
-                      updateData((prev) => ({
-                        ...prev,
-                        settings: { ...prev.settings, avatarType: nextMode },
-                      }));
-                    }
-                  }}
-                  ariaLabel={isEn ? 'Avatar mode' : 'Mode foto profil'}
-                  className="w-full px-3 py-2 text-xs font-semibold"
-                  options={[
-                    { value: 'preset', label: isEn ? 'Dailys Avatars' : 'Avatar Dailys' },
-                    { value: 'upload', label: isEn ? 'Upload Photo' : 'Upload Foto' },
-                  ]}
-                />
-              </div>
-            </div>
-
-            {avatarMode === 'preset' ? (
-              <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 sm:gap-2 pt-1">
-                {DAILYS_AVATARS.map((preset) => {
-                  const selected = (form.avatarPreset || 'initials') === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => handleSelectAvatarPreset(preset.id)}
-                      className={`interactive-tile flex flex-col items-center gap-1.5 p-1.5 sm:p-2 rounded-2xl border cursor-pointer ${
-                        selected
-                          ? 'bg-white dark:bg-[#161A2E] border-[#746DF0] dark:border-[#9C96FB] ring-1 ring-[#746DF0]/40 shadow-xs'
-                          : 'bg-white/65 dark:bg-[#161A2E]/65 border-[#DCE1F7] dark:border-[#293052] hover:border-[#BFC7EC] dark:hover:border-[#3B4470]'
-                      }`}
-                      title={isEn ? preset.labelEn : preset.label}
-                    >
-                      <UserAvatar
-                        settings={{
-                          userName: form.userName,
-                          avatarType: 'preset',
-                          avatarPreset: preset.id,
+            {avatarOpen && (
+              <div className="px-4 pb-4 sm:px-5 sm:pb-5 pt-3.5 border-t border-[#DCE1F7] dark:border-[#293052] space-y-3.5">
+                <div className="inline-flex items-center p-1 rounded-full border border-[#DCE1F7] dark:border-[#293052] bg-white/70 dark:bg-[#161A2E]/70">
+                  {(['preset', 'upload'] as const).map((mode) => {
+                    const active = avatarMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          setForm((prev) => ({ ...prev, avatarType: mode }));
+                          if (mode === 'preset' || form.avatarPhoto) {
+                            updateData((prev) => ({
+                              ...prev,
+                              settings: { ...prev.settings, avatarType: mode },
+                            }));
+                          }
                         }}
-                        sizeClass="w-9 h-9 sm:w-10 sm:h-10"
-                        textClass="text-xs"
-                      />
-                      <span className="text-[10px] font-semibold text-[#4B5174] dark:text-[#BFC4E2] truncate w-full text-center">
-                        {isEn ? preset.labelEn : preset.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
-                  {isEn
-                    ? 'Upload a JPG, PNG, or WebP photo for your profile.'
-                    : 'Unggah foto JPG, PNG, atau WebP untuk dijadikan foto profil.'}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#746DF0] dark:bg-[#9C96FB] text-white dark:text-[#12152A] shadow-xs'
+                            : 'text-[#6A7198] dark:text-[#8E95BD] hover:text-[#14162D] dark:hover:text-[#F0F2FF]'
+                        }`}
+                      >
+                        {mode === 'preset'
+                          ? isEn
+                            ? 'Dailyst'
+                            : 'Avatar'
+                          : isEn
+                          ? 'Upload'
+                          : 'Unggah'}
+                      </button>
+                    );
+                  })}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    ref={photoInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handlePhotoUpload}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => photoInputRef.current?.click()}
-                    className="editorial-btn btn-edit px-3.5 py-2 text-xs font-semibold cursor-pointer"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{form.avatarPhoto ? (isEn ? 'Change Photo' : 'Ganti Foto') : (isEn ? 'Choose Photo' : 'Pilih Foto')}</span>
-                  </button>
-                  {form.avatarPhoto && (
+
+                {avatarMode === 'preset' ? (
+                  <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 sm:gap-2">
+                    {DAILYST_AVATARS.map((preset) => {
+                      const selected = (form.avatarPreset || 'initials') === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => handleSelectAvatarPreset(preset.id)}
+                          className={`interactive-tile flex flex-col items-center gap-1.5 p-1.5 sm:p-2 rounded-2xl border cursor-pointer ${
+                            selected
+                              ? 'bg-white dark:bg-[#161A2E] border-[#746DF0] dark:border-[#9C96FB] ring-1 ring-[#746DF0]/40 shadow-xs'
+                              : 'bg-white/65 dark:bg-[#161A2E]/65 border-[#DCE1F7] dark:border-[#293052] hover:border-[#BFC7EC] dark:hover:border-[#3B4470]'
+                          }`}
+                          title={isEn ? preset.labelEn : preset.label}
+                        >
+                          <UserAvatar
+                            settings={{
+                              userName: form.userName,
+                              avatarType: 'preset',
+                              avatarPreset: preset.id,
+                            }}
+                            sizeClass="w-9 h-9 sm:w-10 sm:h-10"
+                            textClass="text-xs"
+                          />
+                          <span className="text-[10px] font-semibold text-[#4B5174] dark:text-[#BFC4E2] truncate w-full text-center">
+                            {isEn ? preset.labelEn : preset.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      className="hidden"
+                    />
                     <button
                       type="button"
-                      onClick={handleRemovePhoto}
-                      className="editorial-btn btn-danger-soft px-3 py-2 text-xs font-semibold cursor-pointer"
+                      onClick={() => photoInputRef.current?.click()}
+                      className="editorial-btn btn-edit px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                      aria-label={form.avatarPhoto ? (isEn ? 'Change Photo' : 'Ganti Foto') : (isEn ? 'Choose Photo' : 'Pilih Foto')}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>{isEn ? 'Remove Photo' : 'Hapus Foto'}</span>
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{form.avatarPhoto ? (isEn ? 'Change' : 'Ganti') : (isEn ? 'Upload' : 'Unggah')}</span>
                     </button>
-                  )}
-                </div>
+                    {form.avatarPhoto && (
+                      <button
+                        type="button"
+                        onClick={handleRemovePhoto}
+                        className="editorial-btn btn-danger-soft w-8 h-8 p-0 cursor-pointer"
+                        aria-label={isEn ? 'Remove Photo' : 'Hapus Foto'}
+                        title={isEn ? 'Remove Photo' : 'Hapus Foto'}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
             {photoError && (
-              <p className="text-xs text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 rounded-2xl">
+              <p className="mx-4 mb-4 sm:mx-5 sm:mb-5 text-xs text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 rounded-2xl">
                 {photoError}
               </p>
             )}
@@ -617,39 +640,7 @@ export const SettingsModule: React.FC = () => {
               )}
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
-                {isEn ? 'Theme' : 'Tema'}
-              </label>
-              <DropdownSelect
-                value={form.theme === 'dark' ? 'dark' : 'light'}
-                onChange={(val) => handleThemeChange(val === 'dark' ? 'dark' : 'light')}
-                ariaLabel={isEn ? 'Theme' : 'Tema'}
-                className="w-full px-3.5 py-2.5 text-sm"
-                options={[
-                  { value: 'light', label: isEn ? 'Light Mode' : 'Mode Terang' },
-                  { value: 'dark', label: isEn ? 'Dark Mode' : 'Mode Gelap' },
-                ]}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
-                {isEn ? 'Language' : 'Bahasa'}
-              </label>
-              <DropdownSelect
-                value={form.language || resolvedLanguage}
-                onChange={(val) => handleLanguageChange(val as AppLanguage)}
-                ariaLabel={isEn ? 'Language' : 'Bahasa'}
-                className="w-full px-3.5 py-2.5 text-sm"
-                options={[
-                  { value: 'id', label: 'Bahasa Indonesia' },
-                  { value: 'en', label: 'English' },
-                ]}
-              />
-            </div>
-
-            <div>
+            <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                 {isEn ? 'Date Format' : 'Format Tanggal'}
               </label>
@@ -673,37 +664,143 @@ export const SettingsModule: React.FC = () => {
                 ]}
               />
             </div>
+          </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
-                {isEn ? 'Device Notifications' : 'Notifikasi Perangkat'}
-              </label>
-              <DropdownSelect
-                value={form.deviceNotifications !== false ? 'on' : 'off'}
-                onChange={(val) => void handleDeviceNotifChange(val === 'on')}
-                ariaLabel={isEn ? 'Device Notifications' : 'Notifikasi Perangkat'}
-                className="w-full px-3.5 py-2.5 text-sm"
-                options={[
-                  { value: 'on', label: isEn ? 'Enabled (All Alerts)' : 'Aktif (Semua Notifikasi)' },
-                  { value: 'off', label: isEn ? 'Disabled' : 'Nonaktif' },
-                ]}
-              />
+          {/* Quick 2-option Toggles: Theme, Language, Notifications, Alarm */}
+          <div className="paper-well divide-y divide-[#DCE1F7] dark:divide-[#293052] overflow-hidden">
+            {/* Tema */}
+            <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-white/80 dark:bg-[#161A2E]/80 border border-[#DCE1F7] dark:border-[#293052] text-[#746DF0] dark:text-[#9C96FB] shrink-0">
+                  {form.theme === 'dark' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-semibold text-[#14162D] dark:text-[#F0F2FF]">
+                    {isEn ? 'Theme' : 'Tema'}
+                  </p>
+                  <p className="text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
+                    {form.theme === 'dark'
+                      ? isEn ? 'Dark' : 'Gelap'
+                      : isEn ? 'Light' : 'Terang'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.theme === 'dark'}
+                aria-label={isEn ? 'Toggle dark theme' : 'Ganti tema gelap atau terang'}
+                onClick={() => handleThemeChange(form.theme === 'dark' ? 'light' : 'dark')}
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 cursor-pointer ${
+                  form.theme === 'dark'
+                    ? 'bg-[#746DF0] dark:bg-[#9C96FB] border-transparent'
+                    : 'bg-[#E5E8F7] dark:bg-[#232846] border-[#D0D6F0] dark:border-[#323A63]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                    form.theme === 'dark' ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
-                {isEn ? 'Timer Alarm Sound' : 'Suara Alarm Timer'}
-              </label>
-              <DropdownSelect
-                value={form.timerSound !== false ? 'on' : 'off'}
-                onChange={(val) => handleTimerSoundChange(val === 'on')}
-                ariaLabel={isEn ? 'Timer Alarm Sound' : 'Suara Alarm Timer'}
-                className="w-full px-3.5 py-2.5 text-sm"
-                options={[
-                  { value: 'on', label: isEn ? 'On (30s Loud Alarm)' : 'Aktif (Alarm Keras 30 Detik)' },
-                  { value: 'off', label: isEn ? 'Muted' : 'Senyap' },
-                ]}
-              />
+            {/* Bahasa */}
+            <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-white/80 dark:bg-[#161A2E]/80 border border-[#DCE1F7] dark:border-[#293052] text-[#746DF0] dark:text-[#9C96FB] shrink-0">
+                  <Globe className="w-4 h-4" />
+                </span>
+                <p className="text-xs sm:text-sm font-semibold text-[#14162D] dark:text-[#F0F2FF]">
+                  {isEn ? 'Language' : 'Bahasa'}
+                </p>
+              </div>
+              <div
+                role="group"
+                aria-label={isEn ? 'Language toggle' : 'Pilihan bahasa'}
+                className="inline-flex items-center p-0.5 rounded-full border border-[#DCE1F7] dark:border-[#293052] bg-white/80 dark:bg-[#161A2E]/80 shrink-0"
+              >
+                {(['id', 'en'] as const).map((lang) => {
+                  const active = (form.language || resolvedLanguage) === lang;
+                  return (
+                    <button
+                      key={lang}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        if (!active) handleLanguageChange(lang);
+                      }}
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#746DF0] dark:bg-[#9C96FB] text-white dark:text-[#12152A] shadow-xs'
+                          : 'text-[#6A7198] dark:text-[#8E95BD] hover:text-[#14162D] dark:hover:text-[#F0F2FF]'
+                      }`}
+                    >
+                      {lang}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Notifikasi Perangkat */}
+            <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-white/80 dark:bg-[#161A2E]/80 border border-[#DCE1F7] dark:border-[#293052] text-[#746DF0] dark:text-[#9C96FB] shrink-0">
+                  {form.deviceNotifications !== false ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4 opacity-70" />}
+                </span>
+                <p className="text-xs sm:text-sm font-semibold text-[#14162D] dark:text-[#F0F2FF]">
+                  {isEn ? 'Notifications' : 'Notifikasi'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.deviceNotifications !== false}
+                aria-label={isEn ? 'Toggle device notifications' : 'Aktifkan atau nonaktifkan notifikasi perangkat'}
+                onClick={() => void handleDeviceNotifChange(form.deviceNotifications === false)}
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 cursor-pointer ${
+                  form.deviceNotifications !== false
+                    ? 'bg-[#746DF0] dark:bg-[#9C96FB] border-transparent'
+                    : 'bg-[#E5E8F7] dark:bg-[#232846] border-[#D0D6F0] dark:border-[#323A63]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                    form.deviceNotifications !== false ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Suara Alarm Timer */}
+            <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-white/80 dark:bg-[#161A2E]/80 border border-[#DCE1F7] dark:border-[#293052] text-[#746DF0] dark:text-[#9C96FB] shrink-0">
+                  {form.timerSound !== false ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 opacity-70" />}
+                </span>
+                <p className="text-xs sm:text-sm font-semibold text-[#14162D] dark:text-[#F0F2FF]">
+                  {isEn ? 'Alarm Sound' : 'Suara Alarm'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.timerSound !== false}
+                aria-label={isEn ? 'Toggle timer alarm sound' : 'Aktifkan atau matikan suara alarm timer'}
+                onClick={() => handleTimerSoundChange(form.timerSound === false)}
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 cursor-pointer ${
+                  form.timerSound !== false
+                    ? 'bg-[#746DF0] dark:bg-[#9C96FB] border-transparent'
+                    : 'bg-[#E5E8F7] dark:bg-[#232846] border-[#D0D6F0] dark:border-[#323A63]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                    form.timerSound !== false ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
             </div>
           </div>
 
@@ -801,31 +898,27 @@ export const SettingsModule: React.FC = () => {
                 </div>
               </div>
             )}
-
-            <p className="text-[11px] text-[#4B5174] dark:text-[#A3AADF] leading-relaxed">
-              {isEn
-                ? 'Calendar events with custom alert times keep their own schedule.'
-                : 'Acara kalender yang sudah diatur jam pengingatnya sendiri tetap mengikuti jadwal khususnya.'}
-            </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[#DCE1F7] dark:border-[#293052]">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => void handleTestNotification()}
-                className="editorial-btn editorial-secondary px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                className="editorial-btn editorial-secondary w-9 h-9 p-0 cursor-pointer"
+                title={isEn ? 'Test Device Notification' : 'Uji Notifikasi Perangkat'}
+                aria-label={isEn ? 'Test Device Notification' : 'Uji Notifikasi Perangkat'}
               >
-                <BellRing className="w-3.5 h-3.5" />
-                <span>{isEn ? 'Test Device Notification' : 'Uji Notifikasi Perangkat'}</span>
+                <BellRing className="w-4 h-4" />
               </button>
 
               <button
                 type="button"
                 onClick={handleTestAlarmSound}
-                className="editorial-btn editorial-secondary px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                className="editorial-btn editorial-secondary px-3 h-9 text-xs font-semibold cursor-pointer"
+                title={isEn ? 'Test Timer Alarm' : 'Uji Suara Alarm'}
               >
-                <span>{isEn ? 'Test Loud Alarm' : 'Uji Suara Timer'}</span>
+                <span>{isEn ? 'Test Alarm' : 'Uji Alarm'}</span>
               </button>
             </div>
 
@@ -885,37 +978,9 @@ export const SettingsModule: React.FC = () => {
           </div>
 
           <div className="card-summary-vibrant p-5 sm:p-6 space-y-4">
-            <div>
-              <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
-                {isEn ? 'Save & Restore Data' : 'Simpan & Pulihkan Data'}
-              </h3>
-              <p className="text-xs text-[#6A7198] dark:text-[#8E95BD] mt-1">
-                {isEn
-                  ? 'Download a report or keep a personal backup file.'
-                  : 'Unduh laporan rapi atau simpan cadangan data Anda.'}
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-white/80 dark:border-white/10 bg-white/75 dark:bg-[#1D223B]/80 p-4 space-y-2.5 text-xs">
-              <div className="flex items-start gap-2.5">
-                <FileSpreadsheet className="w-4 h-4 text-[#0D9D8E] dark:text-[#6DE2D5] shrink-0 mt-0.5" />
-                <p className="text-[#4B5174] dark:text-[#BFC4E2] leading-relaxed">
-                  <strong className="text-[#14162D] dark:text-[#F0F2FF]">Excel (.xlsx):</strong>{' '}
-                  {isEn
-                    ? 'Clean report ready to open or print.'
-                    : 'Laporan rapi untuk dibaca atau dicetak.'}
-                </p>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <FileJson className="w-4 h-4 text-[#3B9EE8] dark:text-[#87BAFA] shrink-0 mt-0.5" />
-                <p className="text-[#4B5174] dark:text-[#BFC4E2] leading-relaxed">
-                  <strong className="text-[#14162D] dark:text-[#F0F2FF]">Backup (.json):</strong>{' '}
-                  {isEn
-                    ? 'Restore all your data anytime.'
-                    : 'File cadangan untuk memulihkan seluruh data.'}
-                </p>
-              </div>
-            </div>
+            <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-[#F0F2FF]">
+              {isEn ? 'Data & Backup' : 'Data & Cadangan'}
+            </h3>
 
             {importError && (
               <p className="text-xs text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 rounded-2xl">
@@ -923,14 +988,14 @@ export const SettingsModule: React.FC = () => {
               </p>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2.5">
               <button
                 type="button"
-                onClick={handleExportXlsx}
+                onClick={() => void handleExportXlsx()}
                 className="editorial-btn btn-export sm:col-span-2 lg:col-span-1 xl:col-span-2 w-full px-4 py-2.5 text-xs font-semibold cursor-pointer"
               >
                 <FileSpreadsheet className="w-4 h-4" />
-                <span>{isEn ? 'Download Excel (.xlsx)' : 'Unduh Excel (.xlsx)'}</span>
+                <span>Excel (.xlsx)</span>
               </button>
 
               <button
@@ -939,7 +1004,7 @@ export const SettingsModule: React.FC = () => {
                 className="editorial-btn btn-export-soft w-full px-4 py-2.5 text-xs font-semibold cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                <span>{isEn ? 'Save Backup' : 'Simpan Cadangan'}</span>
+                <span>{isEn ? 'Backup (.json)' : 'Cadangan (.json)'}</span>
               </button>
 
               <button
@@ -948,7 +1013,7 @@ export const SettingsModule: React.FC = () => {
                 className="editorial-btn btn-export-soft w-full px-4 py-2.5 text-xs font-semibold cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
-                <span>{isEn ? 'Restore Backup' : 'Pulihkan Data'}</span>
+                <span>{isEn ? 'Restore' : 'Pulihkan'}</span>
               </button>
               <input
                 ref={fileInputRef}
@@ -961,21 +1026,17 @@ export const SettingsModule: React.FC = () => {
           </div>
 
           <div className="card-calendar-vibrant border-[#F5BED0] dark:border-[#532B43] p-5 sm:p-6 flex items-center justify-between gap-4">
-            <div>
-              <h3 className="font-display text-sm sm:text-base font-bold text-[#B83259] dark:text-[#F69AB6]">
-                {isEn ? 'Clear All Data' : 'Hapus Semua Data'}
-              </h3>
-              <p className="text-xs text-[#6A7198] dark:text-[#8E95BD] mt-0.5">
-                {isEn ? 'Start fresh from empty workspace' : 'Kosongkan isi akun dan mulai dari awal'}
-              </p>
-            </div>
+            <h3 className="font-display text-sm sm:text-base font-bold text-[#B83259] dark:text-[#F69AB6]">
+              {isEn ? 'Reset Data' : 'Hapus Semua Data'}
+            </h3>
             <button
               type="button"
               onClick={handleReset}
-              className="editorial-btn btn-danger px-4 py-2 text-xs font-semibold cursor-pointer shrink-0"
+              className="editorial-btn btn-danger w-9 h-9 p-0 cursor-pointer shrink-0"
+              aria-label={isEn ? 'Reset all data' : 'Kosongkan semua data'}
+              title={isEn ? 'Reset all data' : 'Kosongkan semua data'}
             >
               <RotateCcw className="w-4 h-4" />
-              <span>{isEn ? 'Reset' : 'Kosongkan'}</span>
             </button>
           </div>
         </div>

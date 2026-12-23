@@ -1,7 +1,7 @@
 import React from 'react';
 import { UserSettings } from '../../types/lifesync';
 
-export interface DailysAvatarPreset {
+export interface DailystAvatarPreset {
   id: string;
   label: string;
   labelEn: string;
@@ -9,7 +9,7 @@ export interface DailysAvatarPreset {
   render: (initials: string) => React.ReactNode;
 }
 
-export const DAILYS_AVATARS: DailysAvatarPreset[] = [
+export const DAILYST_AVATARS: DailystAvatarPreset[] = [
   {
     id: 'initials',
     label: 'Inisial',
@@ -154,8 +154,8 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   }
 
   const preset =
-    DAILYS_AVATARS.find((p) => p.id === (settings.avatarPreset || 'initials')) ||
-    DAILYS_AVATARS[0];
+    DAILYST_AVATARS.find((p) => p.id === (settings.avatarPreset || 'initials')) ||
+    DAILYST_AVATARS[0];
 
   return (
     <div

@@ -41,7 +41,7 @@ import {
   unlockAlarmAudio,
 } from '../../utils/deviceNotifications';
 import { UserAvatar } from '../ui/UserAvatar';
-import { DailysLogo } from '../ui/DailysLogo';
+import { DailystLogo } from '../ui/DailystLogo';
 
 interface TopbarProps {
   onOpenMobileNav: () => void;
@@ -88,6 +88,8 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
     setActiveModule,
     setCommandOpen,
     focusTimer,
+    timerAlarmRinging,
+    stopTimerAlarm,
     resolvedLanguage,
     showToast,
     markAllNotificationsRead,
@@ -289,7 +291,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
     );
   };
 
-  const userName = data.settings.userName || 'Dailys';
+  const userName = data.settings.userName || 'Dailyst';
 
   const fmtSec = (sec: number) => {
     const m = Math.floor(sec / 60);
@@ -315,9 +317,9 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
             type="button"
             onClick={() => setActiveModule('dashboard')}
             className="flex items-center min-w-0 cursor-pointer active:scale-95 transition-transform shrink-0"
-            title={isEn ? 'Dailys — Home' : 'Dailys — Beranda'}
+            title={isEn ? 'Dailyst — Home' : 'Dailyst — Beranda'}
           >
-            <DailysLogo markClassName="w-7 h-7 sm:w-8 sm:h-8" textClassName="text-sm sm:text-base" tone="badge" />
+            <DailystLogo markClassName="w-7 h-7 sm:w-8 sm:h-8" textClassName="text-sm sm:text-base" tone="badge" />
           </button>
         </div>
 
@@ -361,6 +363,18 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
             >
               <Timer className="w-3.5 h-3.5 shrink-0" />
               <span>{fmtSec(focusTimer.secondsLeft)}</span>
+            </button>
+          )}
+
+          {timerAlarmRinging && (
+            <button
+              type="button"
+              onClick={stopTimerAlarm}
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full btn-danger flex items-center justify-center animate-pulse active:scale-90 cursor-pointer shrink-0"
+              aria-label={isEn ? 'Mute alarm' : 'Matikan suara'}
+              title={isEn ? 'Mute alarm' : 'Matikan suara'}
+            >
+              <VolumeX className="w-4 h-4" />
             </button>
           )}
 
@@ -468,9 +482,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                       <div className="px-4 py-6 text-center space-y-1">
                         <Clock className="w-5 h-5 mx-auto text-[#7C82A6] opacity-70" />
                         <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
-                          {isEn
-                            ? 'No notification history yet. Alerts across all features will appear here.'
-                            : 'Belum ada riwayat notifikasi. Pengingat dari seluruh fitur akan tersimpan di sini.'}
+                          {isEn ? 'No notifications yet.' : 'Belum ada notifikasi.'}
                         </p>
                       </div>
                     ) : (
@@ -610,17 +622,25 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileNav }) => {
                     <button
                       type="button"
                       onClick={handleToggleTimerSound}
-                      className={`editorial-btn px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer ${
+                      className={`editorial-btn w-8 h-8 p-0 shrink-0 cursor-pointer ${
                         data.settings.timerSound !== false ? 'btn-income-soft' : 'editorial-secondary'
                       }`}
-                      title={isEn ? 'Toggle timer alarm sound' : 'Suara alarm timer'}
+                      title={
+                        data.settings.timerSound !== false
+                          ? isEn
+                            ? 'Sound On'
+                            : 'Suara Aktif'
+                          : isEn
+                          ? 'Muted'
+                          : 'Senyap'
+                      }
+                      aria-label={isEn ? 'Toggle timer alarm sound' : 'Suara alarm timer'}
                     >
                       {data.settings.timerSound !== false ? (
                         <Volume2 className="w-3.5 h-3.5" />
                       ) : (
                         <VolumeX className="w-3.5 h-3.5" />
                       )}
-                      <span>{data.settings.timerSound !== false ? (isEn ? 'Sound On' : 'Suara Aktif') : isEn ? 'Muted' : 'Senyap'}</span>
                     </button>
                   </div>
                 </div>

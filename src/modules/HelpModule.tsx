@@ -64,7 +64,7 @@ export const HelpModule: React.FC = () => {
     : [
         {
           id: 'faq-reset',
-          question: 'Bagaimana jika saya lupa password akun Dailys?',
+          question: 'Bagaimana jika saya lupa password akun Dailyst?',
           answer:
             'Hubungi Layanan Pelanggan (CS) melalui WhatsApp (+62 819-9752-5144) sambil menyertakan ID Registrasi Anda. Setelah direset oleh Admin, buka tab "Buat Password", masukkan ID Registrasi Anda, lalu buat password baru—atau gunakan kembali password yang sama. Seluruh data tugas, jadwal, catatan, dan keuangan Anda tetap aman 100%.',
         },
@@ -78,7 +78,7 @@ export const HelpModule: React.FC = () => {
           id: 'faq-export',
           question: 'Apa perbedaan ekspor file .xlsx dan .json di menu Pengaturan?',
           answer:
-            'File .xlsx (Excel) dirancang untuk laporan, mencetak, dan mengolah data secara rapi di Microsoft Excel atau Google Sheets (bersifat satu arah, tidak dapat diimpor kembali). File .json adalah cadangan penuh seluruh data Dailys yang dapat diimpor kembali kapan saja lewat tombol "Impor JSON" untuk memulihkan atau memindahkan data.',
+            'File .xlsx (Excel) dirancang untuk laporan, mencetak, dan mengolah data secara rapi di Microsoft Excel atau Google Sheets (bersifat satu arah, tidak dapat diimpor kembali). File .json adalah cadangan penuh seluruh data Dailyst yang dapat diimpor kembali kapan saja lewat tombol "Impor JSON" untuk memulihkan atau memindahkan data.',
         },
         {
           id: 'faq-privacy',

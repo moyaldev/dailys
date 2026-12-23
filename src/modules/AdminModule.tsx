@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import {
   Check,
   Copy,
+  Edit2,
   FileSpreadsheet,
   KeyRound,
   Plus,
@@ -13,6 +14,7 @@ import {
   Trash2,
   UserCheck,
   UserX,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLifeSync } from '../context/LifeSyncContext';
@@ -25,6 +27,7 @@ import {
   normalizeRegistrationId,
   resetRegistrationPasswordInPlace,
   toggleRegistrationStatus,
+  updateRegistrationBuyerLabel,
 } from '../lib/authService';
 import { RegistrationDoc, RegistrationStatus } from '../types/auth';
 import { getTodayISO } from '../utils/storage';
@@ -52,6 +55,9 @@ export const AdminModule: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [recentlyCreated, setRecentlyCreated] = useState<string[]>([]);
   const [cleaningLegacy, setCleaningLegacy] = useState(false);
+  const [editingBuyerId, setEditingBuyerId] = useState<string | null>(null);
+  const [editingBuyerValue, setEditingBuyerValue] = useState('');
+  const [savingBuyer, setSavingBuyer] = useState(false);
 
   const loadList = useCallback(async () => {
     if (!isAdmin) return;
@@ -146,18 +152,18 @@ export const AdminModule: React.FC = () => {
     const isReset = (reg.resetVersion || 0) > 0 && reg.status === 'pending';
     const message = isEn
       ? [
-          'Dailys Access (Pro Plan)',
+          'Dailyst Access (Pro Plan)',
           `Registration ID: ${reg.registrationId}`,
           isReset
-            ? 'Instructions: Open Dailys, choose the "Create Password" tab, enter the Registration ID above, and create a new password (or reuse your previous password). All your data remains safe.'
-            : 'Instructions: Open Dailys, choose the "Create Password" tab, enter the Registration ID above, and create a personal password of at least 8 characters.',
+            ? 'Instructions: Open Dailyst, choose the "Create Password" tab, enter the Registration ID above, and create a new password (or reuse your previous password). All your data remains safe.'
+            : 'Instructions: Open Dailyst, choose the "Create Password" tab, enter the Registration ID above, and create a personal password of at least 8 characters.',
         ].join('\n')
       : [
-          'Akses Dailys (Paket Pro)',
+          'Akses Dailyst (Paket Pro)',
           `ID Registrasi: ${reg.registrationId}`,
           isReset
-            ? 'Petunjuk: Buka aplikasi Dailys, pilih tab "Buat Password", masukkan ID Registrasi di atas, lalu buat password baru (atau gunakan kembali password sebelumnya). Seluruh data Anda tetap aman.'
-            : 'Petunjuk: Buka aplikasi Dailys, pilih tab "Buat Password", masukkan ID Registrasi di atas, dan buat password pribadi minimal 8 karakter.',
+            ? 'Petunjuk: Buka aplikasi Dailyst, pilih tab "Buat Password", masukkan ID Registrasi di atas, lalu buat password baru (atau gunakan kembali password sebelumnya). Seluruh data Anda tetap aman.'
+            : 'Petunjuk: Buka aplikasi Dailyst, pilih tab "Buat Password", masukkan ID Registrasi di atas, dan buat password pribadi minimal 8 karakter.',
         ].join('\n');
     void handleCopyText(
       message,
@@ -190,6 +196,40 @@ export const AdminModule: React.FC = () => {
       await loadList();
     } catch {
       showToast(isEn ? 'Failed to update Registration ID status.' : 'Gagal mengubah status ID Registrasi.', 'error');
+    }
+  };
+
+  const startEditBuyer = (reg: RegistrationDoc) => {
+    setEditingBuyerId(reg.registrationId);
+    setEditingBuyerValue(reg.buyerLabel || '');
+  };
+
+  const cancelEditBuyer = () => {
+    setEditingBuyerId(null);
+    setEditingBuyerValue('');
+  };
+
+  const handleSaveBuyerLabel = async (reg: RegistrationDoc) => {
+    if (savingBuyer) return;
+    const nextLabel = editingBuyerValue.trim().slice(0, 80);
+    if (nextLabel === (reg.buyerLabel || '').trim()) {
+      cancelEditBuyer();
+      return;
+    }
+    setSavingBuyer(true);
+    try {
+      const saved = await updateRegistrationBuyerLabel(reg.registrationId, nextLabel);
+      setRegistrations((prev) =>
+        prev.map((item) =>
+          item.registrationId === reg.registrationId ? { ...item, buyerLabel: saved } : item
+        )
+      );
+      showToast(isEn ? 'Buyer info updated.' : 'Info pembeli berhasil diperbarui.');
+      cancelEditBuyer();
+    } catch {
+      showToast(isEn ? 'Failed to update buyer info.' : 'Gagal memperbarui info pembeli.', 'error');
+    } finally {
+      setSavingBuyer(false);
     }
   };
 
@@ -241,8 +281,8 @@ export const AdminModule: React.FC = () => {
     requestConfirm({
       title: isEn ? 'Clean Up Legacy Data' : 'Bersihkan Sisa Data Lama',
       message: isEn
-        ? 'Deletes all unused legacy system documents. Your current Dailys account data will not be affected.'
-        : 'Menghapus seluruh dokumen sisa dari sistem versi lama yang sudah tidak terpakai. Data akun Dailys terbaru Anda tidak akan terpengaruh.',
+        ? 'Deletes all unused legacy system documents. Your current Dailyst account data will not be affected.'
+        : 'Menghapus seluruh dokumen sisa dari sistem versi lama yang sudah tidak terpakai. Data akun Dailyst terbaru Anda tidak akan terpengaruh.',
       confirmLabel: isEn ? 'Clean Up Legacy Data' : 'Bersihkan Data Lama',
       danger: true,
       onConfirm: async () => {
@@ -302,7 +342,7 @@ export const AdminModule: React.FC = () => {
       const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, isEn ? 'Registration IDs' : 'ID Registrasi');
-      XLSX.writeFile(wb, `Dailys-${isEn ? 'Registration' : 'Registrasi'}-${getTodayISO()}.xlsx`);
+      XLSX.writeFile(wb, `Dailyst-${isEn ? 'Registration' : 'Registrasi'}-${getTodayISO()}.xlsx`);
       showToast(isEn ? 'Registration IDs exported to Excel (.xlsx).' : 'Daftar ID Registrasi diekspor ke Excel (.xlsx).');
     } catch {
       showToast(isEn ? 'Failed to export Excel.' : 'Gagal mengekspor Excel.', 'error');
@@ -341,8 +381,8 @@ export const AdminModule: React.FC = () => {
           </h2>
           <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
             {isEn
-              ? 'Create, monitor, disable, or reset Dailys Pro buyer access directly.'
-              : 'Buat, pantau, nonaktifkan, atau reset akses pembeli Dailys Pro secara langsung.'}
+              ? 'Create, monitor, disable, or reset Dailyst Pro buyer access directly.'
+              : 'Buat, pantau, nonaktifkan, atau reset akses pembeli Dailyst Pro secara langsung.'}
           </p>
         </div>
 
@@ -685,8 +725,65 @@ export const AdminModule: React.FC = () => {
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
-                        <span>{reg.buyerLabel || (isEn ? 'No buyer label' : 'Tanpa label pembeli')}</span>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
+                        {editingBuyerId === reg.registrationId ? (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              void handleSaveBuyerLabel(reg);
+                            }}
+                            className="inline-flex items-center gap-1.5"
+                          >
+                            <input
+                              type="text"
+                              autoFocus
+                              maxLength={80}
+                              disabled={savingBuyer}
+                              value={editingBuyerValue}
+                              onChange={(e) => setEditingBuyerValue(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') cancelEditBuyer();
+                              }}
+                              placeholder={isEn ? 'Buyer label...' : 'Label pembeli...'}
+                              aria-label={isEn ? 'Edit buyer label' : 'Ubah label pembeli'}
+                              className="editorial-input px-2.5 py-1 text-[11px] w-44 sm:w-52 bg-white dark:bg-[#14182B]"
+                            />
+                            <button
+                              type="submit"
+                              disabled={savingBuyer}
+                              aria-label={isEn ? 'Save buyer label' : 'Simpan label pembeli'}
+                              title={isEn ? 'Save' : 'Simpan'}
+                              className="w-6 h-6 rounded-full flex items-center justify-center bg-[#746DF0] dark:bg-[#9C96FB] text-white dark:text-[#12152A] cursor-pointer disabled:opacity-50"
+                            >
+                              <Check className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingBuyer}
+                              onClick={cancelEditBuyer}
+                              aria-label={isEn ? 'Cancel edit' : 'Batal ubah'}
+                              title={isEn ? 'Cancel' : 'Batal'}
+                              className="w-6 h-6 rounded-full flex items-center justify-center border border-[#DCE1F7] dark:border-[#293052] text-[#7C82A6] hover:text-[#14162D] dark:hover:text-white cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </form>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className={reg.buyerLabel ? 'text-[#4B5174] dark:text-[#BFC4E2] font-medium' : ''}>
+                              {reg.buyerLabel || (isEn ? 'No buyer label' : 'Tanpa label pembeli')}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => startEditBuyer(reg)}
+                              aria-label={isEn ? 'Edit buyer info' : 'Edit info pembeli'}
+                              title={isEn ? 'Edit buyer info' : 'Edit info pembeli'}
+                              className="w-5 h-5 rounded-full inline-flex items-center justify-center text-[#7C82A6] hover:text-[#746DF0] dark:hover:text-[#9C96FB] hover:bg-[#ECEAFF] dark:hover:bg-[#252B4A] transition-colors cursor-pointer"
+                            >
+                              <Edit2 className="w-3 h-3" />
+                            </button>
+                          </span>
+                        )}
                         <span>&middot;</span>
                         <span>
                           {isEn ? 'Created' : 'Dibuat'} {formatTimestamp(reg.createdAt)}

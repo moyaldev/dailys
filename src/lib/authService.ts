@@ -19,6 +19,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -93,12 +94,15 @@ export function clearSensitiveBrowserStorage(): void {
         key === 'lifesync_data_v1' ||
         key === 'dailyhub_data_v1' ||
         key === 'dailys_data_v1' ||
+        key === 'dailyst_data_v1' ||
         key.startsWith('lifesync_ws_cache_') ||
         key.startsWith('dailyhub_ws_cache_') ||
         key.startsWith('dailys_ws_cache_') ||
+        key.startsWith('dailyst_ws_cache_') ||
         key.startsWith('lifesync_admin_bootstrapped_') ||
         key.startsWith('dailyhub_admin_bootstrapped_') ||
-        key.startsWith('dailys_admin_bootstrapped_')
+        key.startsWith('dailys_admin_bootstrapped_') ||
+        key.startsWith('dailyst_admin_bootstrapped_')
       ) {
         toRemove.push(key);
       }
@@ -674,6 +678,22 @@ export async function createCustomRegistration(opts: {
   } catch (err) {
     if (err instanceof Error && (err.message.includes('sudah ada') || err.message.includes('already exists'))) throw err;
     handleFirestoreError(err, OperationType.CREATE, `${LICENSES_COL}/${regId}`);
+  }
+}
+
+export async function updateRegistrationBuyerLabel(
+  registrationId: string,
+  buyerLabel: string
+): Promise<string> {
+  const cleanLabel = buyerLabel.trim().slice(0, 80);
+  try {
+    await updateDoc(doc(db, LICENSES_COL, registrationId), {
+      buyerLabel: cleanLabel,
+      updatedAt: serverTimestamp(),
+    });
+    return cleanLabel;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `${LICENSES_COL}/${registrationId}`);
   }
 }
 

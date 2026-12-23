@@ -136,6 +136,8 @@ export const TasksModule: React.FC = () => {
   const [subtaskDrafts, setSubtaskDrafts] = useState<SubTask[]>([]);
   const [newSubtaskText, setNewSubtaskText] = useState('');
   const [inlineSubtaskDraft, setInlineSubtaskDraft] = useState<Record<string, string>>({});
+  const [editingSubtask, setEditingSubtask] = useState<{ taskId: string; subId: string; text: string } | null>(null);
+  const [editingDraftSub, setEditingDraftSub] = useState<{ id: string; text: string } | null>(null);
   const [syncToCalendarEvent, setSyncToCalendarEvent] = useState(false);
   const [form, setForm] = useState({
     title: '',
@@ -191,6 +193,7 @@ export const TasksModule: React.FC = () => {
     setTaskKind(defaultKind);
     setSubtaskDrafts([]);
     setNewSubtaskText('');
+    setEditingDraftSub(null);
     setSyncToCalendarEvent(false);
     setForm({
       title: '',
@@ -216,6 +219,7 @@ export const TasksModule: React.FC = () => {
     setTaskKind(task.isBlock ? 'block' : 'todo');
     setSubtaskDrafts(task.subtasks ? [...task.subtasks] : []);
     setNewSubtaskText('');
+    setEditingDraftSub(null);
     setSyncToCalendarEvent(false);
     setForm({
       title: task.title,
@@ -597,6 +601,36 @@ export const TasksModule: React.FC = () => {
     setInlineSubtaskDraft((prev) => ({ ...prev, [task.id]: '' }));
   };
 
+  const saveSubtaskEditInline = () => {
+    if (!editingSubtask) return;
+    const nextTitle = editingSubtask.text.trim();
+    const { taskId, subId } = editingSubtask;
+    setEditingSubtask(null);
+    if (!nextTitle) return;
+    const now = new Date().toISOString();
+    updateData((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) =>
+        t.id === taskId
+          ? {
+              ...t,
+              subtasks: (t.subtasks || []).map((s) => (s.id === subId ? { ...s, title: nextTitle } : s)),
+              updatedAt: now,
+            }
+          : t
+      ),
+    }));
+  };
+
+  const saveDraftSubtaskEdit = () => {
+    if (!editingDraftSub) return;
+    const nextTitle = editingDraftSub.text.trim();
+    const { id } = editingDraftSub;
+    setEditingDraftSub(null);
+    if (!nextTitle) return;
+    setSubtaskDrafts((prev) => prev.map((s) => (s.id === id ? { ...s, title: nextTitle } : s)));
+  };
+
   const deleteSubtaskFromTask = (task: Task, subId: string) => {
     const now = new Date().toISOString();
     updateData((prev) => ({
@@ -808,22 +842,22 @@ export const TasksModule: React.FC = () => {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-        <div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF] tracking-tight">
             {isEn ? 'Tasks' : 'Tugas'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] mt-0.5 sm:mt-1 tabular-nums">
-            {data.tasks.filter((t) => t.status !== 'selesai').length} {isEn ? 'active' : 'aktif'} · {todayFocusTotalMin} {isEn ? 'min focus today' : 'mnt fokus hari ini'}
+          <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] mt-0.5 tabular-nums truncate">
+            {data.tasks.filter((t) => t.status !== 'selesai').length} {isEn ? 'active' : 'aktif'} · {todayFocusTotalMin} {isEn ? 'min' : 'mnt'}
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {scope !== 'belanja_rumah' && (
             <DropdownSelect
               value={viewMode}
               onChange={(val) => setViewMode(val as 'list' | 'matrix' | 'kanban')}
               ariaLabel={isEn ? 'Task view mode' : 'Mode tampilan tugas'}
-              className="w-full sm:w-auto min-h-[38px] sm:min-h-[40px] px-3 py-1.5 text-xs font-semibold"
+              className="min-h-[38px] sm:min-h-[40px] px-3 py-1.5 text-xs font-semibold"
               options={[
                 { value: 'list', label: isEn ? 'List' : 'Daftar' },
                 { value: 'matrix', label: isEn ? 'Priority' : 'Prioritas' },
@@ -831,24 +865,24 @@ export const TasksModule: React.FC = () => {
               ]}
             />
           )}
-          <div className="grid grid-cols-2 sm:flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openCreateModal(undefined, undefined, 'block')}
-              className="editorial-btn editorial-secondary justify-center min-h-[38px] sm:min-h-[40px] px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs font-semibold whitespace-nowrap cursor-pointer"
-            >
-              <Layers className="w-4 h-4 shrink-0" />
-              <span>{isEn ? 'Task Block' : 'Blok Tugas'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openCreateModal(undefined, undefined, 'todo')}
-              className="editorial-btn editorial-primary justify-center min-h-[38px] sm:min-h-[40px] px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold whitespace-nowrap cursor-pointer"
-            >
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>{isEn ? 'New To-Do' : 'To-Do Baru'}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => openCreateModal(undefined, undefined, 'block')}
+            className="editorial-btn editorial-secondary w-9 h-9 sm:w-10 sm:h-10 p-0 cursor-pointer"
+            title={isEn ? 'Task Block' : 'Blok Tugas'}
+            aria-label={isEn ? 'Task Block' : 'Blok Tugas'}
+          >
+            <Layers className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => openCreateModal(undefined, undefined, 'todo')}
+            className="editorial-btn editorial-primary w-9 h-9 sm:w-10 sm:h-10 p-0 cursor-pointer"
+            title={isEn ? 'New To-Do' : 'To-Do Baru'}
+            aria-label={isEn ? 'New To-Do' : 'To-Do Baru'}
+          >
+            <Plus className="w-4 h-4" />
+          </button>
         </div>
       </div>
 
@@ -856,9 +890,6 @@ export const TasksModule: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         <div className="lg:col-span-8 min-w-0 space-y-4 sm:space-y-5">
           <div className="flex items-center gap-2">
-            <label htmlFor="tasks-scope-select" className="text-xs font-semibold text-[#7C82A6] dark:text-[#858CB2] shrink-0">
-              {isEn ? 'View' : 'Tampilkan'}
-            </label>
             <DropdownSelect
               id="tasks-scope-select"
               value={scope}
@@ -1349,35 +1380,23 @@ export const TasksModule: React.FC = () => {
                   })}
                 </div>
               ) : data.tasks.length === 0 ? (
-                <div className="space-y-3">
-                  <EmptyState
-                    icon={CheckSquare}
-                    title={isEn ? 'No tasks yet' : 'Belum ada tugas'}
-                    description={
-                      isEn
-                        ? 'Create a direct to-do item or group multiple to-dos inside a task block.'
-                        : 'Buat to-do list langsung atau kelompokkan beberapa to-do di dalam satu blok tugas.'
-                    }
-                    actionLabel={isEn ? 'New To-Do' : 'To-Do Baru'}
-                    onAction={() => openCreateModal(undefined, undefined, 'todo')}
-                  />
-                  <div className="flex justify-center">
-                    <button
-                      type="button"
-                      onClick={() => openCreateModal(undefined, undefined, 'block')}
-                      className="editorial-btn editorial-secondary px-4 py-2 text-xs font-semibold cursor-pointer"
-                    >
-                      <Layers className="w-4 h-4" />
-                      <span>{isEn ? 'Create Task Block' : 'Buat Blok Tugas'}</span>
-                    </button>
-                  </div>
-                </div>
+                <EmptyState
+                  icon={CheckSquare}
+                  title={isEn ? 'No tasks yet' : 'Belum ada tugas'}
+                  description={
+                    isEn
+                      ? 'Start by adding your first to-do to keep your day organized.'
+                      : 'Mulai dengan menambahkan tugas pertama Anda agar aktivitas harian lebih teratur.'
+                  }
+                  actionLabel={isEn ? 'New To-Do' : 'To-Do Baru'}
+                  onAction={() => openCreateModal(undefined, undefined, 'todo')}
+                />
               ) : filteredTasks.length === 0 ? (
                 <div className="paper-card p-10 text-center text-xs text-[#7C82A6] dark:text-[#858CB2]">
                   {isEn ? 'No tasks match this date or filter.' : 'Tidak ada tugas pada tanggal atau filter ini.'}
                 </div>
               ) : viewMode === 'list' ? (
-                <div className="paper-card divide-y divide-[#DCE1F7] dark:divide-[#293052]">
+                <div className="space-y-3 sm:space-y-4">
                   {filteredTasks.map((task) => {
                     const overdue = isTaskOverdue(task, today);
                     const dotColor =
@@ -1396,13 +1415,13 @@ export const TasksModule: React.FC = () => {
                     return (
                       <div
                         key={task.id}
-                        className={`p-3.5 sm:p-5 group first:rounded-t-[20px] sm:first:rounded-t-[24px] last:rounded-b-[20px] sm:last:rounded-b-[24px] ${
+                        className={`p-4 sm:p-5 group transition-shadow ${
                           isBlock
-                            ? 'bg-[var(--accent-soft)]/50 dark:bg-[#1B213D]/70 border-l-4 border-l-[var(--accent)]'
-                            : 'interactive-row'
+                            ? 'rounded-[22px] sm:rounded-[24px] border border-[var(--accent-border)] bg-[var(--accent-soft)]/55 dark:bg-[#1B213D]/75 shadow-[0_8px_22px_-12px_rgba(74,84,160,0.18)]'
+                            : 'paper-card interactive-row'
                         }`}
                       >
-                        <div className="flex items-start gap-3">
+                        <div className="flex items-start gap-3 sm:gap-3.5">
                           <button
                             type="button"
                             onClick={() => toggleComplete(task)}
@@ -1463,20 +1482,20 @@ export const TasksModule: React.FC = () => {
                             </div>
 
                             {task.description && (
-                              <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] mt-1">{task.description}</p>
+                              <p className="text-xs leading-relaxed text-[#7C82A6] dark:text-[#858CB2] mt-1.5">{task.description}</p>
                             )}
 
                             <AttachmentListPreview attachments={task.attachments} compact />
 
                             {isBlock ? (
-                              <div className="mt-3 rounded-2xl border border-[var(--accent-border)] bg-white/85 dark:bg-[#151A30]/90 p-3 space-y-2.5">
+                              <div className="mt-3.5 rounded-2xl border border-[var(--accent-border)]/80 bg-white/92 dark:bg-[#151A30]/92 p-3.5 sm:p-4 space-y-3">
                                 {subTotal > 0 && (
-                                  <div className="space-y-1">
+                                  <div className="space-y-1.5">
                                     <div className="flex items-center justify-between text-[11px] font-semibold text-[#4B5174] dark:text-[#BFC4E2] tabular-nums">
                                       <span>{isEn ? 'To-Do Progress' : 'Progres To-Do'}</span>
                                       <span className="text-[var(--accent)] font-mono">{blockPct}% ({subDone}/{subTotal})</span>
                                     </div>
-                                    <div className="h-1.5 rounded-full bg-[#ECEFFF] dark:bg-[#252B4A] overflow-hidden">
+                                    <div className="h-2 rounded-full bg-[#ECEFFF] dark:bg-[#252B4A] overflow-hidden">
                                       <div
                                         className="h-full rounded-full bg-[var(--accent)] transition-all duration-200"
                                         style={{ width: `${blockPct}%` }}
@@ -1487,39 +1506,97 @@ export const TasksModule: React.FC = () => {
 
                                 {subTotal > 0 ? (
                                   <div className="divide-y divide-[#ECEFFF] dark:divide-[#252B4A]">
-                                    {task.subtasks.map((st) => (
-                                      <div key={st.id} className="flex items-center justify-between gap-2 py-1.5 group/todo">
-                                        <button
-                                          type="button"
-                                          onClick={() => toggleSubtaskInline(task, st.id)}
-                                          className="flex items-center gap-2 text-xs text-left cursor-pointer flex-1 min-w-0 hover:text-[#14162D] dark:hover:text-[#F0F2FF]"
-                                        >
-                                          <span
-                                            className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
-                                              st.done
-                                                ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
-                                                : 'border-[#BFC7EC] dark:border-[#3B4470]'
-                                            }`}
-                                          >
-                                            {st.done && <Check className="w-2.5 h-2.5" />}
-                                          </span>
-                                          <span className={`truncate ${st.done ? 'line-through text-[#7C82A6]' : 'text-[#14162D] dark:text-[#E2E5F8] font-medium'}`}>
-                                            {st.title}
-                                          </span>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => deleteSubtaskFromTask(task, st.id)}
-                                          aria-label={isEn ? 'Remove to-do' : 'Hapus to-do'}
-                                          className="w-6 h-6 rounded-full flex items-center justify-center text-[#858CB2] hover:text-[#E24A72] hover:bg-[#FFECEF] dark:hover:bg-[#34181F] opacity-100 sm:opacity-60 sm:group-hover/todo:opacity-100 transition-all cursor-pointer shrink-0"
-                                        >
-                                          <X className="w-3 h-3" />
-                                        </button>
-                                      </div>
-                                    ))}
+                                    {task.subtasks.map((st) => {
+                                      const isEditingThis =
+                                        editingSubtask?.taskId === task.id && editingSubtask?.subId === st.id;
+                                      return (
+                                        <div key={st.id} className="flex items-center justify-between gap-2.5 py-2 group/todo">
+                                          {isEditingThis ? (
+                                            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                                              <input
+                                                type="text"
+                                                autoFocus
+                                                value={editingSubtask.text}
+                                                onChange={(e) =>
+                                                  setEditingSubtask({ ...editingSubtask, text: e.target.value })
+                                                }
+                                                onKeyDown={(e) => {
+                                                  if (e.key === 'Enter') {
+                                                    e.preventDefault();
+                                                    saveSubtaskEditInline();
+                                                  }
+                                                  if (e.key === 'Escape') setEditingSubtask(null);
+                                                }}
+                                                className="editorial-input flex-1 min-w-0 px-2.5 py-1 text-xs"
+                                                aria-label={isEn ? 'Edit to-do text' : 'Ubah teks to-do'}
+                                              />
+                                              <button
+                                                type="button"
+                                                onClick={saveSubtaskEditInline}
+                                                aria-label={isEn ? 'Save to-do' : 'Simpan to-do'}
+                                                className="w-6 h-6 rounded-full flex items-center justify-center bg-[var(--accent)] text-white cursor-pointer shrink-0 hover:opacity-90"
+                                              >
+                                                <Check className="w-3 h-3" />
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => setEditingSubtask(null)}
+                                                aria-label={isEn ? 'Cancel edit' : 'Batal ubah'}
+                                                className="w-6 h-6 rounded-full flex items-center justify-center text-[#858CB2] hover:text-[#14162D] dark:hover:text-white hover:bg-[#ECEFFF] dark:hover:bg-[#252B4A] cursor-pointer shrink-0"
+                                              >
+                                                <X className="w-3 h-3" />
+                                              </button>
+                                            </div>
+                                          ) : (
+                                            <>
+                                              <button
+                                                type="button"
+                                                onClick={() => toggleSubtaskInline(task, st.id)}
+                                                className="flex items-center gap-2 text-xs text-left cursor-pointer flex-1 min-w-0 hover:text-[#14162D] dark:hover:text-[#F0F2FF]"
+                                              >
+                                                <span
+                                                  className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                                    st.done
+                                                      ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
+                                                      : 'border-[#BFC7EC] dark:border-[#3B4470]'
+                                                  }`}
+                                                >
+                                                  {st.done && <Check className="w-2.5 h-2.5" />}
+                                                </span>
+                                                <span className={`truncate ${st.done ? 'line-through text-[#7C82A6]' : 'text-[#14162D] dark:text-[#E2E5F8] font-medium'}`}>
+                                                  {st.title}
+                                                </span>
+                                              </button>
+                                              <div className="flex items-center gap-1 shrink-0">
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setEditingSubtask({ taskId: task.id, subId: st.id, text: st.title })
+                                                  }
+                                                  aria-label={isEn ? 'Edit to-do' : 'Edit to-do'}
+                                                  title={isEn ? 'Edit to-do' : 'Edit to-do'}
+                                                  className="w-7 h-7 rounded-full flex items-center justify-center text-[#858CB2] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] opacity-100 sm:opacity-70 sm:group-hover/todo:opacity-100 transition-all cursor-pointer shrink-0"
+                                                >
+                                                  <Edit2 className="w-3.5 h-3.5" />
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => deleteSubtaskFromTask(task, st.id)}
+                                                  aria-label={isEn ? 'Remove to-do' : 'Hapus to-do'}
+                                                  title={isEn ? 'Remove to-do' : 'Hapus to-do'}
+                                                  className="w-7 h-7 rounded-full flex items-center justify-center text-[#858CB2] hover:text-[#E24A72] hover:bg-[#FFECEF] dark:hover:bg-[#34181F] opacity-100 sm:opacity-70 sm:group-hover/todo:opacity-100 transition-all cursor-pointer shrink-0"
+                                                >
+                                                  <X className="w-3.5 h-3.5" />
+                                                </button>
+                                              </div>
+                                            </>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
                                   </div>
                                 ) : (
-                                  <p className="text-[11px] text-[#7C82A6] dark:text-[#858CB2]">
+                                  <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] py-1">
                                     {isEn ? 'No to-do items in this block yet.' : 'Belum ada to-do di dalam blok ini.'}
                                   </p>
                                 )}
@@ -1529,7 +1606,7 @@ export const TasksModule: React.FC = () => {
                                     e.preventDefault();
                                     addSubtaskToTask(task, draftText);
                                   }}
-                                  className="flex items-center gap-2 pt-1"
+                                  className="flex items-center gap-2.5 pt-1.5"
                                 >
                                   <input
                                     type="text"
@@ -1538,15 +1615,15 @@ export const TasksModule: React.FC = () => {
                                       setInlineSubtaskDraft((prev) => ({ ...prev, [task.id]: e.target.value }))
                                     }
                                     placeholder={isEn ? 'Add to-do to this block...' : 'Tambah to-do ke blok ini...'}
-                                    className="editorial-input flex-1 min-w-0 px-3 py-1.5 text-xs"
+                                    className="editorial-input flex-1 min-w-0 min-h-[38px] px-3.5 py-2 text-xs"
                                   />
                                   <button
                                     type="submit"
                                     disabled={!draftText.trim()}
                                     aria-label={isEn ? 'Add to-do' : 'Tambah to-do'}
-                                    className="editorial-btn editorial-primary w-8 h-8 p-0 shrink-0 cursor-pointer disabled:opacity-45"
+                                    className="editorial-btn editorial-primary w-9 h-9 p-0 shrink-0 cursor-pointer disabled:opacity-45"
                                   >
-                                    <Plus className="w-3.5 h-3.5" />
+                                    <Plus className="w-4 h-4" />
                                   </button>
                                 </form>
                               </div>
@@ -1626,7 +1703,7 @@ export const TasksModule: React.FC = () => {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 opacity-100 sm:opacity-75 sm:group-hover:opacity-100 transition-opacity">
+                          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 opacity-100 sm:opacity-80 sm:group-hover:opacity-100 transition-opacity">
                             {task.status !== 'selesai' && (
                               <button
                                 type="button"
@@ -1869,43 +1946,80 @@ export const TasksModule: React.FC = () => {
             : isEn ? 'New To-Do' : 'To-Do Baru'
         }
       >
-        <form onSubmit={handleSave} className="space-y-4">
+        <form onSubmit={handleSave} className="space-y-5 pt-1">
           {formError && (
-            <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 px-3 py-2 rounded-2xl">
+            <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 px-3.5 py-2.5 rounded-2xl">
               {formError}
             </p>
           )}
 
-          {/* 2-mode switcher: direct To-Do vs Task Block */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#F3F5FF] dark:bg-[#1D223B] border border-[#DCE1F7] dark:border-[#293052]">
+          {/* 2-mode switcher: clear cards with short helper text */}
+          <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
-              onClick={() => setTaskKind('todo')}
-              className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              onClick={() => {
+                setEditingDraftSub(null);
+                setTaskKind('todo');
+              }}
+              className={`rounded-2xl border p-3 sm:p-3.5 text-left transition-all cursor-pointer flex items-start gap-2.5 ${
                 taskKind === 'todo'
-                  ? 'bg-white dark:bg-[#151A30] text-[var(--accent)] shadow-xs'
-                  : 'text-[#6A7198] dark:text-[#8E95BD] hover:text-[#14162D] dark:hover:text-white'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)]/70 dark:bg-[#1D2342] ring-1 ring-[var(--accent-border)] shadow-xs'
+                  : 'border-[#DCE1F7] dark:border-[#293052] bg-[#F8F9FF] dark:bg-[#161A2E] hover:border-[#BFC7EC] dark:hover:border-[#3B4470]'
               }`}
             >
-              <CheckSquare className="w-3.5 h-3.5" />
-              <span>{isEn ? 'To-Do List' : 'To-Do List'}</span>
+              <span
+                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                  taskKind === 'todo'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'bg-white dark:bg-[#1D223B] text-[#6A7198] dark:text-[#8E95BD] border border-[#DCE1F7] dark:border-[#293052]'
+                }`}
+              >
+                <CheckSquare className="w-4 h-4" />
+              </span>
+              <span className="min-w-0">
+                <span className={`block text-xs sm:text-[13px] font-bold ${taskKind === 'todo' ? 'text-[#14162D] dark:text-white' : 'text-[#4B5174] dark:text-[#BFC4E2]'}`}>
+                  {isEn ? 'To-Do List' : 'To-Do List'}
+                </span>
+                <span className="block text-[10px] sm:text-[11px] text-[#7C82A6] dark:text-[#858CB2] leading-snug mt-0.5">
+                  {isEn ? '1 single task' : '1 tugas langsung'}
+                </span>
+              </span>
             </button>
+
             <button
               type="button"
-              onClick={() => setTaskKind('block')}
-              className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              onClick={() => {
+                setEditingDraftSub(null);
+                setTaskKind('block');
+              }}
+              className={`rounded-2xl border p-3 sm:p-3.5 text-left transition-all cursor-pointer flex items-start gap-2.5 ${
                 taskKind === 'block'
-                  ? 'bg-white dark:bg-[#151A30] text-[var(--accent)] shadow-xs'
-                  : 'text-[#6A7198] dark:text-[#8E95BD] hover:text-[#14162D] dark:hover:text-white'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)]/70 dark:bg-[#1D2342] ring-1 ring-[var(--accent-border)] shadow-xs'
+                  : 'border-[#DCE1F7] dark:border-[#293052] bg-[#F8F9FF] dark:bg-[#161A2E] hover:border-[#BFC7EC] dark:hover:border-[#3B4470]'
               }`}
             >
-              <Layers className="w-3.5 h-3.5" />
-              <span>{isEn ? 'Task Block' : 'Blok Tugas'}</span>
+              <span
+                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                  taskKind === 'block'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'bg-white dark:bg-[#1D223B] text-[#6A7198] dark:text-[#8E95BD] border border-[#DCE1F7] dark:border-[#293052]'
+                }`}
+              >
+                <Layers className="w-4 h-4" />
+              </span>
+              <span className="min-w-0">
+                <span className={`block text-xs sm:text-[13px] font-bold ${taskKind === 'block' ? 'text-[#14162D] dark:text-white' : 'text-[#4B5174] dark:text-[#BFC4E2]'}`}>
+                  {isEn ? 'Task Block' : 'Blok Tugas'}
+                </span>
+                <span className="block text-[10px] sm:text-[11px] text-[#7C82A6] dark:text-[#858CB2] leading-snug mt-0.5">
+                  {isEn ? 'Group of to-dos' : 'Berisi banyak to-do'}
+                </span>
+              </span>
             </button>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2]">
               {taskKind === 'block'
                 ? isEn ? 'Block Title *' : 'Judul Blok Tugas *'
                 : isEn ? 'To-Do Name *' : 'Nama To-Do *'}
@@ -1919,14 +2033,14 @@ export const TasksModule: React.FC = () => {
                   ? isEn ? 'e.g. Trip Preparation, Final Assignment' : 'Contoh: Persiapan Liburan, Tugas Kuliah'
                   : isEn ? 'e.g. Prepare presentation slides' : 'Contoh: Siapkan bahan presentasi'
               }
-              className="editorial-input w-full px-3.5 py-2 text-sm"
+              className="editorial-input w-full min-h-[42px] px-3.5 py-2.5 text-sm"
               required
             />
           </div>
 
           {taskKind === 'block' && (
-            <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/50 dark:bg-[#1B213D]/70 p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between">
+            <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/50 dark:bg-[#1B213D]/70 p-4 sm:p-5 space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-bold text-[#14162D] dark:text-[#F0F2FF] inline-flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-[var(--accent)]" />
                   <span>{isEn ? 'To-Do Items Inside Block' : 'Daftar To-Do di Dalam Blok'}</span>
@@ -1935,7 +2049,7 @@ export const TasksModule: React.FC = () => {
                   {subtaskDrafts.length} {isEn ? 'items' : 'item'}
                 </span>
               </div>
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2.5">
                 <input
                   type="text"
                   value={newSubtaskText}
@@ -1947,51 +2061,104 @@ export const TasksModule: React.FC = () => {
                     }
                   }}
                   placeholder={isEn ? 'Type a to-do item and press Enter...' : 'Ketik item to-do lalu tekan Enter...'}
-                  className="editorial-input flex-1 px-3 py-2 text-xs bg-white dark:bg-[#151A30]"
+                  className="editorial-input flex-1 min-w-0 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm bg-white dark:bg-[#151A30]"
                 />
                 <button
                   type="button"
                   onClick={addSubtaskDraft}
-                  className="editorial-btn editorial-primary px-3 py-2 text-xs font-semibold cursor-pointer shrink-0"
+                  aria-label={isEn ? 'Add to-do item' : 'Tambah item to-do'}
+                  title={isEn ? 'Add to-do item' : 'Tambah item to-do'}
+                  className="editorial-btn editorial-primary w-10 h-10 p-0 cursor-pointer shrink-0"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{isEn ? 'Add' : 'Tambah'}</span>
+                  <Plus className="w-4 h-4" />
                 </button>
               </div>
               {subtaskDrafts.length > 0 && (
-                <div className="rounded-xl border border-[#DCE1F7] dark:border-[#293052] divide-y divide-[#DCE1F7] dark:divide-[#293052] overflow-hidden max-h-44 overflow-y-auto">
-                  {subtaskDrafts.map((st, idx) => (
-                    <div key={st.id} className="flex items-center justify-between gap-2 text-xs px-3 py-2 bg-white dark:bg-[#161A2E]">
-                      <span className="truncate min-w-0">
-                        <span className="text-[#858CB2] font-mono mr-1.5">{idx + 1}.</span>
-                        {st.title}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setSubtaskDrafts((prev) => prev.filter((x) => x.id !== st.id))}
-                        className="text-[#E24A72] dark:text-[#F69AB6] hover:underline font-medium cursor-pointer shrink-0"
-                      >
-                        {isEn ? 'Delete' : 'Hapus'}
-                      </button>
-                    </div>
-                  ))}
+                <div className="rounded-xl border border-[#DCE1F7] dark:border-[#293052] divide-y divide-[#DCE1F7] dark:divide-[#293052] overflow-hidden max-h-52 overflow-y-auto">
+                  {subtaskDrafts.map((st, idx) => {
+                    const isEditingDraft = editingDraftSub?.id === st.id;
+                    return (
+                      <div key={st.id} className="flex items-center justify-between gap-2.5 text-xs px-3.5 py-2.5 bg-white dark:bg-[#161A2E]">
+                        {isEditingDraft ? (
+                          <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                            <input
+                              type="text"
+                              autoFocus
+                              value={editingDraftSub.text}
+                              onChange={(e) => setEditingDraftSub({ ...editingDraftSub, text: e.target.value })}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  saveDraftSubtaskEdit();
+                                }
+                                if (e.key === 'Escape') setEditingDraftSub(null);
+                              }}
+                              className="editorial-input flex-1 min-w-0 px-2.5 py-1 text-xs"
+                              aria-label={isEn ? 'Edit to-do item' : 'Ubah item to-do'}
+                            />
+                            <button
+                              type="button"
+                              onClick={saveDraftSubtaskEdit}
+                              className="text-[var(--accent)] hover:underline font-semibold cursor-pointer shrink-0"
+                            >
+                              {isEn ? 'Save' : 'Simpan'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingDraftSub(null)}
+                              className="text-[#7C82A6] dark:text-[#858CB2] hover:underline font-medium cursor-pointer shrink-0"
+                            >
+                              {isEn ? 'Cancel' : 'Batal'}
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <span className="truncate min-w-0">
+                              <span className="text-[#858CB2] font-mono mr-1.5">{idx + 1}.</span>
+                              {st.title}
+                            </span>
+                            <div className="flex items-center gap-2.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setEditingDraftSub({ id: st.id, text: st.title })}
+                                className="text-[var(--accent)] hover:underline font-medium cursor-pointer"
+                              >
+                                {isEn ? 'Edit' : 'Edit'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (editingDraftSub?.id === st.id) setEditingDraftSub(null);
+                                  setSubtaskDrafts((prev) => prev.filter((x) => x.id !== st.id));
+                                }}
+                                className="text-[#E24A72] dark:text-[#F69AB6] hover:underline font-medium cursor-pointer"
+                              >
+                                {isEn ? 'Delete' : 'Hapus'}
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2]">
               {isEn ? 'Notes' : 'Catatan'}
             </label>
             <textarea
               rows={2}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="editorial-input w-full px-3.5 py-2 text-sm"
+              placeholder={isEn ? 'Optional details...' : 'Keterangan tambahan (opsional)...'}
+              className="editorial-input w-full px-3.5 py-2.5 text-sm"
             />
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
                 {isEn ? 'Date' : 'Tanggal'}
@@ -2054,13 +2221,13 @@ export const TasksModule: React.FC = () => {
             fallbackTime={form.deadlineTime || '09:00'}
           />
 
-          <details className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF]/70 dark:bg-[#1D223B]/70 p-3.5 space-y-3">
+          <details className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF]/70 dark:bg-[#1D223B]/70 p-4 space-y-3.5">
             <summary className="text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer select-none">
               {taskKind === 'block'
                 ? isEn ? 'More options (category, repeat)' : 'Opsi tambahan (kategori, ulangi)'
                 : isEn ? 'More options (category, repeat, subtasks)' : 'Opsi tambahan (kategori, ulangi, langkah kecil)'}
             </summary>
-            <div className="pt-3 space-y-3">
+            <div className="pt-3.5 space-y-3.5">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">
@@ -2174,11 +2341,11 @@ export const TasksModule: React.FC = () => {
             </div>
           </details>
 
-          <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="editorial-btn editorial-secondary min-h-[40px] px-4 py-2 text-sm font-semibold cursor-pointer">
+          <div className="flex justify-end gap-3 pt-4 border-t border-[#DCE1F7] dark:border-[#293052]">
+            <button type="button" onClick={() => setModalOpen(false)} className="editorial-btn editorial-secondary min-h-[42px] px-4 py-2 text-sm font-semibold cursor-pointer">
               {isEn ? 'Cancel' : 'Batal'}
             </button>
-            <button type="submit" className="editorial-btn editorial-primary min-h-[40px] px-5 py-2 text-sm font-semibold cursor-pointer">
+            <button type="submit" className="editorial-btn editorial-primary min-h-[42px] px-5 py-2 text-sm font-semibold cursor-pointer">
               {editingTask
                 ? isEn ? 'Save Changes' : 'Simpan Perubahan'
                 : taskKind === 'block'

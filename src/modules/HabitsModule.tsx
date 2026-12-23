@@ -741,33 +741,34 @@ export const HabitsModule: React.FC = () => {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-        <div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="font-display text-lg sm:text-2xl font-bold text-[#14162D] dark:text-[#F0F2FF]">
             {isEn ? 'Habits' : 'Kebiasaan'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#7C82A6] dark:text-[#858CB2] mt-0.5 sm:mt-1 tabular-nums">
-            {overallTodayDone}/{overallTodayDue} {isEn ? 'done' : 'selesai'} · {waterSelected} ml {isEn ? 'water' : 'air'}
+          <p className="text-xs text-[#7C82A6] dark:text-[#858CB2] mt-0.5 tabular-nums truncate">
+            {overallTodayDone}/{overallTodayDue} · {waterSelected} ml
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <input
             type="date"
             value={selectedDate}
             max={today}
             onChange={(e) => setSelectedDate(e.target.value || today)}
-            className="editorial-input min-h-[38px] sm:min-h-[40px] px-3 py-1.5 text-xs"
+            className="editorial-input min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 text-xs"
             aria-label={isEn ? 'Select date' : 'Pilih tanggal'}
           />
           {tab === 'habits' ? (
             <button
               type="button"
               onClick={openCreate}
-              className="editorial-btn editorial-primary min-h-[38px] sm:min-h-[40px] px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold whitespace-nowrap cursor-pointer"
+              className="editorial-btn editorial-primary w-9 h-9 sm:w-10 sm:h-10 p-0 cursor-pointer shrink-0"
+              title={isEn ? 'New Habit' : 'Kebiasaan Baru'}
+              aria-label={isEn ? 'New Habit' : 'Kebiasaan Baru'}
             >
               <Plus className="w-4 h-4" />
-              <span>{isEn ? 'New Habit' : 'Kebiasaan Baru'}</span>
             </button>
           ) : (
             <button
@@ -780,10 +781,11 @@ export const HabitsModule: React.FC = () => {
                 });
                 setTargetModal(true);
               }}
-              className="editorial-btn btn-edit min-h-[38px] sm:min-h-[40px] px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold whitespace-nowrap cursor-pointer"
+              className="editorial-btn btn-edit w-9 h-9 sm:w-10 sm:h-10 p-0 cursor-pointer shrink-0"
+              title={isEn ? 'Set Targets' : 'Atur Target'}
+              aria-label={isEn ? 'Set Targets' : 'Atur Target'}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>{isEn ? 'Set Targets' : 'Atur Target'}</span>
+              <SlidersHorizontal className="w-4 h-4" />
             </button>
           )}
         </div>

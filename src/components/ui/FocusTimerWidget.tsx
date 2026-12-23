@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, BellOff, Check, Edit2, Pause, Play, Plus, RotateCcw, SlidersHorizontal, Timer, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { Bell, BellOff, Check, Edit2, Pause, Play, Plus, RotateCcw, SlidersHorizontal, Timer, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { useLifeSync } from '../../context/LifeSyncContext';
 import { FocusPreset } from '../../types/lifesync';
 import { generateId, getDefaultFocusPresets } from '../../utils/storage';
@@ -426,12 +426,13 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
             <button
               type="button"
               onClick={pauseFocusTimer}
-              className={`editorial-btn min-h-[34px] sm:min-h-[38px] px-3.5 sm:px-4 py-1.5 text-xs font-semibold cursor-pointer ${
+              className={`editorial-btn w-9 h-9 sm:w-10 sm:h-10 p-0 cursor-pointer ${
                 isBreak ? 'btn-restore' : 'btn-focus'
               }`}
+              aria-label={isEn ? 'Pause timer' : 'Jeda timer'}
+              title={isEn ? 'Pause' : 'Jeda'}
             >
-              <Pause className="w-3.5 h-3.5" />
-              <span>{isEn ? 'Pause' : 'Jeda'}</span>
+              <Pause className="w-4 h-4" />
             </button>
           ) : (
             <button
@@ -452,12 +453,13 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
                   resumeFocusTimer();
                 }
               }}
-              className={`editorial-btn min-h-[34px] sm:min-h-[38px] px-3.5 sm:px-4 py-1.5 text-xs font-semibold cursor-pointer ${
+              className={`editorial-btn w-9 h-9 sm:w-10 sm:h-10 p-0 cursor-pointer ${
                 isBreak ? 'btn-restore' : 'btn-focus'
               }`}
+              aria-label={isEn ? 'Start timer' : 'Mulai timer'}
+              title={isEn ? 'Start' : 'Mulai'}
             >
-              <Play className="w-3.5 h-3.5" />
-              <span>{isEn ? 'Start' : 'Mulai'}</span>
+              <Play className="w-4 h-4" />
             </button>
           )}
           {focusTimer.secondsLeft < focusTimer.totalSeconds && focusTimer.mode !== 'break' && (
@@ -526,16 +528,20 @@ export const FocusTimerWidget: React.FC<{ compact?: boolean; className?: string 
               <span className="text-[11px] text-[#7C82A6] dark:text-[#858CB2]">{isEn ? 'min' : 'mnt'}</span>
               <button
                 type="submit"
-                className="editorial-btn btn-restore-soft px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                className="editorial-btn btn-restore-soft w-8 h-8 p-0 cursor-pointer shrink-0"
+                aria-label={isEn ? 'Apply duration' : 'Pakai durasi'}
+                title={isEn ? 'Apply' : 'Pakai'}
               >
-                {isEn ? 'Apply' : 'Pakai'}
+                <Check className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() => setShowCustom(false)}
-                className="editorial-btn editorial-secondary px-2.5 py-1 text-xs cursor-pointer"
+                className="editorial-btn editorial-secondary w-8 h-8 p-0 cursor-pointer shrink-0"
+                aria-label={isEn ? 'Close' : 'Tutup'}
+                title={isEn ? 'Close' : 'Tutup'}
               >
-                {isEn ? 'Close' : 'Tutup'}
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           </form>

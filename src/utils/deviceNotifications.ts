@@ -1,7 +1,7 @@
 import { AppLanguage } from './i18n';
 
-const TIMER_NOTIF_TAG = 'dailys-focus-timer';
-const COMPLETE_NOTIF_TAG = 'dailys-focus-complete';
+const TIMER_NOTIF_TAG = 'dailyst-focus-timer';
+const COMPLETE_NOTIF_TAG = 'dailyst-focus-complete';
 const ALARM_DURATION_MS = 30_000;
 const ALARM_PULSE_INTERVAL_MS = 1_150;
 
@@ -12,6 +12,28 @@ let activeAlarmInterval: ReturnType<typeof setInterval> | null = null;
 let activeAlarmTimeout: ReturnType<typeof setTimeout> | null = null;
 let activeAudioEl: HTMLAudioElement | null = null;
 let cachedAlarmWavUrl: string | null = null;
+let activeAlarmGain: GainNode | null = null;
+let activeAlarmOscillators: OscillatorNode[] = [];
+let alarmRingingState = false;
+const alarmStateListeners = new Set<(ringing: boolean) => void>();
+
+function setAlarmRingingState(next: boolean): void {
+  if (alarmRingingState === next) return;
+  alarmRingingState = next;
+  alarmStateListeners.forEach((fn) => fn(next));
+}
+
+export function isTimerAlarmPlaying(): boolean {
+  return alarmRingingState;
+}
+
+export function subscribeTimerAlarm(listener: (ringing: boolean) => void): () => void {
+  alarmStateListeners.add(listener);
+  listener(alarmRingingState);
+  return () => {
+    alarmStateListeners.delete(listener);
+  };
+}
 
 export function isDeviceNotificationSupported(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window;
@@ -240,6 +262,7 @@ function playLoudAlarmBurst(): void {
 
       const master = ctx.createGain();
       master.gain.setValueAtTime(0.95, now);
+      activeAlarmGain = master;
       compressor.connect(master);
       master.connect(ctx.destination);
 
@@ -265,6 +288,10 @@ function playLoudAlarmBurst(): void {
           gain.connect(compressor);
           osc.start(now + p.offset);
           osc.stop(now + p.offset + p.duration + 0.02);
+          activeAlarmOscillators.push(osc);
+          osc.onended = () => {
+            activeAlarmOscillators = activeAlarmOscillators.filter((o) => o !== osc);
+          };
         }
       }
       playedWebAudio = ctx.state === 'running';
@@ -298,6 +325,31 @@ export function stopTimerAlarmLoop(): void {
     clearTimeout(activeAlarmTimeout);
     activeAlarmTimeout = null;
   }
+  if (activeAlarmGain) {
+    try {
+      const ctx = sharedAudioCtx;
+      if (ctx) {
+        activeAlarmGain.gain.cancelScheduledValues(ctx.currentTime);
+        activeAlarmGain.gain.setValueAtTime(0, ctx.currentTime);
+      }
+      activeAlarmGain.disconnect();
+    } catch {
+      // ignore
+    }
+    activeAlarmGain = null;
+  }
+  if (activeAlarmOscillators.length > 0) {
+    const toStop = activeAlarmOscillators;
+    activeAlarmOscillators = [];
+    for (const osc of toStop) {
+      try {
+        osc.stop();
+        osc.disconnect();
+      } catch {
+        // ignore already stopped oscillator
+      }
+    }
+  }
   if (activeAudioEl) {
     try {
       activeAudioEl.pause();
@@ -313,6 +365,7 @@ export function stopTimerAlarmLoop(): void {
       // ignore
     }
   }
+  setAlarmRingingState(false);
 }
 
 export function startTimerAlarmLoop(
@@ -320,6 +373,7 @@ export function startTimerAlarmLoop(
   onStopped?: () => void
 ): void {
   stopTimerAlarmLoop();
+  setAlarmRingingState(true);
   playLoudAlarmBurst();
   activeAlarmInterval = setInterval(() => {
     playLoudAlarmBurst();
@@ -416,8 +470,8 @@ export async function updateLiveTimerDeviceNotification(params: {
     params.label || (isBreak ? (isEn ? 'Short Break' : 'Istirahat Singkat') : isEn ? 'Focus Session' : 'Sesi Fokus');
 
   const title = isBreak
-    ? `Dailys · ${isEn ? 'Break' : 'Istirahat'} ${clock}`
-    : `Dailys · ${isEn ? 'Focus' : 'Fokus'} ${clock}`;
+    ? `Dailyst · ${isEn ? 'Break' : 'Istirahat'} ${clock}`
+    : `Dailyst · ${isEn ? 'Focus' : 'Fokus'} ${clock}`;
 
   const body = isEn ? `${cleanLabel} · ${pct}% complete` : `${cleanLabel} · ${pct}% selesai`;
 
@@ -467,11 +521,11 @@ export async function sendFocusCompleteDeviceNotification(params: {
 
   const title = isBreak
     ? isEn
-      ? 'Dailys · Break Time Finished!'
-      : 'Dailys · Waktu Istirahat Selesai!'
+      ? 'Dailyst · Break Time Finished!'
+      : 'Dailyst · Waktu Istirahat Selesai!'
     : isEn
-    ? 'Dailys · Focus Session Complete!'
-    : 'Dailys · Sesi Fokus Selesai!';
+    ? 'Dailyst · Focus Session Complete!'
+    : 'Dailyst · Sesi Fokus Selesai!';
 
   const body = isBreak
     ? isEn
@@ -499,7 +553,7 @@ export async function sendUnifiedDeviceNotification(params: {
 }): Promise<boolean> {
   return dispatchDeviceNotification(params.title, {
     body: params.body,
-    tag: params.tag || `dailys-alert-${Date.now()}`,
+    tag: params.tag || `dailyst-alert-${Date.now()}`,
     silent: params.silent ?? false,
     requireInteraction: params.requireInteraction ?? false,
     renotify: !(params.silent ?? false),
@@ -514,6 +568,6 @@ export async function sendReminderDeviceNotification(
   return sendUnifiedDeviceNotification({
     title,
     body,
-    tag: tag || `dailys-reminder-${Date.now()}`,
+    tag: tag || `dailyst-reminder-${Date.now()}`,
   });
 }
