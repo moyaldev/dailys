@@ -397,7 +397,7 @@ async function dispatchDeviceNotification(
   if (!isDeviceNotificationSupported() || Notification.permission !== 'granted') {
     return false;
   }
-  const iconUrl = resolveAppUrl('assets/aistudio/image_2e1d8c67.png');
+  const iconUrl = resolveAppUrl('logo.png');
 
   try {
     const reg = await withTimeout<ServiceWorkerRegistration | null>(

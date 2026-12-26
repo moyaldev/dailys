@@ -1,6 +1,6 @@
 import React from 'react';
 
-const DAILYST_LOGO_SRC = '/assets/aistudio/image_2e1d8c67.png';
+const DAILYST_LOGO_SRC = './logo.png';
 
 interface DailystMarkProps {
   className?: string;
