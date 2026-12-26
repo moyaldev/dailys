@@ -90,11 +90,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
             onClick={() => handleSelect('dashboard')}
             aria-label={isEn ? 'Dailyst — Home' : 'Dailyst — Beranda'}
             title="Dailyst"
-            className={`group relative ${dockBtnSize} flex items-center justify-center bg-gradient-to-br from-[#FFFFFF] via-[#EEF0FF] to-[#E3F4FF] dark:from-[#212645] dark:to-[#18273F] border border-[#D4DCF8] dark:border-[#343C66] shadow-xs hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer`}
+            className={`group relative ${dockBtnSize} flex items-center justify-center p-0 bg-white border border-[#D4DCF8] dark:border-[#343C66] shadow-xs hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer`}
           >
             <DailystMark
-              className="w-5 h-5 transition-transform duration-200 group-hover:rotate-6"
+              className="w-full h-full border-0 shadow-none ring-0"
               tone="auto"
+              shape="circle"
             />
             <span className="pointer-events-none opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 absolute left-full ml-3.5 px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-[#1C213D] border border-[#DCE1F7] dark:border-[#333A63] text-[#14162D] dark:text-[#F0F2FF] text-xs font-semibold whitespace-nowrap shadow-md z-50">
               Dailyst

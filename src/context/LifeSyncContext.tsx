@@ -225,7 +225,7 @@ export const LifeSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     (message: string, type: ToastItem['type'] = 'success', options?: ShowToastOptions): string => {
       const id = generateId();
       const duration = options?.durationMs ?? (options?.action ? 7000 : 3500);
-      setToasts((prev) => [...prev, { id, message, type, action: options?.action }]);
+      setToasts((prev) => [...prev, { id, message, type, action: options?.action }].slice(-3));
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
       }, duration);

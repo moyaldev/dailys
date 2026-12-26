@@ -60,6 +60,12 @@ export const HelpModule: React.FC = () => {
           answer:
             'Go to Settings, choose Bahasa Indonesia or English under Language, and click Save (or toggle directly on the sign-in screen).',
         },
+        {
+          id: 'faq-feature-request',
+          question: 'How can I suggest a new feature?',
+          answer:
+            'Have an idea to make Dailyst even better? Send your feature suggestion directly via WhatsApp (+62 819-9752-5144) or click the "Chat on WhatsApp" button on this page. Briefly mention the menu or workflow you would like added so our team can review it.',
+        },
       ]
     : [
         {
@@ -97,6 +103,12 @@ export const HelpModule: React.FC = () => {
           question: 'Bagaimana cara mengganti bahasa ke Bahasa Indonesia atau Bahasa Inggris?',
           answer:
             'Buka menu Pengaturan, pilih bahasa yang diinginkan pada bagian Bahasa (Bahasa Indonesia atau English), lalu simpan preferensi Anda.',
+        },
+        {
+          id: 'faq-feature-request',
+          question: 'Bagaimana cara memberikan saran penambahan fitur?',
+          answer:
+            'Punya ide atau usulan fitur baru agar Dailyst semakin nyaman digunakan? Kirim saran Anda langsung melalui WhatsApp (+62 819-9752-5144) atau tekan tombol "Chat via WhatsApp" di halaman ini. Jelaskan singkat menu atau fitur yang diinginkan agar tim kami dapat mempertimbangkannya.',
         },
       ];
 
@@ -175,8 +187,8 @@ export const HelpModule: React.FC = () => {
 
             <p className="text-xs text-[#4B5174] dark:text-[#BFC4E2] leading-relaxed">
               {isEn
-                ? 'Forgot your password or have a question? Chat with our support team on WhatsApp.'
-                : 'Lupa password atau butuh bantuan? Chat langsung dengan tim kami lewat WhatsApp.'}
+                ? 'Forgot your password, need help, or have a feature suggestion? Chat with our team on WhatsApp.'
+                : 'Lupa password, butuh bantuan, atau punya saran fitur baru? Chat langsung dengan tim kami lewat WhatsApp.'}
             </p>
 
             <a

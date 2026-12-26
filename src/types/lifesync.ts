@@ -113,6 +113,7 @@ export interface Habit {
   completedDates: string[]; // YYYY-MM-DD[]
   attachments?: AttachmentItem[];
   reminder?: ReminderConfig;
+  pinned?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -145,6 +146,7 @@ export interface Goal {
   history: GoalHistoryEntry[];
   attachments?: AttachmentItem[];
   reminder?: ReminderConfig;
+  pinned?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -161,6 +163,7 @@ export interface NoteItem {
   date: string; // YYYY-MM-DD
   attachments?: AttachmentItem[];
   reminder?: ReminderConfig;
+  pinned?: boolean;
   createdAt: string;
   updatedAt: string;
 }

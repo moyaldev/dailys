@@ -1,14 +1,20 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
+  Check,
+  ChevronDown,
+  ChevronUp,
   Edit2,
   ExternalLink,
+  GripVertical,
   Heart,
   NotebookPen,
+  Pin,
   Plus,
   Search,
   Star,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useLifeSync } from '../context/LifeSyncContext';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -20,6 +26,412 @@ import { AttachmentItem, BookmarkItem, NoteItem, ParaType, ReminderConfig, Welln
 import { createTrashItem, formatDate, generateId, getCurrentMonthISO, getTodayISO, isValidSafeUrl, partitionActivities, syncActivityTitles } from '../utils/storage';
 import { translateStoredCategory } from '../utils/activitySync';
 import { createDefaultReminder, normalizeReminderForSave } from '../utils/reminders';
+
+const CHECKLIST_LINE_RE = /^(\s*[-*]\s*)\[([ xX])\](?:\s?(.*))?$/;
+
+interface ParsedChecklistItem {
+  lineIndex: number;
+  prefix: string;
+  done: boolean;
+  text: string;
+  rawLine: string;
+}
+
+function splitLines(content: string): string[] {
+  return content.split(/\r?\n/);
+}
+
+function parseChecklistItems(content: string): {
+  items: ParsedChecklistItem[];
+  otherLines: string[];
+} {
+  const lines = splitLines(content);
+  const items: ParsedChecklistItem[] = [];
+  const otherLines: string[] = [];
+  lines.forEach((line, lineIndex) => {
+    const match = line.match(CHECKLIST_LINE_RE);
+    if (match) {
+      items.push({
+        lineIndex,
+        prefix: match[1],
+        done: match[2].toLowerCase() === 'x',
+        text: match[3] || '',
+        rawLine: line,
+      });
+    } else if (line.trim()) {
+      otherLines.push(line);
+    }
+  });
+  return { items, otherLines };
+}
+
+function toggleChecklistLine(content: string, lineIndex: number): string {
+  const lines = splitLines(content);
+  const target = lines[lineIndex];
+  if (target === undefined) return content;
+  const match = target.match(CHECKLIST_LINE_RE);
+  if (!match) return content;
+  const nextMark = match[2].toLowerCase() === 'x' ? ' ' : 'x';
+  lines[lineIndex] = `${match[1]}[${nextMark}]${match[3] ? ` ${match[3]}` : ''}`;
+  return lines.join('\n');
+}
+
+function removeChecklistLine(content: string, lineIndex: number): string {
+  const lines = splitLines(content);
+  if (lineIndex < 0 || lineIndex >= lines.length) return content;
+  lines.splice(lineIndex, 1);
+  return lines.join('\n');
+}
+
+function reorderChecklistLines(content: string, fromItemIdx: number, toItemIdx: number): string {
+  if (fromItemIdx === toItemIdx) return content;
+  const lines = splitLines(content);
+  const itemLineIndices: number[] = [];
+  lines.forEach((line, idx) => {
+    if (CHECKLIST_LINE_RE.test(line)) itemLineIndices.push(idx);
+  });
+  if (itemLineIndices.length < 2) return content;
+  const safeFrom = Math.max(0, Math.min(itemLineIndices.length - 1, fromItemIdx));
+  const safeTo = Math.max(0, Math.min(itemLineIndices.length - 1, toItemIdx));
+  if (safeFrom === safeTo) return content;
+  const checklistLines = itemLineIndices.map((idx) => lines[idx]);
+  const [moved] = checklistLines.splice(safeFrom, 1);
+  checklistLines.splice(safeTo, 0, moved);
+  itemLineIndices.forEach((lineIdx, i) => {
+    lines[lineIdx] = checklistLines[i];
+  });
+  return lines.join('\n');
+}
+
+interface DraggableNoteChecklistProps {
+  items: ParsedChecklistItem[];
+  onToggle: (lineIndex: number) => void;
+  onReorder: (fromItemIdx: number, toItemIdx: number) => void;
+  onRemove?: (lineIndex: number) => void;
+  isEn: boolean;
+  compact?: boolean;
+}
+
+const DraggableNoteChecklist: React.FC<DraggableNoteChecklistProps> = ({
+  items,
+  onToggle,
+  onReorder,
+  onRemove,
+  isEn,
+  compact = false,
+}) => {
+  const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const dragFromRef = useRef<number | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
+  const touchStateRef = useRef<{
+    pointerId: number;
+    startIdx: number;
+    startX: number;
+    startY: number;
+    dragging: boolean;
+    overIdx: number;
+  } | null>(null);
+
+  const [htmlDragIdx, setHtmlDragIdx] = useState<number | null>(null);
+  const [htmlOverIdx, setHtmlOverIdx] = useState<number | null>(null);
+  const [touchDragState, setTouchDragState] = useState<{
+    activeIdx: number;
+    overIdx: number;
+    offsetY: number;
+  } | null>(null);
+
+  const onReorderRef = useRef(onReorder);
+  onReorderRef.current = onReorder;
+
+  const itemsLengthRef = useRef(items.length);
+  itemsLengthRef.current = items.length;
+  rowRefs.current.length = items.length;
+
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    const computeOverIdx = (clientY: number, fallbackIdx: number) => {
+      const count = itemsLengthRef.current;
+      if (count <= 0) return fallbackIdx;
+      for (let i = 0; i < count; i++) {
+        const el = rowRefs.current[i];
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (clientY < rect.top + rect.height / 2) {
+          return i;
+        }
+      }
+      return count - 1;
+    };
+
+    const handleTouchMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      const state = touchStateRef.current;
+      if (!state || e.pointerId !== state.pointerId) return;
+
+      const dx = e.clientX - state.startX;
+      const dy = e.clientY - state.startY;
+      if (!state.dragging) {
+        if (Math.hypot(dx, dy) > 8) {
+          clearHoldTimer();
+          touchStateRef.current = null;
+        }
+        return;
+      }
+
+      e.preventDefault();
+      const overIdx = computeOverIdx(e.clientY, state.startIdx);
+      state.overIdx = overIdx;
+      setTouchDragState({ activeIdx: state.startIdx, overIdx, offsetY: dy });
+    };
+
+    const handleTouchEnd = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      const state = touchStateRef.current;
+      if (!state || e.pointerId !== state.pointerId) return;
+      clearHoldTimer();
+      const { dragging, startIdx, overIdx } = state;
+      touchStateRef.current = null;
+      document.body.style.userSelect = '';
+      setTouchDragState(null);
+      if (dragging && startIdx !== overIdx) {
+        onReorderRef.current(startIdx, overIdx);
+      }
+    };
+
+    window.addEventListener('pointermove', handleTouchMove, { passive: false });
+    window.addEventListener('pointerup', handleTouchEnd);
+    window.addEventListener('pointercancel', handleTouchEnd);
+    return () => {
+      clearHoldTimer();
+      document.body.style.userSelect = '';
+      window.removeEventListener('pointermove', handleTouchMove);
+      window.removeEventListener('pointerup', handleTouchEnd);
+      window.removeEventListener('pointercancel', handleTouchEnd);
+    };
+  }, []);
+
+  const beginTouchHold = (e: React.PointerEvent, idx: number, holdMs: number) => {
+    if (e.pointerType !== 'touch' || items.length <= 1) return;
+    const target = e.target as HTMLElement;
+    if (target.closest('button[data-checklist-action="true"]')) return;
+
+    clearHoldTimer();
+    const pointerId = e.pointerId;
+    touchStateRef.current = {
+      pointerId,
+      startIdx: idx,
+      startX: e.clientX,
+      startY: e.clientY,
+      dragging: false,
+      overIdx: idx,
+    };
+
+    holdTimerRef.current = window.setTimeout(() => {
+      const state = touchStateRef.current;
+      if (!state || state.pointerId !== pointerId) return;
+      state.dragging = true;
+      document.body.style.userSelect = 'none';
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(18);
+        } catch {
+          // ignore unsupported vibrate
+        }
+      }
+      setTouchDragState({ activeIdx: idx, overIdx: idx, offsetY: 0 });
+    }, holdMs);
+  };
+
+  const canReorder = items.length > 1;
+
+  return (
+    <div
+      className="space-y-1.5 relative"
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      {items.map((item, idx) => {
+        const isTouchDragging = touchDragState?.activeIdx === idx;
+        const isHtmlDragging = htmlDragIdx === idx;
+        const isDragging = isTouchDragging || isHtmlDragging;
+        const isDropTarget =
+          (touchDragState !== null && touchDragState.overIdx === idx && !isTouchDragging) ||
+          (htmlDragIdx !== null && htmlOverIdx === idx && !isHtmlDragging);
+
+        return (
+          <div
+            key={`${item.lineIndex}-${idx}`}
+            ref={(el) => {
+              rowRefs.current[idx] = el;
+            }}
+            draggable={canReorder}
+            onDragStart={(e) => {
+              if (!canReorder) return;
+              const target = e.target as HTMLElement | null;
+              if (target?.closest('button[data-checklist-action="true"]')) {
+                e.preventDefault();
+                return;
+              }
+              dragFromRef.current = idx;
+              setHtmlDragIdx(idx);
+              setHtmlOverIdx(idx);
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', String(idx));
+            }}
+            onDragOver={(e) => {
+              if (!canReorder) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (htmlOverIdx !== idx) setHtmlOverIdx(idx);
+            }}
+            onDrop={(e) => {
+              if (!canReorder) return;
+              e.preventDefault();
+              e.stopPropagation();
+              const raw = e.dataTransfer.getData('text/plain');
+              const parsed = raw !== '' ? Number(raw) : NaN;
+              const fromIdx =
+                dragFromRef.current !== null
+                  ? dragFromRef.current
+                  : Number.isInteger(parsed)
+                  ? parsed
+                  : null;
+              dragFromRef.current = null;
+              setHtmlDragIdx(null);
+              setHtmlOverIdx(null);
+              if (fromIdx !== null && fromIdx !== idx) {
+                onReorderRef.current(fromIdx, idx);
+              }
+            }}
+            onDragEnd={() => {
+              dragFromRef.current = null;
+              setHtmlDragIdx(null);
+              setHtmlOverIdx(null);
+            }}
+            onPointerDown={(e) => beginTouchHold(e, idx, 200)}
+            style={
+              isTouchDragging
+                ? { transform: `translateY(${touchDragState.offsetY}px) scale(1.02)` }
+                : undefined
+            }
+            className={`flex items-center gap-1.5 sm:gap-2 rounded-xl border px-2 sm:px-2.5 ${compact ? 'py-1.5' : 'py-2'} text-xs transition-colors select-none ${
+              isTouchDragging
+                ? 'relative z-20 bg-white dark:bg-[#1E2340] border-[#746DF0] dark:border-[#9C96FB] shadow-lg ring-2 ring-[#746DF0]/40 touch-none cursor-grabbing'
+                : isHtmlDragging
+                ? 'opacity-45 border-[#746DF0] dark:border-[#9C96FB] bg-[#ECEAFF]/60 dark:bg-[#22244A]/60 cursor-grabbing'
+                : isDropTarget
+                ? 'bg-[#ECEAFF]/90 dark:bg-[#22244A]/90 border-[#746DF0] dark:border-[#9C96FB] border-dashed ring-1 ring-[#746DF0]/40'
+                : `bg-[#F3F5FF]/85 dark:bg-[#1D223B]/85 border-[#DCE1F7] dark:border-[#293052] ${canReorder ? 'cursor-grab active:cursor-grabbing' : ''}`
+            }`}
+          >
+            {canReorder && (
+              <span
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  beginTouchHold(e, idx, 100);
+                }}
+                className="text-[#8E95BA] dark:text-[#7880AD] touch-none shrink-0 flex items-center"
+                title={isEn ? 'Drag to reorder' : 'Seret untuk memindah'}
+                aria-hidden="true"
+              >
+                <GripVertical className="w-3.5 h-3.5" />
+              </span>
+            )}
+            <button
+              type="button"
+              draggable={false}
+              data-checklist-action="true"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggle(item.lineIndex);
+              }}
+              className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                item.done
+                  ? 'bg-gradient-to-br from-[#746DF0] to-[#4FB4D6] border-transparent text-white'
+                  : 'border-[#BFC7EC] dark:border-[#3B4470] bg-white dark:bg-[#161A2E]'
+              }`}
+              aria-label={
+                item.done
+                  ? isEn
+                    ? 'Mark incomplete'
+                    : 'Tandai belum selesai'
+                  : isEn
+                  ? 'Mark complete'
+                  : 'Tandai selesai'
+              }
+            >
+              {item.done && <Check className="w-2.5 h-2.5" />}
+            </button>
+            <span
+              className={`flex-1 min-w-0 break-words leading-snug ${
+                item.done
+                  ? 'line-through text-[#7C82A6] dark:text-[#858CB2]'
+                  : 'text-[#14162D] dark:text-[#F0F2FF]'
+              }`}
+            >
+              {item.text || (isEn ? '(Empty item)' : '(Kosong)')}
+            </span>
+            {canReorder && (
+              <div className="flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  draggable={false}
+                  data-checklist-action="true"
+                  disabled={idx === 0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onReorder(idx, idx - 1);
+                  }}
+                  className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-[#4B5174] dark:text-[#BFC4E2] hover:text-[#746DF0] hover:bg-[#ECEAFF] dark:hover:bg-[#22244A] disabled:opacity-25 disabled:pointer-events-none cursor-pointer transition-colors"
+                  title={isEn ? 'Move up' : 'Geser naik'}
+                  aria-label={isEn ? 'Move item up' : 'Geser item naik'}
+                >
+                  <ChevronUp className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  draggable={false}
+                  data-checklist-action="true"
+                  disabled={idx === items.length - 1}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onReorder(idx, idx + 1);
+                  }}
+                  className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-[#4B5174] dark:text-[#BFC4E2] hover:text-[#746DF0] hover:bg-[#ECEAFF] dark:hover:bg-[#22244A] disabled:opacity-25 disabled:pointer-events-none cursor-pointer transition-colors"
+                  title={isEn ? 'Move down' : 'Geser turun'}
+                  aria-label={isEn ? 'Move item down' : 'Geser item turun'}
+                >
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+            {onRemove && (
+              <button
+                type="button"
+                draggable={false}
+                data-checklist-action="true"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRemove(item.lineIndex);
+                }}
+                className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[#7C82A6] hover:text-[#E24A72] hover:bg-[#FFEBF1] dark:hover:bg-[#311A28] cursor-pointer shrink-0 transition-colors"
+                aria-label={isEn ? 'Remove item' : 'Hapus item'}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 export const NotesModule: React.FC = () => {
   const { data, updateData, showToast, requestConfirm, quickCreate, setQuickCreate, resolvedLanguage } = useLifeSync();
@@ -144,12 +556,13 @@ export const NotesModule: React.FC = () => {
 
   const [tab, setTab] = useState<'notes' | 'mood' | 'bookmarks'>('notes');
   const [search, setSearch] = useState('');
-  const [filterType, setFilterType] = useState<'semua' | 'catatan' | 'jurnal' | 'favorit'>('semua');
+  const [filterType, setFilterType] = useState<'semua' | 'catatan' | 'jurnal' | 'favorit' | 'disematkan'>('semua');
   const [filterSection, setFilterSection] = useState<'semua' | ParaType>('semua');
   const [selectedCategory, setSelectedCategory] = useState('semua');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<NoteItem | null>(null);
+  const [newTodoText, setNewTodoText] = useState('');
   const [form, setForm] = useState({
     title: '',
     content: '',
@@ -159,6 +572,7 @@ export const NotesModule: React.FC = () => {
     tagsText: '',
     date: today,
     favorite: false,
+    pinned: false,
   });
   const [noteReminder, setNoteReminder] = useState<ReminderConfig>(() =>
     createDefaultReminder(today, '09:00', 'once', false)
@@ -202,6 +616,7 @@ export const NotesModule: React.FC = () => {
 
   const openCreate = (defaultType: NoteItem['type'] = 'catatan') => {
     setEditingNote(null);
+    setNewTodoText('');
     setForm({
       title: '',
       content: '',
@@ -211,6 +626,7 @@ export const NotesModule: React.FC = () => {
       tagsText: '',
       date: today,
       favorite: false,
+      pinned: false,
     });
     setNoteReminder(createDefaultReminder(today, '09:00', 'once', false));
     setNoteAttachments([]);
@@ -231,6 +647,7 @@ export const NotesModule: React.FC = () => {
 
   const openEdit = (note: NoteItem) => {
     setEditingNote(note);
+    setNewTodoText('');
     setForm({
       title: note.title,
       content: note.content,
@@ -240,6 +657,7 @@ export const NotesModule: React.FC = () => {
       tagsText: note.tags.join(', '),
       date: note.date,
       favorite: note.favorite,
+      pinned: Boolean(note.pinned),
     });
     setNoteReminder(
       note.reminder
@@ -285,6 +703,7 @@ export const NotesModule: React.FC = () => {
                   tags,
                   date: form.date,
                   favorite: form.favorite,
+                  pinned: form.pinned,
                   attachments: noteAttachments,
                   reminder: normalizedReminder,
                   updatedAt: now,
@@ -306,6 +725,7 @@ export const NotesModule: React.FC = () => {
         category: form.category.trim() || 'Umum',
         tags,
         favorite: form.favorite,
+        pinned: form.pinned,
         date: form.date,
         attachments: noteAttachments,
         reminder: normalizedReminder,
@@ -326,6 +746,35 @@ export const NotesModule: React.FC = () => {
       ...prev,
       notes: prev.notes.map((n) => (n.id === note.id ? { ...n, favorite: !n.favorite } : n)),
     }));
+  };
+
+  const togglePin = (note: NoteItem) => {
+    updateData((prev) => ({
+      ...prev,
+      notes: prev.notes.map((n) => (n.id === note.id ? { ...n, pinned: !n.pinned } : n)),
+    }));
+  };
+
+  const updateNoteContent = (noteId: string, nextContent: string) => {
+    const now = new Date().toISOString();
+    updateData((prev) => ({
+      ...prev,
+      notes: prev.notes.map((n) =>
+        n.id === noteId ? { ...n, content: nextContent, updatedAt: now } : n
+      ),
+    }));
+  };
+
+  const addDraftTodo = () => {
+    const cleaned = newTodoText.trim();
+    if (!cleaned) return;
+    setForm((prev) => ({
+      ...prev,
+      content: prev.content.trim()
+        ? `${prev.content.replace(/\s+$/, '')}\n- [ ] ${cleaned}`
+        : `- [ ] ${cleaned}`,
+    }));
+    setNewTodoText('');
   };
 
   const deleteNote = (note: NoteItem) => {
@@ -512,6 +961,7 @@ export const NotesModule: React.FC = () => {
     return data.notes
       .filter((n) => {
         if (filterType === 'favorit' && !n.favorite) return false;
+        if (filterType === 'disematkan' && !n.pinned) return false;
         if ((filterType === 'catatan' || filterType === 'jurnal') && n.type !== filterType) return false;
         if (filterSection !== 'semua' && (n.paraType || 'resources') !== filterSection) return false;
         if (selectedCategory !== 'semua' && n.category !== selectedCategory) return false;
@@ -525,7 +975,11 @@ export const NotesModule: React.FC = () => {
         }
         return true;
       })
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      .sort((a, b) => {
+        const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+        if (pinDiff !== 0) return pinDiff;
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
   }, [data.notes, filterType, filterSection, selectedCategory, search]);
 
   const currentMonth = getCurrentMonthISO();
@@ -636,6 +1090,7 @@ export const NotesModule: React.FC = () => {
                   { value: 'catatan', label: isEn ? 'Notes' : 'Catatan' },
                   { value: 'jurnal', label: isEn ? 'Journal' : 'Jurnal' },
                   { value: 'favorit', label: isEn ? 'Favorites' : 'Favorit' },
+                  { value: 'disematkan', label: isEn ? 'Pinned' : 'Disematkan' },
                 ]}
               />
               {categories.length > 0 && (
@@ -679,10 +1134,13 @@ export const NotesModule: React.FC = () => {
                     : note.paraType === 'resources'
                     ? 'pastel-sky'
                     : 'bg-[#F3F5FF] dark:bg-[#1D223B]';
+                const { items: checklistItems, otherLines } = parseChecklistItems(note.content);
                 return (
                   <article
                     key={note.id}
-                    className="paper-card paper-card-hover p-4 sm:p-6 flex flex-col justify-between gap-4 h-full min-w-0"
+                    className={`paper-card paper-card-hover p-4 sm:p-6 flex flex-col justify-between gap-4 h-full min-w-0 ${
+                      note.pinned ? 'ring-1 ring-[#746DF0]/45 dark:ring-[#9C96FB]/45 border-[#746DF0]/40 dark:border-[#9C96FB]/40' : ''
+                    }`}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
@@ -694,7 +1152,20 @@ export const NotesModule: React.FC = () => {
                             {note.title}
                           </h3>
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => togglePin(note)}
+                            className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                              note.pinned
+                                ? 'text-[#746DF0] bg-[#ECEAFF] dark:bg-[#22244A] dark:text-[#9C96FB]'
+                                : 'text-[#7C82A6] hover:text-[#746DF0] hover:bg-[#F3F5FF] dark:hover:bg-[#1D223B]'
+                            }`}
+                            title={note.pinned ? (isEn ? 'Unpin' : 'Lepas sematan') : isEn ? 'Pin' : 'Sematkan'}
+                            aria-label={note.pinned ? (isEn ? 'Unpin note' : 'Lepas sematan catatan') : isEn ? 'Pin note' : 'Sematkan catatan'}
+                          >
+                            <Pin className={`w-3.5 h-3.5 ${note.pinned ? 'fill-current' : '-rotate-45'}`} />
+                          </button>
                           <button
                             type="button"
                             onClick={() => toggleFavorite(note)}
@@ -726,9 +1197,33 @@ export const NotesModule: React.FC = () => {
                         </div>
                       </div>
 
-                      <p className="text-sm text-[#4B5174] dark:text-[#BFC4E2] mt-3 whitespace-pre-line line-clamp-5 leading-relaxed">
-                        {note.content}
-                      </p>
+                      {checklistItems.length > 0 ? (
+                        <div className="mt-3 space-y-2.5">
+                          {otherLines.length > 0 && (
+                            <p className="text-sm text-[#4B5174] dark:text-[#BFC4E2] whitespace-pre-line line-clamp-3 leading-relaxed">
+                              {otherLines.join('\n')}
+                            </p>
+                          )}
+                          <DraggableNoteChecklist
+                            items={checklistItems}
+                            compact
+                            isEn={isEn}
+                            onToggle={(lineIndex) =>
+                              updateNoteContent(note.id, toggleChecklistLine(note.content, lineIndex))
+                            }
+                            onReorder={(fromIdx, toIdx) =>
+                              updateNoteContent(
+                                note.id,
+                                reorderChecklistLines(note.content, fromIdx, toIdx)
+                              )
+                            }
+                          />
+                        </div>
+                      ) : (
+                        <p className="text-sm text-[#4B5174] dark:text-[#BFC4E2] mt-3 whitespace-pre-line line-clamp-5 leading-relaxed">
+                          {note.content}
+                        </p>
+                      )}
                       <AttachmentListPreview attachments={note.attachments} compact />
                     </div>
 
@@ -1079,13 +1574,73 @@ export const NotesModule: React.FC = () => {
               <span className="text-[11px] text-[#7C82A6] dark:text-[#858CB2] tabular-nums">{wordCount} {isEn ? 'words' : 'kata'}</span>
             </div>
             <textarea
-              rows={7}
+              rows={6}
               value={form.content}
               onChange={(e) => setForm({ ...form, content: e.target.value })}
-              placeholder={isEn ? 'Write a note or reflection...' : 'Tulis catatan atau refleksi...'}
+              placeholder={isEn ? 'Write a note or use "- [ ] item" for to-do...' : 'Tulis catatan atau tambahkan to-do di bawah...'}
               className="editorial-input w-full px-3.5 py-2.5 text-sm leading-relaxed"
               required
             />
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={newTodoText}
+                onChange={(e) => setNewTodoText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addDraftTodo();
+                  }
+                }}
+                placeholder={isEn ? 'Add to-do item to this note...' : 'Tambah item to-do ke catatan...'}
+                className="editorial-input flex-1 px-3.5 py-2 text-xs sm:text-sm"
+              />
+              <button
+                type="button"
+                onClick={addDraftTodo}
+                className="editorial-btn editorial-secondary w-9 h-9 sm:w-10 sm:h-10 p-0 cursor-pointer shrink-0"
+                title={isEn ? 'Add to-do' : 'Tambah to-do'}
+                aria-label={isEn ? 'Add to-do' : 'Tambah to-do'}
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+            {(() => {
+              const draftChecklist = parseChecklistItems(form.content).items;
+              if (draftChecklist.length === 0) return null;
+              return (
+                <div className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF]/50 dark:bg-[#1D223B]/50 p-2.5 space-y-2">
+                  <p className="text-[11px] font-medium text-[#7C82A6] dark:text-[#858CB2] px-1">
+                    {isEn ? 'Drag or use arrows to reorder' : 'Seret atau tekan panah untuk memindah urutan'}
+                  </p>
+                  <DraggableNoteChecklist
+                    items={draftChecklist}
+                    isEn={isEn}
+                    onToggle={(lineIndex) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        content: toggleChecklistLine(prev.content, lineIndex),
+                      }))
+                    }
+                    onReorder={(fromIdx, toIdx) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        content: reorderChecklistLines(prev.content, fromIdx, toIdx),
+                      }))
+                    }
+                    onRemove={(lineIndex) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        content: removeChecklistLine(prev.content, lineIndex),
+                      }))
+                    }
+                  />
+                </div>
+              );
+            })()}
           </div>
 
           <details className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF]/70 dark:bg-[#1D223B]/70 p-3.5 space-y-3">
@@ -1138,15 +1693,26 @@ export const NotesModule: React.FC = () => {
                   className="editorial-input w-full px-3.5 py-2 text-sm"
                 />
               </div>
-              <label className="inline-flex items-center gap-2 text-sm text-[#4B5174] dark:text-[#BFC4E2] sm:pt-4 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.favorite}
-                  onChange={(e) => setForm({ ...form, favorite: e.target.checked })}
-                  className="rounded accent-[#746DF0] dark:accent-[#9C96FB]"
-                />
-                <span>{isEn ? 'Mark as favorite' : 'Tandai favorit'}</span>
-              </label>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:pt-4">
+                <label className="inline-flex items-center gap-2 text-sm text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.pinned}
+                    onChange={(e) => setForm({ ...form, pinned: e.target.checked })}
+                    className="rounded accent-[#746DF0] dark:accent-[#9C96FB]"
+                  />
+                  <span>{isEn ? 'Pin note' : 'Sematkan'}</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-sm text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.favorite}
+                    onChange={(e) => setForm({ ...form, favorite: e.target.checked })}
+                    className="rounded accent-[#746DF0] dark:accent-[#9C96FB]"
+                  />
+                  <span>{isEn ? 'Favorite' : 'Favorit'}</span>
+                </label>
+              </div>
             </div>
           </details>
 

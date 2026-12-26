@@ -6,6 +6,7 @@ import {
   Edit2,
   Flame,
   Moon,
+  Pin,
   Plus,
   Repeat,
   SlidersHorizontal,
@@ -361,6 +362,15 @@ export const HabitsModule: React.FC = () => {
           }
         : undefined
     );
+  };
+
+  const togglePin = (habit: Habit) => {
+    updateData((prev) => ({
+      ...prev,
+      habits: prev.habits.map((h) =>
+        h.id === habit.id ? { ...h, pinned: !h.pinned } : h
+      ),
+    }));
   };
 
   const deleteHabit = (habit: Habit) => {
@@ -719,7 +729,9 @@ export const HabitsModule: React.FC = () => {
   };
 
   const filteredHabits = useMemo(() => {
-    return data.habits.filter((h) => filterCat === 'semua' || h.category === filterCat);
+    return data.habits
+      .filter((h) => filterCat === 'semua' || h.category === filterCat)
+      .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   }, [data.habits, filterCat]);
 
   const last30Days = useMemo(() => {
@@ -868,7 +880,9 @@ export const HabitsModule: React.FC = () => {
                   return (
                     <div
                       key={habit.id}
-                      className="paper-card paper-card-hover p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 h-full min-w-0"
+                      className={`paper-card paper-card-hover p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 h-full min-w-0 ${
+                        habit.pinned ? 'ring-1 ring-[#746DF0]/45 dark:ring-[#9C96FB]/45 border-[#746DF0]/40 dark:border-[#9C96FB]/40' : ''
+                      }`}
                     >
                       <div className="flex items-start justify-between gap-2.5 sm:gap-3">
                         <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
@@ -914,6 +928,19 @@ export const HabitsModule: React.FC = () => {
                         </div>
 
                         <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => togglePin(habit)}
+                            className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                              habit.pinned
+                                ? 'text-[#746DF0] bg-[#ECEAFF] dark:bg-[#22244A] dark:text-[#9C96FB]'
+                                : 'text-[#7C82A6] hover:text-[#746DF0] hover:bg-[#F3F5FF] dark:hover:bg-[#1D223B]'
+                            }`}
+                            title={habit.pinned ? (isEn ? 'Unpin' : 'Lepas sematan') : isEn ? 'Pin' : 'Sematkan'}
+                            aria-label={habit.pinned ? (isEn ? 'Unpin habit' : 'Lepas sematan kebiasaan') : isEn ? 'Pin habit' : 'Sematkan kebiasaan'}
+                          >
+                            <Pin className={`w-3.5 h-3.5 ${habit.pinned ? 'fill-current' : '-rotate-45'}`} />
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEdit(habit)}

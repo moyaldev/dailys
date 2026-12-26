@@ -5,10 +5,13 @@ import {
   CalendarDays,
   Check,
   CheckSquare,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clock,
   Edit2,
+  GripVertical,
   Home,
   Kanban,
   Layers,
@@ -138,6 +141,10 @@ export const TasksModule: React.FC = () => {
   const [inlineSubtaskDraft, setInlineSubtaskDraft] = useState<Record<string, string>>({});
   const [editingSubtask, setEditingSubtask] = useState<{ taskId: string; subId: string; text: string } | null>(null);
   const [editingDraftSub, setEditingDraftSub] = useState<{ id: string; text: string } | null>(null);
+  const [draggedSub, setDraggedSub] = useState<{ taskId: string; idx: number } | null>(null);
+  const [dragOverSub, setDragOverSub] = useState<{ taskId: string; idx: number } | null>(null);
+  const [draggedDraftIdx, setDraggedDraftIdx] = useState<number | null>(null);
+  const [dragOverDraftIdx, setDragOverDraftIdx] = useState<number | null>(null);
   const [syncToCalendarEvent, setSyncToCalendarEvent] = useState(false);
   const [form, setForm] = useState({
     title: '',
@@ -629,6 +636,35 @@ export const TasksModule: React.FC = () => {
     setEditingDraftSub(null);
     if (!nextTitle) return;
     setSubtaskDrafts((prev) => prev.map((s) => (s.id === id ? { ...s, title: nextTitle } : s)));
+  };
+
+  const reorderSubtasksInTask = (task: Task, fromIdx: number, toIdx: number) => {
+    const subs = task.subtasks || [];
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= subs.length || toIdx >= subs.length) {
+      return;
+    }
+    const nextSubs = [...subs];
+    const [moved] = nextSubs.splice(fromIdx, 1);
+    nextSubs.splice(toIdx, 0, moved);
+    const now = new Date().toISOString();
+    updateData((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) =>
+        t.id === task.id ? { ...t, subtasks: nextSubs, updatedAt: now } : t
+      ),
+    }));
+  };
+
+  const reorderDraftSubtasks = (fromIdx: number, toIdx: number) => {
+    setSubtaskDrafts((prev) => {
+      if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= prev.length || toIdx >= prev.length) {
+        return prev;
+      }
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
   };
 
   const deleteSubtaskFromTask = (task: Task, subId: string) => {
@@ -1506,11 +1542,54 @@ export const TasksModule: React.FC = () => {
 
                                 {subTotal > 0 ? (
                                   <div className="divide-y divide-[#ECEFFF] dark:divide-[#252B4A]">
-                                    {task.subtasks.map((st) => {
+                                    {task.subtasks.map((st, sIdx) => {
                                       const isEditingThis =
                                         editingSubtask?.taskId === task.id && editingSubtask?.subId === st.id;
+                                      const canMoveSub = task.subtasks.length > 1;
+                                      const isDraggingThis = draggedSub?.taskId === task.id && draggedSub.idx === sIdx;
+                                      const isOverThis = draggedSub?.taskId === task.id && dragOverSub?.taskId === task.id && dragOverSub.idx === sIdx && !isDraggingThis;
                                       return (
-                                        <div key={st.id} className="flex items-center justify-between gap-2.5 py-2 group/todo">
+                                        <div
+                                          key={st.id}
+                                          draggable={canMoveSub && !isEditingThis}
+                                          onDragStart={(e) => {
+                                            if (!canMoveSub || isEditingThis) return;
+                                            setDraggedSub({ taskId: task.id, idx: sIdx });
+                                            setDragOverSub({ taskId: task.id, idx: sIdx });
+                                            e.dataTransfer.effectAllowed = 'move';
+                                            e.dataTransfer.setData('text/plain', String(sIdx));
+                                          }}
+                                          onDragOver={(e) => {
+                                            if (!draggedSub || draggedSub.taskId !== task.id) return;
+                                            e.preventDefault();
+                                            e.dataTransfer.dropEffect = 'move';
+                                            if (dragOverSub?.taskId !== task.id || dragOverSub.idx !== sIdx) {
+                                              setDragOverSub({ taskId: task.id, idx: sIdx });
+                                            }
+                                          }}
+                                          onDrop={(e) => {
+                                            if (!draggedSub || draggedSub.taskId !== task.id) return;
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            const fromIdx = draggedSub.idx;
+                                            setDraggedSub(null);
+                                            setDragOverSub(null);
+                                            if (fromIdx !== sIdx) {
+                                              reorderSubtasksInTask(task, fromIdx, sIdx);
+                                            }
+                                          }}
+                                          onDragEnd={() => {
+                                            setDraggedSub(null);
+                                            setDragOverSub(null);
+                                          }}
+                                          className={`flex items-center justify-between gap-2 py-2 group/todo rounded-lg px-1 transition-colors ${
+                                            isDraggingThis
+                                              ? 'opacity-45 bg-[var(--accent-soft)]'
+                                              : isOverThis
+                                              ? 'bg-[var(--accent-soft)]/70 ring-1 ring-[var(--accent)]'
+                                              : ''
+                                          }`}
+                                        >
                                           {isEditingThis ? (
                                             <div className="flex items-center gap-1.5 flex-1 min-w-0">
                                               <input
@@ -1549,8 +1628,18 @@ export const TasksModule: React.FC = () => {
                                             </div>
                                           ) : (
                                             <>
+                                              {canMoveSub && (
+                                                <span
+                                                  className="text-[#9BA2C4] dark:text-[#6C739C] cursor-grab active:cursor-grabbing shrink-0"
+                                                  title={isEn ? 'Drag to reorder' : 'Seret untuk memindah'}
+                                                  aria-hidden="true"
+                                                >
+                                                  <GripVertical className="w-3.5 h-3.5" />
+                                                </span>
+                                              )}
                                               <button
                                                 type="button"
+                                                draggable={false}
                                                 onClick={() => toggleSubtaskInline(task, st.id)}
                                                 className="flex items-center gap-2 text-xs text-left cursor-pointer flex-1 min-w-0 hover:text-[#14162D] dark:hover:text-[#F0F2FF]"
                                               >
@@ -1567,24 +1656,52 @@ export const TasksModule: React.FC = () => {
                                                   {st.title}
                                                 </span>
                                               </button>
-                                              <div className="flex items-center gap-1 shrink-0">
+                                              <div className="flex items-center gap-0.5 shrink-0">
+                                                {canMoveSub && (
+                                                  <>
+                                                    <button
+                                                      type="button"
+                                                      draggable={false}
+                                                      disabled={sIdx === 0}
+                                                      onClick={() => reorderSubtasksInTask(task, sIdx, sIdx - 1)}
+                                                      aria-label={isEn ? 'Move to-do up' : 'Geser to-do naik'}
+                                                      title={isEn ? 'Move up' : 'Geser naik'}
+                                                      className="w-6 h-6 rounded-lg flex items-center justify-center text-[#4B5174] dark:text-[#BFC4E2] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] disabled:opacity-25 disabled:pointer-events-none cursor-pointer transition-colors"
+                                                    >
+                                                      <ChevronUp className="w-3.5 h-3.5" />
+                                                    </button>
+                                                    <button
+                                                      type="button"
+                                                      draggable={false}
+                                                      disabled={sIdx === task.subtasks.length - 1}
+                                                      onClick={() => reorderSubtasksInTask(task, sIdx, sIdx + 1)}
+                                                      aria-label={isEn ? 'Move to-do down' : 'Geser to-do turun'}
+                                                      title={isEn ? 'Move down' : 'Geser turun'}
+                                                      className="w-6 h-6 rounded-lg flex items-center justify-center text-[#4B5174] dark:text-[#BFC4E2] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] disabled:opacity-25 disabled:pointer-events-none cursor-pointer transition-colors"
+                                                    >
+                                                      <ChevronDown className="w-3.5 h-3.5" />
+                                                    </button>
+                                                  </>
+                                                )}
                                                 <button
                                                   type="button"
+                                                  draggable={false}
                                                   onClick={() =>
                                                     setEditingSubtask({ taskId: task.id, subId: st.id, text: st.title })
                                                   }
                                                   aria-label={isEn ? 'Edit to-do' : 'Edit to-do'}
                                                   title={isEn ? 'Edit to-do' : 'Edit to-do'}
-                                                  className="w-7 h-7 rounded-full flex items-center justify-center text-[#858CB2] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] opacity-100 sm:opacity-70 sm:group-hover/todo:opacity-100 transition-all cursor-pointer shrink-0"
+                                                  className="w-6 h-6 rounded-full flex items-center justify-center text-[#858CB2] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-all cursor-pointer shrink-0"
                                                 >
                                                   <Edit2 className="w-3.5 h-3.5" />
                                                 </button>
                                                 <button
                                                   type="button"
+                                                  draggable={false}
                                                   onClick={() => deleteSubtaskFromTask(task, st.id)}
                                                   aria-label={isEn ? 'Remove to-do' : 'Hapus to-do'}
                                                   title={isEn ? 'Remove to-do' : 'Hapus to-do'}
-                                                  className="w-7 h-7 rounded-full flex items-center justify-center text-[#858CB2] hover:text-[#E24A72] hover:bg-[#FFECEF] dark:hover:bg-[#34181F] opacity-100 sm:opacity-70 sm:group-hover/todo:opacity-100 transition-all cursor-pointer shrink-0"
+                                                  className="w-6 h-6 rounded-full flex items-center justify-center text-[#858CB2] hover:text-[#E24A72] hover:bg-[#FFECEF] dark:hover:bg-[#34181F] transition-all cursor-pointer shrink-0"
                                                 >
                                                   <X className="w-3.5 h-3.5" />
                                                 </button>
@@ -2077,8 +2194,47 @@ export const TasksModule: React.FC = () => {
                 <div className="rounded-xl border border-[#DCE1F7] dark:border-[#293052] divide-y divide-[#DCE1F7] dark:divide-[#293052] overflow-hidden max-h-52 overflow-y-auto">
                   {subtaskDrafts.map((st, idx) => {
                     const isEditingDraft = editingDraftSub?.id === st.id;
+                    const canMoveDraft = subtaskDrafts.length > 1;
+                    const isDraggingDraft = draggedDraftIdx === idx;
+                    const isOverDraft = draggedDraftIdx !== null && dragOverDraftIdx === idx && !isDraggingDraft;
                     return (
-                      <div key={st.id} className="flex items-center justify-between gap-2.5 text-xs px-3.5 py-2.5 bg-white dark:bg-[#161A2E]">
+                      <div
+                        key={st.id}
+                        draggable={canMoveDraft && !isEditingDraft}
+                        onDragStart={(e) => {
+                          if (!canMoveDraft || isEditingDraft) return;
+                          setDraggedDraftIdx(idx);
+                          setDragOverDraftIdx(idx);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', String(idx));
+                        }}
+                        onDragOver={(e) => {
+                          if (draggedDraftIdx === null) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dragOverDraftIdx !== idx) setDragOverDraftIdx(idx);
+                        }}
+                        onDrop={(e) => {
+                          if (draggedDraftIdx === null) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const fromIdx = draggedDraftIdx;
+                          setDraggedDraftIdx(null);
+                          setDragOverDraftIdx(null);
+                          if (fromIdx !== idx) reorderDraftSubtasks(fromIdx, idx);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedDraftIdx(null);
+                          setDragOverDraftIdx(null);
+                        }}
+                        className={`flex items-center justify-between gap-2 text-xs px-3 py-2.5 transition-colors ${
+                          isDraggingDraft
+                            ? 'opacity-45 bg-[var(--accent-soft)]'
+                            : isOverDraft
+                            ? 'bg-[var(--accent-soft)]/80 ring-1 ring-inset ring-[var(--accent)]'
+                            : 'bg-white dark:bg-[#161A2E]'
+                        }`}
+                      >
                         {isEditingDraft ? (
                           <div className="flex items-center gap-1.5 flex-1 min-w-0">
                             <input
@@ -2113,13 +2269,45 @@ export const TasksModule: React.FC = () => {
                           </div>
                         ) : (
                           <>
-                            <span className="truncate min-w-0">
-                              <span className="text-[#858CB2] font-mono mr-1.5">{idx + 1}.</span>
-                              {st.title}
-                            </span>
-                            <div className="flex items-center gap-2.5 shrink-0">
+                            <div className="flex items-center gap-1.5 truncate min-w-0 flex-1">
+                              {canMoveDraft && (
+                                <GripVertical className="w-3.5 h-3.5 text-[#9BA2C4] dark:text-[#6C739C] cursor-grab active:cursor-grabbing shrink-0" />
+                              )}
+                              <span className="truncate min-w-0">
+                                <span className="text-[#858CB2] font-mono mr-1.5">{idx + 1}.</span>
+                                {st.title}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {canMoveDraft && (
+                                <div className="flex items-center gap-0.5">
+                                  <button
+                                    type="button"
+                                    draggable={false}
+                                    disabled={idx === 0}
+                                    onClick={() => reorderDraftSubtasks(idx, idx - 1)}
+                                    aria-label={isEn ? 'Move up' : 'Geser naik'}
+                                    title={isEn ? 'Move up' : 'Geser naik'}
+                                    className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-[#4B5174] dark:text-[#BFC4E2] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] disabled:opacity-25 disabled:pointer-events-none cursor-pointer transition-colors"
+                                  >
+                                    <ChevronUp className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    draggable={false}
+                                    disabled={idx === subtaskDrafts.length - 1}
+                                    onClick={() => reorderDraftSubtasks(idx, idx + 1)}
+                                    aria-label={isEn ? 'Move down' : 'Geser turun'}
+                                    title={isEn ? 'Move down' : 'Geser turun'}
+                                    className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-[#4B5174] dark:text-[#BFC4E2] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] disabled:opacity-25 disabled:pointer-events-none cursor-pointer transition-colors"
+                                  >
+                                    <ChevronDown className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )}
                               <button
                                 type="button"
+                                draggable={false}
                                 onClick={() => setEditingDraftSub({ id: st.id, text: st.title })}
                                 className="text-[var(--accent)] hover:underline font-medium cursor-pointer"
                               >
@@ -2127,6 +2315,7 @@ export const TasksModule: React.FC = () => {
                               </button>
                               <button
                                 type="button"
+                                draggable={false}
                                 onClick={() => {
                                   if (editingDraftSub?.id === st.id) setEditingDraftSub(null);
                                   setSubtaskDrafts((prev) => prev.filter((x) => x.id !== st.id));

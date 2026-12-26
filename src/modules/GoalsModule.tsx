@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Edit2, History, Plus, Target, Trash2 } from 'lucide-react';
+import { Check, Edit2, History, Pin, Plus, Target, Trash2 } from 'lucide-react';
 import { useLifeSync } from '../context/LifeSyncContext';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
@@ -44,6 +44,7 @@ export const GoalsModule: React.FC = () => {
     nextStep: '',
     status: 'aktif' as Goal['status'],
     progressNote: '',
+    pinned: false,
   });
   const [goalReminder, setGoalReminder] = useState<ReminderConfig>(() =>
     createDefaultReminder(getTodayISO(), '09:00', 'weekly', false)
@@ -68,6 +69,7 @@ export const GoalsModule: React.FC = () => {
       nextStep: '',
       status: 'aktif',
       progressNote: '',
+      pinned: false,
     });
     setGoalReminder(createDefaultReminder(getTodayISO(), '09:00', 'weekly', false));
     setGoalAttachments([]);
@@ -90,6 +92,7 @@ export const GoalsModule: React.FC = () => {
       nextStep: g.nextStep,
       status: g.status,
       progressNote: '',
+      pinned: Boolean(g.pinned),
     });
     setGoalReminder(
       g.reminder
@@ -165,6 +168,7 @@ export const GoalsModule: React.FC = () => {
                   history: nextHistory,
                   attachments: goalAttachments,
                   reminder: normalizedReminder,
+                  pinned: form.pinned,
                   updatedAt: now,
                 }
               : g
@@ -197,6 +201,7 @@ export const GoalsModule: React.FC = () => {
         ],
         attachments: goalAttachments,
         reminder: normalizedReminder,
+        pinned: form.pinned,
         createdAt: now,
         updatedAt: now,
       };
@@ -279,6 +284,13 @@ export const GoalsModule: React.FC = () => {
     );
   };
 
+  const togglePin = (goal: Goal) => {
+    updateData((prev) => ({
+      ...prev,
+      goals: prev.goals.map((g) => (g.id === goal.id ? { ...g, pinned: !g.pinned } : g)),
+    }));
+  };
+
   const deleteGoal = (goal: Goal) => {
     requestConfirm({
       title: isEn ? 'Delete Goal' : 'Hapus Tujuan',
@@ -311,11 +323,17 @@ export const GoalsModule: React.FC = () => {
     });
   };
 
-  const filtered = data.goals.filter((g) => {
-    if (filterTerm !== 'semua' && g.term !== filterTerm) return false;
-    if (filterStatus !== 'semua' && g.status !== filterStatus) return false;
-    return true;
-  });
+  const filtered = data.goals
+    .filter((g) => {
+      if (filterTerm !== 'semua' && g.term !== filterTerm) return false;
+      if (filterStatus !== 'semua' && g.status !== filterStatus) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+      if (pinDiff !== 0) return pinDiff;
+      return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+    });
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -394,26 +412,40 @@ export const GoalsModule: React.FC = () => {
             const palette = GOAL_CARD_ACCENTS[idx % GOAL_CARD_ACCENTS.length];
             const cardTone = idx % 2 === 0 ? 'paper-card' : 'card-tasks-vibrant';
             return (
-              <div
+              <article
                 key={goal.id}
-                className={`${cardTone} paper-card-hover p-5 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 h-full min-w-0`}
+                className={`${cardTone} paper-card-hover p-4 sm:p-6 flex flex-col justify-between gap-4 h-full min-w-0 ${
+                  goal.pinned ? 'ring-1 ring-[#746DF0]/45 dark:ring-[#9C96FB]/45 border-[#746DF0]/40 dark:border-[#9C96FB]/40' : ''
+                }`}
               >
-                <div className="space-y-3.5">
-                  <div className={`${palette.wrap} p-3.5 sm:p-4 flex items-start justify-between gap-3`}>
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-[11px] sm:text-xs font-medium text-[#14162D]/75 dark:text-white/75 truncate">
-                        {goal.term === 'jangka_pendek' ? (isEn ? 'Short Term' : 'Jangka Pendek') : isEn ? 'Long Term' : 'Jangka Panjang'} · {translateStoredCategory(goal.category, resolvedLanguage)} ·{' '}
-                        <span className="font-bold">{STATUS_TEXT[goal.status]}</span>
-                      </p>
-                      <h3 className="font-display text-sm sm:text-base font-bold text-[#14162D] dark:text-white mt-0.5 sm:mt-1">
+                      <span className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${palette.wrap} text-[#14162D] dark:text-[#F0F2FF]`}>
+                        {goal.term === 'jangka_pendek' ? (isEn ? 'Short Term' : 'Jangka Pendek') : isEn ? 'Long Term' : 'Jangka Panjang'} · {translateStoredCategory(goal.category, resolvedLanguage)} · {STATUS_TEXT[goal.status]}
+                      </span>
+                      <h3 className="font-display text-base font-bold text-[#14162D] dark:text-[#F0F2FF] mt-2">
                         {goal.title}
                       </h3>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
+                        onClick={() => togglePin(goal)}
+                        className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                          goal.pinned
+                            ? 'text-[#746DF0] bg-[#ECEAFF] dark:bg-[#22244A] dark:text-[#9C96FB]'
+                            : 'text-[#7C82A6] hover:text-[#746DF0] hover:bg-[#F3F5FF] dark:hover:bg-[#1D223B]'
+                        }`}
+                        title={goal.pinned ? (isEn ? 'Unpin' : 'Lepas sematan') : isEn ? 'Pin' : 'Sematkan'}
+                        aria-label={goal.pinned ? (isEn ? 'Unpin goal' : 'Lepas sematan tujuan') : isEn ? 'Pin goal' : 'Sematkan tujuan'}
+                      >
+                        <Pin className={`w-3.5 h-3.5 ${goal.pinned ? 'fill-current' : '-rotate-45'}`} />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setHistoryGoal(goal)}
-                        className="btn-restore-soft w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center cursor-pointer transition-all active:scale-90"
+                        className="btn-restore-soft w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-all active:scale-90"
                         title={isEn ? 'Progress history' : 'Riwayat perkembangan'}
                         aria-label={isEn ? 'Progress history' : 'Riwayat perkembangan'}
                       >
@@ -422,7 +454,7 @@ export const GoalsModule: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openEdit(goal)}
-                        className="btn-edit-icon w-7 h-7 sm:w-8 sm:h-8 bg-white/80 dark:bg-black/25 cursor-pointer"
+                        className="btn-edit-icon w-8 h-8 cursor-pointer"
                         aria-label={isEn ? 'Edit goal' : 'Ubah tujuan'}
                       >
                         <Edit2 className="w-3.5 h-3.5" />
@@ -430,7 +462,7 @@ export const GoalsModule: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => deleteGoal(goal)}
-                        className="btn-danger-ghost w-7 h-7 sm:w-8 sm:h-8 bg-white/80 dark:bg-black/25 cursor-pointer"
+                        className="btn-danger-ghost w-8 h-8 cursor-pointer"
                         aria-label={isEn ? 'Delete goal' : 'Hapus tujuan'}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -439,21 +471,15 @@ export const GoalsModule: React.FC = () => {
                   </div>
 
                   {goal.description && (
-                    <p className="text-xs text-[#4B5174] dark:text-[#BFC4E2] leading-relaxed">
+                    <p className="text-sm text-[#4B5174] dark:text-[#BFC4E2] whitespace-pre-line leading-relaxed">
                       {goal.description}
                     </p>
                   )}
 
                   <AttachmentListPreview attachments={goal.attachments} compact />
 
-                  {goal.reason && (
-                    <p className="text-xs text-[#7C82A6] dark:text-[#858CB2]">
-                      <span className="font-semibold text-[#14162D] dark:text-[#F0F2FF]">{isEn ? 'Why:' : 'Alasan:'}</span> {goal.reason}
-                    </p>
-                  )}
-
                   {/* Progress Bar + Direct Numeric Edit */}
-                  <div>
+                  <div className="pt-1">
                     <div className="flex items-center justify-between text-xs mb-1.5 gap-2">
                       <span className="text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
                         {goal.targetDate ? `${isEn ? 'Target' : 'Target'}: ${formatDate(goal.targetDate, data.settings.dateFormat, resolvedLanguage)}` : isEn ? 'No deadline' : 'Tanpa batas waktu'}
@@ -519,13 +545,21 @@ export const GoalsModule: React.FC = () => {
                   )}
                 </div>
 
-                {goal.nextStep && (
-                  <div className="paper-well px-4 py-3 text-xs text-[#4B5174] dark:text-[#BFC4E2]">
-                    <span className="font-bold text-[#14162D] dark:text-[#F0F2FF]">{isEn ? 'Next step:' : 'Langkah berikutnya:'}</span>{' '}
-                    {goal.nextStep}
+                {(goal.reason || goal.nextStep) && (
+                  <div className="paper-well px-3.5 py-2.5 rounded-2xl text-xs text-[#4B5174] dark:text-[#BFC4E2] space-y-1">
+                    {goal.reason && (
+                      <p>
+                        <span className="font-semibold text-[#14162D] dark:text-[#F0F2FF]">{isEn ? 'Why:' : 'Alasan:'}</span> {goal.reason}
+                      </p>
+                    )}
+                    {goal.nextStep && (
+                      <p>
+                        <span className="font-semibold text-[#14162D] dark:text-[#F0F2FF]">{isEn ? 'Next step:' : 'Langkah berikutnya:'}</span> {goal.nextStep}
+                      </p>
+                    )}
                   </div>
                 )}
-              </div>
+              </article>
             );
           })}
         </div>
@@ -544,20 +578,57 @@ export const GoalsModule: React.FC = () => {
               {formError}
             </p>
           )}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
+                {isEn ? 'Title *' : 'Judul *'}
+              </label>
+              <input
+                type="text"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                placeholder={isEn ? 'Goal title...' : 'Judul tujuan...'}
+                className="editorial-input w-full px-3.5 py-2.5 text-sm"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
+                {isEn ? 'Status' : 'Status'}
+              </label>
+              <DropdownSelect
+                value={form.status}
+                onChange={(val) => setForm({ ...form, status: val as Goal['status'] })}
+                ariaLabel={isEn ? 'Status' : 'Status'}
+                className="w-full px-3 py-2.5 text-sm"
+                options={[
+                  { value: 'aktif', label: isEn ? 'Active' : 'Aktif' },
+                  { value: 'tercapai', label: isEn ? 'Achieved' : 'Tercapai' },
+                  { value: 'ditunda', label: isEn ? 'Paused' : 'Ditunda' },
+                ]}
+              />
+            </div>
+          </div>
+
           <div>
-            <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
-              {isEn ? 'Goal Title *' : 'Judul Tujuan *'}
-            </label>
-            <input
-              type="text"
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder={isEn ? 'e.g. Master English for Career Growth' : 'Contoh: Menguasai Bahasa Inggris untuk Kerja'}
-              className="editorial-input w-full px-3.5 py-2.5 text-sm"
-              required
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2]">
+                {isEn ? 'Content / Description' : 'Isi / Deskripsi'}
+              </label>
+              <span className="text-[11px] text-[#7C82A6] dark:text-[#858CB2] tabular-nums">
+                {form.description.trim() ? form.description.trim().split(/\s+/).length : 0} {isEn ? 'words' : 'kata'}
+              </span>
+            </div>
+            <textarea
+              rows={5}
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder={isEn ? 'Write what you want to achieve, context, or plan...' : 'Tulis detail tujuan, rencana, atau catatan pendukung...'}
+              className="editorial-input w-full px-3.5 py-2.5 text-sm leading-relaxed"
             />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+
+          <div className={`grid grid-cols-1 ${milestoneInputs.length === 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-3`}>
             <div>
               <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
                 {isEn ? 'Timeframe' : 'Jangka Waktu'}
@@ -584,71 +655,29 @@ export const GoalsModule: React.FC = () => {
                 className="editorial-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
-                {isEn ? 'Status' : 'Status'}
-              </label>
-              <DropdownSelect
-                value={form.status}
-                onChange={(val) => setForm({ ...form, status: val as Goal['status'] })}
-                ariaLabel={isEn ? 'Status' : 'Status'}
-                className="w-full px-3.5 py-2.5 text-sm"
-                options={[
-                  { value: 'aktif', label: isEn ? 'Active' : 'Aktif' },
-                  { value: 'tercapai', label: isEn ? 'Achieved' : 'Tercapai' },
-                  { value: 'ditunda', label: isEn ? 'Paused' : 'Ditunda' },
-                ]}
-              />
-            </div>
-          </div>
-
-          {milestoneInputs.length === 0 && (
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2]">
-                {isEn ? 'Current Progress (%)' : 'Capaian Saat Ini (%)'}
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative w-28">
+            {milestoneInputs.length === 0 && (
+              <div>
+                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1.5">
+                  {isEn ? 'Progress (%)' : 'Capaian (%)'}
+                </label>
+                <div className="relative">
                   <input
                     type="number"
                     min="0"
                     max="100"
                     value={form.progress}
                     onChange={(e) => setForm({ ...form, progress: e.target.value })}
-                    className="editorial-input w-full px-3 py-2 pr-7 text-sm font-mono tabular-nums"
+                    className="editorial-input w-full px-3 py-2.5 pr-7 text-sm font-mono tabular-nums"
                   />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#7C82A6] dark:text-[#858CB2]">%</span>
                 </div>
-                <DropdownSelect
-                  value={[0, 25, 50, 75, 100].includes(Number(form.progress)) ? String(Number(form.progress)) : ''}
-                  onChange={(val) => {
-                    if (val !== '') setForm({ ...form, progress: val });
-                  }}
-                  placeholder={isEn ? 'Preset %...' : 'Pilih %...'}
-                  ariaLabel={isEn ? 'Quick progress preset' : 'Pilih cepat progres'}
-                  className="px-3 py-2 text-xs font-mono font-semibold"
-                  options={[0, 25, 50, 75, 100].map((v) => ({
-                    value: String(v),
-                    label: `${v}%`,
-                  }))}
-                />
               </div>
-            </div>
-          )}
-
-          <AttachmentManager attachments={goalAttachments} onChange={setGoalAttachments} />
-
-          <ReminderFields
-            value={goalReminder}
-            onChange={setGoalReminder}
-            lang={resolvedLanguage}
-            fallbackDate={form.targetDate || getTodayISO()}
-            fallbackTime="09:00"
-          />
+            )}
+          </div>
 
           <details className="rounded-2xl border border-[#DCE1F7] dark:border-[#293052] bg-[#F3F5FF]/70 dark:bg-[#1D223B]/70 p-3.5 space-y-3">
             <summary className="text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] cursor-pointer select-none">
-              {isEn ? 'Details & milestones (category, reason, steps)' : 'Detail & tahapan (kategori, alasan, langkah kecil)'}
+              {isEn ? 'More options (category, reason, milestones)' : 'Opsi tambahan (kategori, alasan, tahapan)'}
             </summary>
             <div className="pt-3 space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -672,24 +701,26 @@ export const GoalsModule: React.FC = () => {
                   />
                 </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Reason' : 'Alasan'}</label>
-                <input
-                  type="text"
-                  value={form.reason}
-                  onChange={(e) => setForm({ ...form, reason: e.target.value })}
-                  placeholder={isEn ? 'Why does this goal matter?' : 'Mengapa tujuan ini penting?'}
-                  className="editorial-input w-full px-3.5 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Description' : 'Keterangan'}</label>
-                <textarea
-                  rows={2}
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="editorial-input w-full px-3.5 py-2 text-sm"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                <div>
+                  <label className="block text-xs font-semibold text-[#4B5174] dark:text-[#BFC4E2] mb-1">{isEn ? 'Reason' : 'Alasan'}</label>
+                  <input
+                    type="text"
+                    value={form.reason}
+                    onChange={(e) => setForm({ ...form, reason: e.target.value })}
+                    placeholder={isEn ? 'Why does this goal matter?' : 'Mengapa tujuan ini penting?'}
+                    className="editorial-input w-full px-3.5 py-2 text-sm"
+                  />
+                </div>
+                <label className="inline-flex items-center gap-2 text-sm text-[#4B5174] dark:text-[#BFC4E2] sm:pt-5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.pinned}
+                    onChange={(e) => setForm({ ...form, pinned: e.target.checked })}
+                    className="rounded accent-[#746DF0] dark:accent-[#9C96FB]"
+                  />
+                  <span>{isEn ? 'Pin this goal' : 'Sematkan tujuan'}</span>
+                </label>
               </div>
 
               <div>
@@ -769,6 +800,16 @@ export const GoalsModule: React.FC = () => {
               )}
             </div>
           </details>
+
+          <AttachmentManager attachments={goalAttachments} onChange={setGoalAttachments} />
+
+          <ReminderFields
+            value={goalReminder}
+            onChange={setGoalReminder}
+            lang={resolvedLanguage}
+            fallbackDate={form.targetDate || getTodayISO()}
+            fallbackTime="09:00"
+          />
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
             <button
